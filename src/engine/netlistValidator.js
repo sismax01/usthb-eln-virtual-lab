@@ -1,0 +1,525 @@
+import { UnionFind } from './unionFind.js';
+import { getTerminalPolarity } from '../montages/instrumentCatalog.js';
+
+function findFaultWireIds(wires, startA, startB, extraBridges = []) {
+  const adj = new Map();
+  const addEdge = (u, v, wireId) => {
+    if (!adj.has(u)) adj.set(u, []);
+    if (!adj.has(v)) adj.set(v, []);
+    adj.get(u).push({ to: v, wireId });
+    adj.get(v).push({ to: u, wireId });
+  };
+  for (const w of wires) addEdge(w.from, w.to, w.id);
+  for (const [u, v] of extraBridges) addEdge(u, v, null);
+
+  const visited = new Set([startA]);
+  const queue = [{ node: startA, path: [] }];
+  while (queue.length > 0) {
+    const { node, path } = queue.shift();
+    if (node === startB) return path.filter(Boolean);
+    for (const edge of adj.get(node) || []) {
+      if (!visited.has(edge.to)) {
+        visited.add(edge.to);
+        queue.push({ node: edge.to, path: [...path, edge.wireId] });
+      }
+    }
+  }
+  return [];
+}
+
+function getInternalEquivalences(montageId) {
+  const common = [
+    // Real CALTEK CA8020: CH1 COM and CH2 COM share a common internal oscilloscope ground!
+    ['oscillo_caltek:COM1', 'oscillo_caltek:COM'],
+    // Real Platine Transistor: top red +Vcc rail (R1+, +EC, +Vcc) & bottom black GND rail (GND1, GND)
+    ['platine_transistor:R1_TOP', 'platine_transistor:RC1_TOP'],
+    ['platine_transistor:RC1_TOP', 'platine_transistor:VCC'],
+    ['platine_transistor:GND_L', 'platine_transistor:GND'],
+  ];
+
+  switch (montageId) {
+    case 'tp1_loi_ohm':
+    case 'tp1_thevenin':
+    case 'tp1_norton':
+      return [...common, ['module_mcm1:53', 'module_mcm1:54']];
+    case 'tp1_superposition':
+      return [...common, ['module_mcm1:46', 'module_mcm1:47']];
+    case 'tp2_mono_alternance':
+      return [...common, ['module_mcm3:AC2', 'module_mcm3:OUT_NEG']];
+    default:
+      return common;
+  }
+}
+
+const TRAP_JUMPER_ERRORS = {
+  'module_mcm1:J39': {
+    title: '⚠ Piège MCM1 : Pontet J39 court-circuite +12V à la masse !',
+    message: 'Sur le vrai module MCM1, J39 met l’entrée de R19 à la masse (uniquement pour mesurer Rth passif avec J38 ouvert). Avec J38 fermé, fermer J39 crée un court-circuit direct ! Retire J39.',
+  },
+  'module_mcm1:J43': {
+    title: '⚠ Piège examen : Pontet J43 court-circuite R22 !',
+    message: 'Le pontet J43 est en parallèle sur R22 (54–55) : le fermer court-circuite la résistance inconnue R22. Retire J43 !',
+  },
+  'module_mcm1:J42': {
+    title: '⚠ Pontet J42 court-circuite l’ampèremètre !',
+    message: 'Le pontet J42 relie directement 52 et 53, ce qui shunte le milliampèremètre PHYWE (I lu = 0 mA). Retire J42 !',
+  },
+  'module_mcm1:J41': {
+    title: '⚠ Mauvaise branche : J41 sélectionne RV6 !',
+    message: 'Le pontet J41 branche le potentiomètre RV6 au lieu de R21. Retire J41 et ferme J40.',
+  },
+  'module_mcm1:J33': {
+    title: '⚠ Pontet J33 court-circuite l’ampèremètre (45–46) !',
+    message: 'Fermer J33 shunte le milliampèremètre entre 45 et 46 (I lu = 0 mA). Retire J33 !',
+  },
+  'module_mcm1:J37': {
+    title: '⚠ Pontet J37 court-circuite R18 !',
+    message: 'Fermer J37 court-circuite R18 (2.2 kΩ) à la masse, ce qui fausse Req = 2.80 kΩ. Retire J37 !',
+  },
+  'module_mcm1:J31': {
+    title: '⚠ Pontet J31 court-circuite le potentiomètre RV5 !',
+    message: 'Fermer J31 applique +12V directement sans passer par RV5 (impossible de régler 8V et 4V). Retire J31 et ferme J32 !',
+  },
+  'module_mcm3:J8': {
+    title: '⚠ Mauvaise diode : J8 sélectionne D1 (pas Z1) !',
+    message: 'Tu as inséré D1 au lieu de la diode Zener Z1 (6V2). Retire J8 et ferme J12.',
+  },
+  'module_mcm3:J10': {
+    title: '⚠ Mauvaise diode : J10 sélectionne D2 (pas Z1) !',
+    message: 'Tu as inséré D2 au lieu de la diode Zener Z1 (6V2). Retire J10 et ferme J12.',
+  },
+  'module_mcm3:J20': {
+    title: '⚠ Piège Graetz : Pontet J20 court-circuite le pont !',
+    message: 'En Pont de Graetz (double alternance), J20 doit rester OUVERT sinon il court-circuite la diode D6 vers 0V~. Retire J20 !',
+  },
+  'module_mcm3:J15': {
+    title: '⚠ Diode D4 en trop (Montage Mono-Alternance) !',
+    message: 'Le redressement mono-alternance n’utilise que la diode D3 (J14) + J20. Retire J15.',
+  },
+  'module_mcm3:J16': {
+    title: '⚠ Diode D5 en trop (Montage Mono-Alternance) !',
+    message: 'Le redressement mono-alternance n’utilise que la diode D3 (J14) + J20. Retire J16.',
+  },
+  'module_mcm3:J17': {
+    title: '⚠ Diode D6 en trop (Montage Mono-Alternance) !',
+    message: 'Le redressement mono-alternance n’utilise que la diode D3 (J14) + J20. Retire J17.',
+  },
+};
+
+export function validateMontage({
+  montage,
+  variant = 'default',
+  wires = [],
+  jumpers = {},
+  strictColors = false,
+}) {
+  if (!montage) {
+    return {
+      status: 'incomplete',
+      errors: [],
+      warnings: [],
+      checklist: [],
+      culpritWireIds: [],
+      meterPolarities: {},
+    };
+  }
+
+  const internalEq = getInternalEquivalences(montage.id);
+
+  const uf = new UnionFind();
+  for (const [u, v] of internalEq) uf.union(u, v);
+  for (const w of wires) uf.union(w.from, w.to);
+
+  const lowZBridges = [
+    ['multimeter_phywe_a:POS', 'multimeter_phywe_a:COM'],
+    ['galvano_jinling:UA150', 'galvano_jinling:COM'],
+    ['galvano_jinling:MA25', 'galvano_jinling:COM'],
+  ];
+  const lowZ = new UnionFind();
+  for (const [u, v] of internalEq) lowZ.union(u, v);
+  for (const [u, v] of lowZBridges) lowZ.union(u, v);
+  for (const w of wires) lowZ.union(w.from, w.to);
+
+  const errors = [];
+  const warnings = [];
+  const culpritSet = new Set();
+
+  const addError = (code, title, message, pairA, pairB, includeLowZ = false) => {
+    if (errors.some((e) => e.code === code)) return;
+    errors.push({ code, title, message });
+    if (pairA && pairB) {
+      const bridges = includeLowZ ? [...internalEq, ...lowZBridges] : internalEq;
+      for (const wid of findFaultWireIds(wires, pairA, pairB, bridges)) {
+        culpritSet.add(wid);
+      }
+    }
+  };
+
+  // ==================== LAYER 1: SAFETY & SHORT-CIRCUIT CHECKS ====================
+  const powerPairs = [
+    ['alim_ps1_psu:S4_P12', 'alim_ps1_psu:S4_0V', 'Alimentation PS1 (+12V / 0V)'],
+    ['alim_ps1_psu:S5_POS', 'alim_ps1_psu:S5_NEG', 'Alimentation PS1 S5 (+ / −)'],
+    ['alim_ps1_psu:S2_AC1', 'alim_ps1_psu:S2_AC2', 'Secondaire 24V~ (PS1 S2)'],
+    ['alim_voltcraft:POS', 'alim_voltcraft:NEG', 'Alimentation Voltcraft (+ / −)'],
+    ['gbf_gfg8015g:OUT_SIG', 'gbf_gfg8015g:OUT_GND', 'Sortie GBF (OUT / GND)'],
+    ['platine_transistor:VCC', 'platine_transistor:GND', 'Rail Platine (+Vcc / GND)'],
+  ];
+
+  for (const [a, b, label] of powerPairs) {
+    if (uf.connected(a, b)) {
+      addError(
+        `SHORT_${a}_${b}`,
+        `Court-circuit direct (${label})`,
+        `Les deux bornes de ${label} sont reliées directement ensemble ! Retire le câble fautif.`,
+        a,
+        b,
+        false
+      );
+    } else if (lowZ.connected(a, b)) {
+      addError(
+        `AMMETER_PARALLEL_${a}_${b}`,
+        `Ampèremètre en parallèle sur ${label}`,
+        `Un ampèremètre (résistance quasi nulle) est branché directement aux bornes de ${label}. Il doit toujours être câblé en SÉRIE !`,
+        a,
+        b,
+        true
+      );
+    }
+  }
+
+  // TP2 Graetz critical checks: COM ≠ 24V~ & CH1 warning
+  if (montage.id === 'tp2_pont_graetz') {
+    const acNodes = [
+      'module_mcm3:AC1',
+      'module_mcm3:AC2',
+      'alim_ps1_psu:S2_AC1',
+      'alim_ps1_psu:S2_AC2',
+    ];
+    let bestGraetz = null;
+    for (const ac of acNodes) {
+      if (uf.connected('oscillo_caltek:COM', ac)) {
+        const p = findFaultWireIds(wires, 'oscillo_caltek:COM', ac, internalEq);
+        if (!bestGraetz || p.length < bestGraetz.path.length) {
+          bestGraetz = {
+            code: 'GRAETZ_COM_SHORT',
+            title: '⚠ Court-circuit de masse (COM ≠ 24V~)',
+            message: 'Dans le pont de Graetz, la masse COM de l’oscilloscope ne doit JAMAIS être reliée au secondaire 24V~ (cela court-circuite la diode D6). Reliez COM uniquement à R2−.',
+            a: 'oscillo_caltek:COM',
+            b: ac,
+            path: p,
+          };
+        }
+      }
+      if (uf.connected('module_mcm3:OUT_NEG', ac)) {
+        const p = findFaultWireIds(wires, 'module_mcm3:OUT_NEG', ac, internalEq);
+        if (!bestGraetz || p.length < bestGraetz.path.length) {
+          bestGraetz = {
+            code: 'GRAETZ_OUTNEG_SHORT',
+            title: '⚠ Court-circuit Pont de Graetz (R2− relié à 24V~)',
+            message: 'La sortie négative R2− du pont de Graetz ne doit pas être reliée à l’entrée alternative 24V~ (court-circuit de D6).',
+            a: 'module_mcm3:OUT_NEG',
+            b: ac,
+            path: p,
+          };
+        }
+      }
+    }
+    if (bestGraetz) {
+      addError(bestGraetz.code, bestGraetz.title, bestGraetz.message, bestGraetz.a, bestGraetz.b, false);
+    }
+    if (wires.some((w) => w.from === 'oscillo_caltek:CH1' || w.to === 'oscillo_caltek:CH1')) {
+      warnings.push({
+        code: 'GRAETZ_CH1_UNUSED',
+        title: 'Voie CH1 inutile sur le Pont de Graetz',
+        message: 'La masse COM étant sur R2−, n’utilisez que CH2 (+) et COM (−) pour observer la sortie redressée.',
+      });
+    }
+  }
+
+  // Node-separation & component-bypass checks per montage
+  const forbiddenMerges = {
+    tp1_loi_ohm: [
+      ['module_mcm1:52', 'module_mcm1:55', 'Borne 52 (A) court-circuitée à la masse 55'],
+      ['module_mcm1:52', 'module_mcm1:53', 'Ampèremètre court-circuité entre 52 et 53'],
+      ['module_mcm1:54', 'module_mcm1:55', 'Résistance R22 court-circuitée (54 ↔ 55)'],
+    ],
+    tp1_thevenin: [
+      ['module_mcm1:52', 'module_mcm1:55', 'Sortie Thévenin (52) court-circuitée à la masse (55)'],
+      ['module_mcm1:52', 'module_mcm1:53', 'R22 doit être débranchée en Thévenin (laisser 52–53 ouvert)'],
+      ['decade_psy_r4:E1', 'decade_psy_r4:E2', 'Boîte R4 court-circuitée (E1 ↔ E2)'],
+      ['decade_psy_r3:E1', 'decade_psy_r3:E2', 'Boîte R3 court-circuitée (E1 ↔ E2)'],
+    ],
+    tp1_norton: [
+      ['module_mcm1:52', 'module_mcm1:55', 'Ampèremètre Norton court-circuité directement entre 52 et 55'],
+      ['multimeter_phywe_a:POS', 'multimeter_phywe_a:COM', 'Bornes +mA et COM court-circuitées'],
+    ],
+    tp1_superposition: [
+      ['module_mcm1:45', 'module_mcm1:46', 'Ampèremètre court-circuité entre 45 et 46'],
+      ['module_mcm1:46', 'module_mcm1:48', 'Charge R15/R16/R18 court-circuitée à la masse 48'],
+    ],
+    tp2_mono_alternance: [
+      ['module_mcm3:OUT_POS', 'module_mcm3:OUT_NEG', 'Charge R2 court-circuitée (R2+ ↔ R2−)'],
+      ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (24V~ ↔ R2+)'],
+    ],
+    tp2_pont_graetz: [
+      ['module_mcm3:OUT_POS', 'module_mcm3:OUT_NEG', 'Charge R2 court-circuitée (R2+ ↔ R2−)'],
+    ],
+    tp2_zener_xy: [
+      ['module_mcm3:Z_A', 'module_mcm3:Z_B', 'Résistance R1 court-circuitée (A ↔ B)'],
+      ['module_mcm3:Z_B', 'module_mcm3:Z_C', 'Diode Zener Z1 court-circuitée (B ↔ C)'],
+      ['module_mcm3:Z_A', 'module_mcm3:Z_C', 'Sortie GBF court-circuitée (A ↔ C)'],
+    ],
+    tp3_statique_ec: [
+      ['platine_transistor:B', 'platine_transistor:E', 'Jonction Base–Émetteur court-circuitée (B ↔ E)'],
+      ['platine_transistor:C', 'platine_transistor:E', 'Jonction Collecteur–Émetteur court-circuitée (C ↔ E)'],
+      ['platine_transistor:B', 'platine_transistor:C', 'Base et Collecteur court-circuités (B ↔ C)'],
+      ['platine_transistor:RC1_OUT', 'platine_transistor:C', 'Milliampèremètre IC court-circuité (RC1 ↔ C)'],
+      ['platine_transistor:RV_OUT', 'platine_transistor:RB_IN', 'Galvanomètre IB court-circuité (RV ↔ RB)'],
+    ],
+    tp3_amplificateur_ec: [
+      ['platine_transistor:B', 'platine_transistor:E', 'Jonction Base–Émetteur court-circuitée (B ↔ E)'],
+      ['platine_transistor:C', 'platine_transistor:E', 'Jonction Collecteur–Émetteur court-circuitée (C ↔ E)'],
+      ['platine_transistor:B', 'platine_transistor:C', 'Base et Collecteur court-circuités (B ↔ C)'],
+      ['platine_transistor:B', 'platine_transistor:GND', 'Base court-circuitée à la masse'],
+      ['platine_transistor:C', 'platine_transistor:GND', 'Collecteur court-circuité à la masse'],
+      ['platine_transistor:E', 'platine_transistor:GND', 'Émetteur court-circuité à la masse (RE = 220 Ω shuntée)'],
+      ['platine_transistor:VS_OUT', 'platine_transistor:GND', 'Sortie Vs court-circuitée à la masse'],
+    ],
+  };
+
+  for (const [a, b, title] of forbiddenMerges[montage.id] || []) {
+    if (uf.connected(a, b)) {
+      addError(`MERGE_${a}_${b}`, title, 'Ces nœuds ne doivent pas être reliés directement.', a, b, false);
+    }
+  }
+
+  // Ammeter in parallel across load
+  const loadParallelChecks = {
+    tp1_loi_ohm: [['module_mcm1:54', 'module_mcm1:55', 'la charge R22']],
+    tp1_superposition: [['module_mcm1:46', 'module_mcm1:48', 'la charge R15/R16/R18']],
+    tp3_statique_ec: [
+      ['platine_transistor:C', 'platine_transistor:E', 'C–E du transistor'],
+      ['platine_transistor:B', 'platine_transistor:E', 'la jonction B–E du transistor'],
+    ],
+  };
+  for (const [a, b, label] of loadParallelChecks[montage.id] || []) {
+    if (!uf.connected(a, b) && lowZ.connected(a, b)) {
+      addError(
+        `AMMETER_LOAD_${a}_${b}`,
+        `Ampèremètre en parallèle sur ${label}`,
+        `Un ampèremètre court-circuite ${label}. Placez-le uniquement en SÉRIE !`,
+        a,
+        b,
+        true
+      );
+    }
+  }
+
+  // ==================== LAYER 2: ORDER-INDEPENDENT CHECKLIST & POLARITY ====================
+  const meterPolarities = {};
+  const checkPolarity = (meterId, posTerm, negTerm, expectedHigh, expectedLow, meterName) => {
+    const normal = uf.connected(posTerm, expectedHigh) && uf.connected(negTerm, expectedLow);
+    const swapped = uf.connected(posTerm, expectedLow) && uf.connected(negTerm, expectedHigh);
+    if (swapped && !normal) {
+      meterPolarities[meterId] = -1;
+      warnings.push({
+        code: `POLARITY_${meterId}`,
+        title: `Polarité inversée (${meterName})`,
+        message: `Les bornes + et COM de ${meterName} sont inversées : l’aiguille dévie en sens négatif.`,
+      });
+      return true;
+    }
+    meterPolarities[meterId] = 1;
+    return normal;
+  };
+
+  // Strict symmetric series check for TP1 Thevenin
+  const theveninSeriesValid = () => {
+    const r4 = ['decade_psy_r4:E1', 'decade_psy_r4:E2'];
+    const r3 = ['decade_psy_r3:E1', 'decade_psy_r3:E2'];
+    const A = 'module_mcm1:52';
+    const B = 'module_mcm1:55';
+    if (uf.connected(r4[0], r4[1]) || uf.connected(r3[0], r3[1]) || uf.connected(A, B)) return false;
+    for (let i = 0; i < 2; i++) {
+      for (let j = 0; j < 2; j++) {
+        if (
+          uf.connected(A, r4[i]) &&
+          uf.connected(r4[1 - i], r3[j]) &&
+          uf.connected(r3[1 - j], B) &&
+          !uf.connected(r4[1 - i], A) &&
+          !uf.connected(r4[1 - i], B)
+        ) {
+          return true;
+        }
+        if (
+          uf.connected(A, r3[i]) &&
+          uf.connected(r3[1 - i], r4[j]) &&
+          uf.connected(r4[1 - j], B) &&
+          !uf.connected(r3[1 - i], A) &&
+          !uf.connected(r3[1 - i], B)
+        ) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
+  const tp2ZenerGbfWired =
+    (uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:Z_A') &&
+      uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_C')) ||
+    (uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:Z_C') &&
+      uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_A'));
+
+  const isTheveninSeriesOk = montage.id === 'tp1_thevenin' && theveninSeriesValid();
+
+  if (montage.id === 'tp1_loi_ohm') {
+    checkPolarity('multimeter_phywe_a', 'multimeter_phywe_a:POS', 'multimeter_phywe_a:COM', 'module_mcm1:52', 'module_mcm1:53', 'PHYWE mA');
+    checkPolarity('voltmeter', 'voltmeter:V', 'voltmeter:COM', 'module_mcm1:54', 'module_mcm1:55', 'GANZ PDV');
+  } else if (montage.id === 'tp1_thevenin') {
+    checkPolarity('voltmeter', 'voltmeter:V', 'voltmeter:COM', 'module_mcm1:52', 'module_mcm1:55', 'GANZ PDV');
+  } else if (montage.id === 'tp1_norton') {
+    checkPolarity('multimeter_phywe_a', 'multimeter_phywe_a:POS', 'multimeter_phywe_a:COM', 'module_mcm1:52', 'module_mcm1:55', 'PHYWE mA');
+  } else if (montage.id === 'tp1_superposition') {
+    checkPolarity('multimeter_phywe_a', 'multimeter_phywe_a:POS', 'multimeter_phywe_a:COM', 'module_mcm1:45', 'module_mcm1:46', 'PHYWE mA');
+    checkPolarity('voltmeter', 'voltmeter:V', 'voltmeter:COM', 'module_mcm1:47', 'module_mcm1:48', 'GANZ PDV');
+  } else if (montage.id === 'tp3_statique_ec') {
+    if (wires.some((w) => w.from === 'galvano_jinling:MA25' || w.to === 'galvano_jinling:MA25')) {
+      warnings.push({
+        code: 'GALVANO_WRONG_RANGE',
+        title: 'Calibre Galvano trop grand (±25 mA)',
+        message: 'Le courant de base IB est de l’ordre du microampère : branchez sur la borne ±150 µA (pas ±25 mA).',
+      });
+    }
+    if (wires.some((w) => w.from === 'platine_transistor:RC_OUT' || w.to === 'platine_transistor:RC_OUT')) {
+      warnings.push({
+        code: 'TP3_RC_INSTEAD_OF_RC1',
+        title: 'Mauvaise résistance collecteur (RC au lieu de RC1)',
+        message: 'Pour l’étude statique, branchez le milliampèremètre sur RC1 (et non RC).',
+      });
+    }
+    checkPolarity('galvano_jinling', 'galvano_jinling:UA150', 'galvano_jinling:COM', 'platine_transistor:RV_OUT', 'platine_transistor:RB_IN', 'Galvano µA');
+    checkPolarity('multimeter_phywe_v', 'multimeter_phywe_v:POS', 'multimeter_phywe_v:COM', 'platine_transistor:B', 'platine_transistor:E', 'PHYWE V (VBE)');
+    checkPolarity('multimeter_phywe_a', 'multimeter_phywe_a:POS', 'multimeter_phywe_a:COM', 'platine_transistor:RC1_OUT', 'platine_transistor:C', 'PHYWE mA (IC)');
+    checkPolarity('voltmeter', 'voltmeter:V', 'voltmeter:COM', 'platine_transistor:C', 'platine_transistor:E', 'GANZ PDV (VCE)');
+  }
+
+  const ceWired = montage.id === 'tp3_amplificateur_ec' && uf.connected('platine_transistor:RE_TOP', 'platine_transistor:CE_TOP');
+  if (montage.id === 'tp3_amplificateur_ec') {
+    if (wires.some((w) => w.from === 'platine_transistor:RC1_OUT' || w.to === 'platine_transistor:RC1_OUT')) {
+      warnings.push({
+        code: 'TP3_RC1_INSTEAD_OF_RC',
+        title: 'Mauvaise résistance collecteur (RC1 au lieu de RC)',
+        message: 'Pour l’amplificateur AC, utilisez RC (2.2 kΩ) et non RC1.',
+      });
+    }
+    if (variant === 'sans_CE' && ceWired) {
+      warnings.push({
+        code: 'EXTRA_WIRE_CE',
+        title: 'Condensateur CE branché en mode sans_CE',
+        message: 'La variante sans CE demande de débrancher le pont RE → CE+.',
+      });
+    }
+  }
+
+  const checklist = (montage.checklistItems || [])
+    .filter((item) => !item.variantOnly || item.variantOnly === variant)
+    .map((item) => {
+    if (item.type === 'jumper') {
+      return { ...item, done: Boolean(jumpers[item.jumper]) };
+    }
+    if (
+      montage.id === 'tp1_thevenin' &&
+      ['w_r4_top', 'w_r4_r3', 'w_r3_gnd'].includes(item.id) &&
+      isTheveninSeriesOk
+    ) {
+      return { ...item, done: true };
+    }
+    if (
+      montage.id === 'tp2_zener_xy' &&
+      ['w_gbf_a', 'w_gbf_c'].includes(item.id) &&
+      tp2ZenerGbfWired
+    ) {
+      return { ...item, done: true };
+    }
+    let done = uf.connected(item.a, item.b);
+    if (!done) {
+      for (const [mId, pol] of Object.entries(meterPolarities)) {
+        if (pol === -1 && (item.a.startsWith(`${mId}:`) || item.b.startsWith(`${mId}:`))) {
+          done = true;
+        }
+      }
+    }
+    return { ...item, done };
+  });
+
+  const requiredJumpers = montage.getRequiredJumpers ? montage.getRequiredJumpers(variant) : [];
+  for (const jKey of requiredJumpers) {
+    if (!checklist.some((c) => c.type === 'jumper' && c.jumper === jKey)) {
+      const shortId = jKey.split(':')[1];
+      const silkMap = { C1: 'J21 (C1 10 µF)', C2: 'J22 (C2 47 µF)', C3: 'J23 (C3 100 µF)', C4: 'J26 (C4 220 µF)', C5: 'J25 (C5 470 µF)' };
+      const labelTxt = silkMap[shortId] ? `Fermer ${silkMap[shortId]}` : `Insérer le pontet ${shortId}`;
+      checklist.push({
+        id: `jmp_${shortId}`,
+        type: 'jumper',
+        jumper: jKey,
+        label: labelTxt,
+        done: Boolean(jumpers[jKey]),
+      });
+    }
+  }
+
+  const forbiddenJumpers = montage.getForbiddenJumpers ? montage.getForbiddenJumpers(variant) : [];
+  for (const jKey of forbiddenJumpers) {
+    if (jumpers[jKey]) {
+      const shortId = jKey.split(':')[1];
+      const trap = TRAP_JUMPER_ERRORS[jKey];
+      if (trap) {
+        addError(`TRAP_JUMPER_${shortId}`, trap.title, trap.message, null, null, false);
+      } else {
+        warnings.push({
+          code: `EXTRA_JUMPER_${shortId}`,
+          title: `Pontet ${shortId} en trop`,
+          message: `La variante sélectionnée demande de retirer le pontet ${shortId}.`,
+        });
+      }
+    }
+  }
+
+  if (strictColors) {
+    for (const w of wires) {
+      const polA = getTerminalPolarity(w.from);
+      const polB = getTerminalPolarity(w.to);
+      if (polA === 'neg' && polB === 'neg' && w.color === '#ef4444') {
+        warnings.push({
+          code: `COLOR_GND_${w.id}`,
+          title: 'Convention couleur (Masse en rouge)',
+          message: 'Évite d’utiliser un câble ROUGE pour une liaison de masse (COM/GND) — utilise Noir ou Bleu.',
+        });
+      }
+      if (polA === 'pos' && polB === 'pos' && w.color === '#18181b') {
+        warnings.push({
+          code: `COLOR_POS_${w.id}`,
+          title: 'Convention couleur (+ en noir)',
+          message: 'Évite d’utiliser un câble NOIR pour une liaison positive (+12V/+Vcc) — utilise Rouge.',
+        });
+      }
+    }
+  }
+
+  const allDone = checklist.length > 0 && checklist.every((c) => c.done);
+  let status = 'incomplete';
+  if (errors.length > 0) status = 'danger';
+  else if (allDone && warnings.length > 0) status = 'warning';
+  else if (allDone) status = 'valid';
+
+  return {
+    status,
+    errors,
+    warnings,
+    checklist,
+    culpritWireIds: Array.from(culpritSet),
+    meterPolarities,
+    ceWired,
+  };
+}

@@ -1,0 +1,18 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+
+# Dependencies & Build
+node_modules/
+dist/
+dist-ssr/
+.vercel/
+
+# Local env & OS
+.env
+.env.local
+.env.*.local
+.DS_Store
+Thumbs.db
+*.local
