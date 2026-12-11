@@ -10,6 +10,7 @@ import {
   Trash2,
   Unplug,
   X,
+  Zap,
 } from 'lucide-react';
 import { formatTerminalName } from '../montages/instrumentCatalog.js';
 
@@ -37,6 +38,9 @@ export default function BottomToolDock({
   onChangeCameraFocus,
   showLabels,
   onToggleLabels,
+  showCurrentFlow = false,
+  onToggleCurrentFlow,
+  practiceMode = false,
   onClearWires,
   onResetPositions,
   onVerifyMontage,
@@ -204,6 +208,28 @@ export default function BottomToolDock({
           <Tag className="w-3.5 h-3.5" />
           Bornes
         </button>
+
+        {/* Current Flow Toggle (OFF by default, locked in Mode Examen) */}
+        {onToggleCurrentFlow && (
+          <button
+            type="button"
+            onClick={onToggleCurrentFlow}
+            disabled={practiceMode}
+            title={
+              practiceMode
+                ? 'Indisponible en Mode Examen'
+                : 'Afficher / masquer le sens du courant sur la carte mère'
+            }
+            className={`flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium border transition disabled:opacity-40 disabled:cursor-not-allowed ${
+              showCurrentFlow && !practiceMode
+                ? 'bg-amber-500/20 text-amber-300 border-amber-400/60 shadow-sm'
+                : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-white'
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            Courant
+          </button>
+        )}
 
         {/* Clear Wires & Jumpers */}
         <button
