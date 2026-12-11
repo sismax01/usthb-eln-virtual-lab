@@ -86,23 +86,22 @@ function createMCM3Texture() {
     ctx.restore();
   };
 
-  // === TOP HEADER (matching mcm3_real.jpg) ===
-  silk('EV', -0.278, -0.152, 32, '#ffffff', 'left');
-  silk('MCM3   ELECTRONIC DEVICES AND CIRCUITS I', -0.236, -0.152, 23, '#ffffff', 'left');
-
-  // Authentic Labo 1 red-ink sticker
+  // === TOP HEADER (matching mcm3_real.jpg — Labo 1 sticker above EV logo) ===
   ctx.save();
   ctx.fillStyle = '#f8fafc';
-  ctx.fillRect(px(-0.292), py(-0.132), 104, 40);
+  ctx.fillRect(px(-0.292), py(-0.174), 104, 34);
   ctx.strokeStyle = '#cbd5e1';
   ctx.lineWidth = 2;
-  ctx.strokeRect(px(-0.292), py(-0.132), 104, 40);
+  ctx.strokeRect(px(-0.292), py(-0.174), 104, 34);
   ctx.fillStyle = '#b91c1c';
-  ctx.font = 'italic bold 22px sans-serif';
+  ctx.font = 'italic bold 20px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Labo 1', px(-0.292) + 52, py(-0.132) + 21);
+  ctx.fillText('Labo 1', px(-0.292) + 52, py(-0.174) + 18);
   ctx.restore();
+
+  silk('EV', -0.278, -0.144, 30, '#ffffff', 'left');
+  silk('MCM3   ELECTRONIC DEVICES AND CIRCUITS I', -0.236, -0.144, 23, '#ffffff', 'left');
 
   // POWER DIN box top-right
   ctx.strokeStyle = '#ffffff';
@@ -183,8 +182,8 @@ function createMCM3Texture() {
   silk('J9', -0.170, 0.034, 18, '#fef08a');
   silk('J10', -0.140, -0.044, 18, '#fef08a');
   silk('J11', -0.140, 0.034, 18, '#fef08a');
-  silk('J12', -0.110, -0.038, 18, '#fef08a');
-  silk('J13', -0.068, -0.018, 18, '#fef08a');
+  silk('J12', -0.109, -0.038, 18, '#fef08a');
+  silk('J13', -0.056, -0.046, 18, '#fef08a');
 
   silk('R1 2.2k', -0.246, -0.061, 17);
   silk('D1', -0.170, -0.004, 18);
@@ -207,25 +206,36 @@ function createMCM3Texture() {
 
   trace([[0.114, -0.074], [0.114, -0.046], [0.146, -0.046], [0.146, -0.074]]);
 
+  // Photo-faithful CCII AC1/AC2, D3–D7, J19/J20, and C1–C4 center-tap mid-bus through J27
   trace([[-0.044, -0.024], [-0.014, -0.024]]);
-  trace([[-0.044, 0.014], [0.050, 0.014]]);
+  // Center 24V~ (AC2) runs through J20 (0.050, 0.014) across midpoint between C1/C2 & C3/C4 down through J27 (0.130, 0.036) to bottom rail
+  trace([[-0.044, 0.014], [0.130, 0.014], [0.130, 0.058]]);
   dot(-0.014, -0.024);
   dot(0.018, 0.014);
+  dot(0.050, 0.014);
+  dot(0.082, 0.014);
+  dot(0.114, 0.014);
+  dot(0.130, 0.058);
 
-  [-0.014, 0.018, 0.050].forEach((dx) => {
+  // D3–D4 (-0.014) and D5–D6 (0.018) full bridge columns
+  [-0.014, 0.018].forEach((dx) => {
     trace([[dx, -0.074], [dx, 0.058]]);
     dot(dx, -0.074);
     dot(dx, 0.058);
   });
+  // D7 column (0.050) terminates cleanly at the AC2 line (z=0.014); J19 branches from D5–D6 bottom to bottom rail
+  trace([[0.050, -0.074], [0.050, 0.014]]);
+  dot(0.050, -0.074);
+  trace([[0.018, 0.044], [0.050, 0.044], [0.050, 0.058]]);
+  dot(0.018, 0.044);
+  dot(0.050, 0.058);
 
+  // Capacitor columns C1/C2 (0.082), C3/C4 (0.114), C5 (0.146)
   [0.082, 0.114, 0.146].forEach((cx) => {
     trace([[cx, -0.074], [cx, 0.058]]);
     dot(cx, -0.074);
     dot(cx, 0.058);
   });
-  trace([[0.082, 0.036], [0.130, 0.036], [0.130, 0.058]]);
-  dot(0.082, 0.036);
-  dot(0.114, 0.036);
 
   // Photo-faithful 3 vertical parallel load columns R2 (0.214), R3 (0.240), R4 (0.266)
   [0.214, 0.240, 0.266].forEach((rx) => {
@@ -247,7 +257,7 @@ function createMCM3Texture() {
   silk('J17', 0.018, 0.074, 18, '#fef08a');
   silk('J18', 0.050, -0.090, 18, '#fef08a');
   silk('J19', 0.050, 0.074, 18, '#fef08a');
-  silk('J20', 0.050, 0.030, 18, '#fef08a');
+  silk('J20', 0.065, 0.028, 18, '#fef08a');
 
   silk('D3', -0.029, -0.046, 18);
   silk('D4', -0.029, 0.024, 18);
@@ -271,12 +281,13 @@ function createMCM3Texture() {
   silk('C4', 0.098, 0.010, 17);
   silk('C5 470µ', 0.168, -0.006, 17);
 
-  silk('J29', 0.214, -0.030, 18, '#fef08a');
-  silk('J30', 0.240, -0.030, 18, '#fef08a');
-  silk('J31', 0.266, -0.030, 18, '#fef08a');
-  silk('R2 1k', 0.214, 0.044, 17);
-  silk('R3 4.7k', 0.240, 0.044, 17);
-  silk('R4 10k', 0.266, 0.016, 17);
+  // Offset J29–J31 & R2–R4 slightly beside their vertical traces so text halos never cut the white lines
+  silk('J29', 0.200, -0.048, 17, '#fef08a');
+  silk('J30', 0.226, -0.048, 17, '#fef08a');
+  silk('J31', 0.252, -0.048, 17, '#fef08a');
+  silk('R2 1k', 0.197, 0.034, 16);
+  silk('R3 4.7k', 0.227, 0.046, 16);
+  silk('R4 10k', 0.278, 0.010, 16);
   silk('RV2', 0.266, 0.074, 18);
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -524,8 +535,10 @@ export default function ModuleMCM3({
         <meshLambertMaterial color="#111827" />
       </mesh>
 
-      {/* CCI 3D Components: horizontal 4-band R1 (2.2k), D1, D2, Z1 (6V2), slotted RV1 */}
-      <PowerResistor3D position={[-0.252, 0.025, -0.074]} bodyColor="#d6b478" bands={['#dc2626', '#dc2626', '#dc2626', '#eab308']} />
+      {/* CCI 3D Components: horizontal 4-band R1 (2.2k) scaled to clear J1 & socket 1 */}
+      <group position={[-0.251, 0.025, -0.074]} scale={[0.70, 0.88, 0.88]}>
+        <PowerResistor3D position={[0, 0, 0]} bodyColor="#d6b478" bands={['#dc2626', '#dc2626', '#dc2626', '#eab308']} />
+      </group>
       <Diode3D position={[-0.184, 0.025, -0.005]} />
       <Diode3D position={[-0.154, 0.025, -0.005]} />
       <Diode3D position={[-0.124, 0.025, -0.005]} zener />

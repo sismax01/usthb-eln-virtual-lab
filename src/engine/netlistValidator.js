@@ -140,6 +140,7 @@ export function validateMontage({
   wires = [],
   jumpers = {},
   strictColors = false,
+  theveninOpenCircuit = false,
 }) {
   if (!montage) {
     return {
@@ -474,7 +475,7 @@ export function validateMontage({
     if (
       montage.id === 'tp1_thevenin' &&
       ['w_r4_top', 'w_r4_r3', 'w_r3_gnd'].includes(item.id) &&
-      isTheveninSeriesOk
+      (isTheveninSeriesOk || theveninOpenCircuit)
     ) {
       return { ...item, done: true };
     }

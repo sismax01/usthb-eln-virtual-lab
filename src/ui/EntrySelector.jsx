@@ -29,6 +29,7 @@ export default function EntrySelector({
   onOpenSandbox,
   onClose,
   canClose = false,
+  practiceMode = false,
 }) {
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [pickedVariants, setPickedVariants] = useState({});
@@ -187,7 +188,9 @@ export default function EntrySelector({
                         </span>
                       </div>
                       <h3 className="text-sm font-bold text-white">{m.title}</h3>
-                      <p className="text-xs text-slate-400 leading-snug">{m.shortDesc}</p>
+                      {!practiceMode && (
+                        <p className="text-xs text-slate-400 leading-snug">{m.shortDesc}</p>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2 pt-1">

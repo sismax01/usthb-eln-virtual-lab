@@ -23,6 +23,7 @@ function formatVdiv(v) {
 export default function ScopeZoomHUD({
   open,
   powerOn = false,
+  practiceMode = false,
   oscilloscopeData,
   scopeSettings,
   onChangeScopeSettings,
@@ -197,7 +198,7 @@ export default function ScopeZoomHUD({
                 ? 'bg-cyan-500 text-slate-950 border-cyan-300'
                 : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'
             }`}
-            title="Inverser la voie CH2 (indispensable en mode Zener X-Y)"
+            title={practiceMode ? 'Inverser la polarité de la voie CH2' : 'Inverser la voie CH2 (indispensable en mode Zener X-Y)'}
           >
             CH2 INV : {ch2Invert ? 'ON' : 'OFF'}
           </button>

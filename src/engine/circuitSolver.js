@@ -196,6 +196,8 @@ function simulateRectifier({ rmsV = 24, fullWave = false, capUf = 0, rLoad = 100
     mode: 'YT',
     ch1,
     ch2,
+    ch1DcOffset: 0,
+    ch2DcOffset: vMoy,
     secDiv,
     sMax: Number(sMax.toFixed(2)),
     vMoy: Number(vMoy.toFixed(2)),
@@ -277,7 +279,7 @@ export function solveMontageCircuit({
 }) {
   const validCircuit = validation?.status === 'valid' || validation?.status === 'warning';
   const active = Boolean(powerOn && validCircuit);
-  const breakerTripped = Boolean(powerOn && validation?.status === 'danger');
+  const breakerTripped = Boolean(validation?.status === 'danger');
   const pol = validation?.meterPolarities || {};
 
   const needles = {};

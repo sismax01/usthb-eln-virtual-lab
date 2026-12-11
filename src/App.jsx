@@ -564,15 +564,41 @@ export default function App() {
     (baseType) => {
       const alreadyExists = sandboxIds.includes(baseType);
       const instanceId = alreadyExists ? `${baseType}#${spawnCounterRef.current++}` : baseType;
-      const idx = sandboxIds.length;
-      const offset = (idx % 5) * 0.09 - 0.18;
+      const spec = getCatalogSpec(baseType);
+      const w = spec?.footprint?.width ?? 0.2;
+      const d = spec?.footprint?.depth ?? 0.2;
+      const halfW = w / 2;
+      const halfD = d / 2;
+      const existingBoxes = sandboxIds.map((id) => {
+        const s = getCatalogSpec(id);
+        const pos = sandboxPositions[id] || s?.defaultPosition || [0, 0, 0];
+        return {
+          x0: pos[0] - (s?.footprint?.width ?? 0.2) / 2 - 0.015,
+          x1: pos[0] + (s?.footprint?.width ?? 0.2) / 2 + 0.015,
+          z0: pos[2] - (s?.footprint?.depth ?? 0.2) / 2 - 0.015,
+          z1: pos[2] + (s?.footprint?.depth ?? 0.2) / 2 + 0.015,
+        };
+      });
+      let chosen = [0, 0, 0.04];
+      outer: for (const z of [0.06, -0.12, 0.24, -0.22, 0.30]) {
+        if (z - halfD < -0.33 || z + halfD > 0.44) continue;
+        for (let x = -0.78 + halfW; x <= 0.78 - halfW; x += 0.08) {
+          const hits = existingBoxes.some(
+            (b) => x + halfW > b.x0 && x - halfW < b.x1 && z + halfD > b.z0 && z - halfD < b.z1
+          );
+          if (!hits) {
+            chosen = [Number(x.toFixed(3)), 0, Number(z.toFixed(3))];
+            break outer;
+          }
+        }
+      }
       setSandboxIds((prev) => [...prev, instanceId]);
       setSandboxPositions((p) => ({
         ...p,
-        [instanceId]: [offset, 0, idx % 2 === 0 ? 0.04 : -0.1],
+        [instanceId]: chosen,
       }));
     },
-    [sandboxIds]
+    [sandboxIds, sandboxPositions]
   );
 
   const handleRemoveInstrument = useCallback((instanceId) => {
@@ -642,8 +668,9 @@ export default function App() {
         wires: trainerWires,
         jumpers,
         strictColors,
+        theveninOpenCircuit,
       }),
-    [montage, variant, trainerWires, jumpers, strictColors]
+    [montage, variant, trainerWires, jumpers, strictColors, theveninOpenCircuit]
   );
 
   // Automatically trip power off if a critical fault is introduced while powered on
@@ -911,6 +938,7 @@ export default function App() {
           <ScopeZoomHUD
             open={true}
             powerOn={activePowerOn}
+            practiceMode={activeTab === 'trainer' && practiceMode}
             oscilloscopeData={activeSimulation.oscilloscopeData}
             scopeSettings={scopeSettings}
             onChangeScopeSettings={setScopeSettings}

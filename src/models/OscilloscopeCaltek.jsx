@@ -35,11 +35,14 @@ function fmtSecDiv(secDiv) {
   return `${Math.round(s * 1e6)}µs/div`;
 }
 
-function applyCoupling(samples, coupling = 'DC') {
+function applyCoupling(samples, coupling = 'DC', knownDcOffset = null) {
   if (!samples?.length) return samples;
   if (coupling === 'GND') return samples.map(() => 0);
   if (coupling === 'AC') {
-    const mean = samples.reduce((acc, v) => acc + v, 0) / samples.length;
+    const mean =
+      typeof knownDcOffset === 'number' && Number.isFinite(knownDcOffset)
+        ? knownDcOffset
+        : samples.reduce((acc, v) => acc + v, 0) / samples.length;
     return samples.map((v) => v - mean);
   }
   return samples;
@@ -207,7 +210,7 @@ export function drawCaltekCRT(ctx, w, h, oscilloscopeData, settings = {}, ch2Inv
 
   // Y-T Mode (TP2 Rectifiers, Zener Y-T, or TP3 Amplifier)
   if (oscilloscopeData.ch1?.length) {
-    const ch1Sig = applyCoupling(oscilloscopeData.ch1, ch1Coupling);
+    const ch1Sig = applyCoupling(oscilloscopeData.ch1, ch1Coupling, oscilloscopeData.ch1DcOffset);
     const pts1 = ch1Sig.map((v, idx) => [
       padX + (idx / (ch1Sig.length - 1)) * gridW,
       midY - (v / Math.max(0.01, ch1Vdiv)) * stepY,
@@ -216,7 +219,7 @@ export function drawCaltekCRT(ctx, w, h, oscilloscopeData, settings = {}, ch2Inv
   }
 
   if (oscilloscopeData.ch2?.length) {
-    const ch2Sig = applyCoupling(oscilloscopeData.ch2, ch2Coupling);
+    const ch2Sig = applyCoupling(oscilloscopeData.ch2, ch2Coupling, oscilloscopeData.ch2DcOffset);
     const sign = oscilloscopeData.mode === 'XY' ? 1 : ch2Invert ? -1 : 1;
     const pts2 = ch2Sig.map((v, idx) => [
       padX + (idx / (ch2Sig.length - 1)) * gridW,

@@ -216,15 +216,15 @@ function createMCM1Texture() {
   trace([[-0.212, 0.144], [0.016, 0.144]]);
   gndSymbol(-0.155, 0.144);
 
-  // Crisp high-visibility silkscreen labels — Circuits II
-  silk('41', -0.226, 0.018, 22);
-  silk('42', -0.226, 0.070, 22);
-  silk('43', -0.226, 0.122, 22);
+  // Crisp high-visibility silkscreen labels — Circuits II (clear of block divider & GND rail)
+  silk('41', -0.236, 0.018, 22);
+  silk('42', -0.236, 0.070, 22);
+  silk('43', -0.236, 0.122, 22);
   silk('44', -0.172, 0.114, 22);
   silk('45', -0.118, 0.003, 22);
   silk('46', -0.070, 0.003, 22);
   silk('47', -0.106, 0.106, 22);
-  silk('48', -0.106, 0.144, 22);
+  silk('48', -0.106, 0.160, 22);
   silk('49', 0.023, 0.018, 22);
   silk('50', 0.023, 0.074, 22);
 
@@ -256,13 +256,21 @@ function createMCM1Texture() {
 
   trace([[0.078, 0.018], [0.078, 0.148]]);
   dot(0.078, 0.052);
-  trace([[0.078, 0.052], [0.174, 0.052]]);
+  // R19–R21 horizontal path routes cleanly UP through J40 (0.174, 0.038) into node 52 (0.174, 0.064)
+  trace([[0.078, 0.052], [0.156, 0.052], [0.156, 0.038], [0.174, 0.038], [0.174, 0.064]]);
   trace([[0.120, 0.052], [0.120, 0.148]]);
   dot(0.120, 0.052);
 
-  trace([[0.174, 0.032], [0.174, 0.064]]);
-  trace([[0.200, 0.032], [0.200, 0.064], [0.174, 0.064]]);
-  trace([[0.200, 0.032], [0.236, 0.032]]);
+  // Socket 51 (0.148, 0.018) -> RV6 potentiometer (0.236, 0.036) -> J41 (0.200, 0.048) -> node 52 (0.174, 0.064)
+  dot(0.148, 0.018);
+  trace([[0.148, 0.018], [0.148, 0.026], [0.236, 0.026], [0.236, 0.046]]);
+  // Potentiometer RV6 body + wiper arrow silkscreen
+  ctx.save();
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(px(0.228), py(0.029), px(0.244) - px(0.228), py(0.045) - py(0.029));
+  ctx.restore();
+  trace([[0.228, 0.037], [0.200, 0.037], [0.200, 0.064], [0.174, 0.064]]);
   dot(0.174, 0.064);
 
   // Vertical Ammeter 52 — (A) — 53 (x=0.174) + vertical J42 shunt left (x=0.146)
@@ -289,7 +297,7 @@ function createMCM1Texture() {
   silk('52', 0.190, 0.064, 22);
   silk('53', 0.190, 0.104, 22);
   silk('54', 0.122, 0.114, 22);
-  silk('55', 0.122, 0.148, 22);
+  silk('55', 0.122, 0.162, 22);
 
   silk('J38', 0.058, 0.030, 20, '#fef08a');
   silk('J39', 0.058, 0.098, 20, '#fef08a');
