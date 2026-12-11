@@ -47,17 +47,20 @@ function CameraRig({
         desiredPos.current.set(mx - 0.14, 0.24, mz + 0.48);
         desiredTarget.current.set(mx - 0.11, 0.12, mz);
       } else if (isBoard) {
-        const boardScale = aspect < 1.35 ? 1.18 : 1.0;
-        if (baseFocused === 'module_mcm1') {
-          desiredPos.current.set(mx, 0.45 * boardScale, mz + 0.13 * boardScale);
-          desiredTarget.current.set(mx, 0.02, mz + 0.045);
-        } else if (baseFocused === 'module_mcm3') {
-          desiredPos.current.set(mx, 0.46 * boardScale, mz + 0.08 * boardScale);
-          desiredTarget.current.set(mx, 0.02, mz - 0.015);
-        } else {
-          desiredPos.current.set(mx, 0.39 * boardScale, mz + 0.09 * boardScale);
-          desiredTarget.current.set(mx, 0.02, mz + 0.005);
-        }
+        const fovRad = ((camera.fov || 40) * Math.PI) / 180;
+        const tanV = Math.tan(fovRad / 2);
+        const tanH = tanV * Math.max(0.55, aspect);
+        const [boardW, boardD] =
+          baseFocused === 'module_mcm1'
+            ? [0.60, 0.36]
+            : baseFocused === 'module_mcm3'
+            ? [0.62, 0.37]
+            : [0.44, 0.30];
+        const distW = (boardW * 0.5 * 1.08) / tanH;
+        const distH = (boardD * 0.5 * 1.26) / tanV;
+        const dist = Math.max(distW, distH);
+        desiredPos.current.set(mx, 0.02 + dist * 0.985, mz + dist * 0.17);
+        desiredTarget.current.set(mx, 0.02, mz);
       } else {
         // Analog meter zoom: shift target slightly left so 3D dial sits completely clear to the right of top-left MeterZoomHUD
         desiredPos.current.set(mx - 0.08, 0.54, mz + 0.16);

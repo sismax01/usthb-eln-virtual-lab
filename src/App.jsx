@@ -966,7 +966,7 @@ export default function App() {
           focusedBase === 'module_mcm3' ||
           focusedBase === 'platine_transistor') &&
           !verificationResult && (
-            <div className="fixed top-16 left-3 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/95 border border-emerald-500/40 shadow-lg text-xs text-slate-100">
+            <div className="fixed bottom-[68px] left-3 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/95 border border-emerald-500/40 shadow-lg text-xs text-slate-100">
               <span className="font-semibold text-emerald-300">
                 Zoom {focusedBase === 'module_mcm1' ? 'MCM1' : focusedBase === 'module_mcm3' ? 'MCM3' : 'Platine BJT'}
               </span>

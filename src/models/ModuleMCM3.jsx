@@ -191,7 +191,7 @@ function createMCM3Texture() {
   silk('J10', -0.140, -0.044, 18, '#fef08a');
   silk('J11', -0.140, 0.034, 18, '#fef08a');
   silk('J12', -0.109, -0.038, 18, '#fef08a');
-  silk('J13', -0.068, -0.046, 18, '#fef08a');
+  silk('J13', -0.060, -0.062, 18, '#fef08a');
 
   silk('R1 2.2k', -0.246, -0.061, 17);
   silk('D1', -0.170, -0.004, 18);
@@ -287,12 +287,12 @@ function createMCM3Texture() {
   silk('C2', 0.066, 0.010, 17);
   silk('C3', 0.098, -0.036, 17);
   silk('C4', 0.098, 0.010, 17);
-  silk('C5 470µ', 0.168, -0.006, 17);
+  silk('C5 470µ', 0.176, -0.006, 17);
 
   // Offset J29–J31 & R2–R4 slightly beside their vertical traces so text halos never cut the white lines
-  silk('J29', 0.200, -0.048, 17, '#fef08a');
-  silk('J30', 0.226, -0.048, 17, '#fef08a');
-  silk('J31', 0.252, -0.048, 17, '#fef08a');
+  silk('J29', 0.200, -0.040, 17, '#fef08a');
+  silk('J30', 0.226, -0.040, 17, '#fef08a');
+  silk('J31', 0.252, -0.040, 17, '#fef08a');
   silk('R2 1k', 0.197, 0.034, 16);
   silk('R3 4.7k', 0.227, 0.046, 16);
   silk('R4 10k', 0.278, 0.010, 16);
