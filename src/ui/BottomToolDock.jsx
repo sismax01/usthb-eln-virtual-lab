@@ -26,7 +26,7 @@ export const WIRE_COLORS = [
 
 /**
  * Floating bottom pill tool dock centered under the 3D bench.
- * Includes mobile-friendly Gauche / Centre / Droite camera pan pills and quick Vérifier pill.
+ * Includes mobile-friendly Gauche / Centre / Droite camera pan pills, touch targets, and ARIA labels.
  */
 export default function BottomToolDock({
   interactionMode,
@@ -45,21 +45,24 @@ export default function BottomToolDock({
   selectedTerminal,
   onCancelSelection,
 }) {
+  const totalCount = wireCount + jumperCount;
+
   return (
     <div className="pointer-events-none absolute bottom-3 left-0 right-0 flex flex-col items-center gap-1.5 px-2 z-10">
       {/* Contextual wiring status pill */}
       {selectedTerminal && (
-        <div className="pointer-events-auto flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500 text-slate-950 text-xs font-semibold shadow-lg">
-          <Cable className="w-3.5 h-3.5" />
-          <span>
+        <div className="pointer-events-auto flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500 text-slate-950 text-xs font-semibold shadow-lg max-w-full">
+          <Cable className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">
             Départ : <strong className="font-mono">{formatTerminalName(selectedTerminal)}</strong> →
             Cliquez sur la borne cible
           </span>
           <button
             type="button"
             onClick={onCancelSelection}
-            className="p-0.5 rounded-full hover:bg-amber-600/40"
+            className="p-0.5 rounded-full hover:bg-amber-600/40 shrink-0"
             title="Annuler (Échap)"
+            aria-label="Annuler la sélection de borne"
           >
             <X className="w-3.5 h-3.5" />
           </button>
@@ -135,6 +138,7 @@ export default function BottomToolDock({
                 : 'text-slate-400 hover:text-white'
             }`}
             title="Voir le côté gauche"
+            aria-label="Vue côté gauche"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             G
@@ -148,6 +152,7 @@ export default function BottomToolDock({
                 : 'text-slate-400 hover:text-white'
             }`}
             title="Centrer la vue"
+            aria-label="Vue centrée"
           >
             Centre
           </button>
@@ -160,6 +165,7 @@ export default function BottomToolDock({
                 : 'text-slate-400 hover:text-white'
             }`}
             title="Voir le côté droit"
+            aria-label="Vue côté droit"
           >
             D
             <ChevronRight className="w-3.5 h-3.5" />
@@ -167,14 +173,15 @@ export default function BottomToolDock({
         </div>
 
         {/* 8 Distinct High-Contrast Wire Color Dots */}
-        <div className="flex items-center gap-1 px-1" title="Couleur du prochain câble (rotation auto)">
+        <div className="flex items-center gap-1.5 sm:gap-1 px-1" title="Couleur du prochain câble (rotation auto)">
           {WIRE_COLORS.map((c) => (
             <button
               key={c.id}
               type="button"
               title={c.label}
+              aria-label={`Couleur de fil : ${c.label}`}
               onClick={() => onChangeWireColor(c.hex)}
-              className={`w-4 h-4 rounded-full transition-transform ${
+              className={`w-5 h-5 sm:w-4 sm:h-4 rounded-full border border-white/25 transition-transform ${
                 activeWireColor === c.hex
                   ? 'scale-125 ring-2 ring-white ring-offset-1 ring-offset-slate-950'
                   : 'opacity-75 hover:opacity-100'
@@ -198,16 +205,17 @@ export default function BottomToolDock({
           Bornes
         </button>
 
-        {/* Clear Wires */}
+        {/* Clear Wires & Jumpers */}
         <button
           type="button"
           onClick={onClearWires}
-          disabled={wireCount === 0 && jumperCount === 0}
+          disabled={totalCount === 0}
           className="flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium bg-slate-900 hover:bg-red-950 text-slate-300 hover:text-red-300 border border-slate-800 disabled:opacity-40 transition"
-          title="Effacer tous les câbles"
+          title="Effacer tous les câbles et pontets"
+          aria-label="Effacer tous les câbles et pontets"
         >
           <Trash2 className="w-3.5 h-3.5" />
-          ({wireCount})
+          ({totalCount})
         </button>
 
         {/* Reset Instrument Positions */}
@@ -216,6 +224,7 @@ export default function BottomToolDock({
           onClick={onResetPositions}
           className="p-1.5 rounded-full bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800 transition"
           title="Réinitialiser la position des appareils"
+          aria-label="Réinitialiser la position des appareils"
         >
           <RotateCcw className="w-3.5 h-3.5" />
         </button>

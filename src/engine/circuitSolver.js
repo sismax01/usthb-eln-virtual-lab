@@ -1,10 +1,15 @@
 /**
  * USTHB L2 Automatique — TP Électronique Fondamentale 1 (TP ELN)
  * Pure-JS Electronics Physics Engine covering all 9 TP montages (zero NaN/Infinity/phantom-gain bugs).
+ * Calibrated 1-to-1 to real USTHB ELN analog instruments:
+ *  - PHYWE 07035.00 (Voltmeter DC: 0.3..300 V, dual scale N=100 / N=30)
+ *  - PHYWE 07036.00 (Ammeter DC: 1 mA..3 A, dual scale N=100 / N=30)
+ *  - GANZ PDV (Voltmeter DC: 3..450 V, dual scale N=150 / N=30)
+ *  - Jinling LD0607.4 (Center-zero Galvanometer: ±150 µA / ±25 mA direct arcs)
  */
 
 export const METER_CALIBRES = {
-  voltmeter: [3, 7.5, 30, 75, 150],
+  voltmeter: [3, 7.5, 30, 75, 150, 450],
   multimeter_phywe_v: [0.3, 1, 3, 10, 30, 100, 300],
   multimeter_phywe_a: [1, 3, 10, 30, 100, 300, 1000, 3000],
   galvano_jinling: [150, 25000],
@@ -17,54 +22,129 @@ export function getMeterMaxCalibre(baseType) {
   return list ? list[list.length - 1] : 30;
 }
 
-function autoPickCalibre(baseType, absVal) {
+export function getMeterDefaultManualCalibre(baseType) {
+  // Jinling LD0607.4 uses separate physical sockets (±150 µA vs ±25 mA); TP3 wires ±150 µA
+  if (baseType === 'galvano_jinling') return 150;
+  return getMeterMaxCalibre(baseType);
+}
+
+export function formatCalibreLabel(baseType, cal, unit = '') {
+  if (baseType === 'galvano_jinling') {
+    return cal >= 1000 ? `±${cal / 1000} mA` : `±${cal} µA`;
+  }
+  if (baseType === 'multimeter_phywe_a') {
+    return cal >= 1000 ? `${cal / 1000} A` : `${cal} mA`;
+  }
+  return `${cal} ${unit}`.trim();
+}
+
+export function getScaleMaxForCalibre(baseType, cal) {
+  if (baseType === 'voltmeter') {
+    // GANZ PDV: 0–30 for 3/30 V; 0–150 for 7.5/75/150/450 V
+    return cal === 3 || cal === 30 ? 30 : 150;
+  }
+  if (baseType === 'multimeter_phywe_v') {
+    // PHYWE 07035.00: 0–30 for 0.3/3/30/300 V; 0–100 for 1/10/100 V
+    return cal === 0.3 || cal === 3 || cal === 30 || cal === 300 ? 30 : 100;
+  }
+  if (baseType === 'multimeter_phywe_a') {
+    // PHYWE 07036.00: 0–30 for 3/30/300 mA & 3 A; 0–100 for 1/10/100 mA & 1 A
+    return cal === 3 || cal === 30 || cal === 300 || cal === 3000 ? 30 : 100;
+  }
+  if (baseType === 'galvano_jinling') {
+    // Center-zero direct arcs: ±150 µA or ±25 mA
+    return cal >= 1000 ? 25 : 150;
+  }
+  return 100;
+}
+
+export function autoPickCalibre(baseType, absVal) {
   const list = METER_CALIBRES[baseType] || [30];
   for (const c of list) {
-    if (absVal <= c * 0.92) return c;
+    if (absVal <= c * 0.98) return c;
   }
   return list[list.length - 1];
 }
 
-function buildMeterStatus({ id, base, label, signedVal, unit, customCalibres, active, centerZero = false }) {
+export function buildMeterStatus({ id, base, label, signedVal, unit, customCalibres, active, centerZero = false }) {
   const absVal = Math.abs(signedVal);
-  const cal = customCalibres?.[id] || autoPickCalibre(base, absVal);
+  const recommendedCalibre = autoPickCalibre(base, absVal);
+  const cal = customCalibres?.[id] || recommendedCalibre;
   const frac = active ? signedVal / cal : 0;
   const clampedNeedle = centerZero
     ? Math.max(-1.06, Math.min(1.06, frac))
     : Math.max(-0.06, Math.min(1.06, frac));
-  const divs = Number((Math.abs(frac) * 100).toFixed(1));
+
+  const scaleMax = getScaleMaxForCalibre(base, cal);
+  const absFrac = Math.abs(frac);
+  const isReversed = active && signedVal < -1e-4 && !centerZero;
+  const percentFS = isReversed ? 0 : Number((Math.min(absFrac, 1.06) * 100).toFixed(1));
+  const rawDivs = isReversed ? 0 : centerZero ? frac * scaleMax : absFrac * scaleMax;
+  const divs = Math.abs(rawDivs) > 0 && Math.abs(rawDivs) < 1 ? Number(rawDivs.toFixed(2)) : Number(rawDivs.toFixed(1));
+
   let status = 'idle';
   if (active) {
-    if (Math.abs(frac) > 1.0) status = 'overload';
-    else if (signedVal < 0 && !centerZero) status = 'reversed';
-    else if (Math.abs(frac) < 0.2) status = 'low';
+    if (isReversed) status = 'reversed';
+    else if (absFrac > 1.0) status = 'overload';
+    else if (absVal <= 1e-4) status = 'zero';
+    else if (absFrac < 0.2) status = 'low';
     else status = 'optimal';
   }
+
+  const calibreLabel = formatCalibreLabel(base, cal, unit);
+  const valFixed = Number(signedVal.toFixed(unit === 'µA' ? 1 : 2));
+  const sym = unit === 'V' ? 'U' : 'I';
+
+  let formulaText = '';
+  if (isReversed) {
+    formulaText = 'Polarité inversée : aiguille bloquée à gauche (< 0) — inverser + et COM';
+  } else if (centerZero) {
+    const arcUnit = cal >= 1000 ? 'mA' : 'µA';
+    const shownDirect = cal >= 1000 ? (signedVal / 1000).toFixed(2) : signedVal.toFixed(1);
+    const plusSign = signedVal > 1e-4 ? '+' : '';
+    formulaText = `Lecture directe (${calibreLabel}) : ${plusSign}${shownDirect} ${arcUnit}`;
+  } else {
+    const cNum = base === 'multimeter_phywe_a' && cal >= 1000 ? cal / 1000 : cal;
+    const cUnit = base === 'multimeter_phywe_a' && cal >= 1000 ? 'A' : unit;
+    const divStr = Math.abs(rawDivs) > 0 && Math.abs(rawDivs) < 1 ? Math.abs(rawDivs).toFixed(2) : Math.abs(divs).toFixed(1);
+    const resShown = base === 'multimeter_phywe_a' && cal >= 1000
+      ? `${(Math.abs(signedVal) / 1000).toFixed(3)} A`
+      : `${Math.abs(valFixed).toFixed(unit === 'µA' ? 1 : 2)} ${unit}`;
+    formulaText = `${sym} = (${cNum} ${cUnit} × ${divStr}) / ${scaleMax} ≈ ${resShown}`;
+  }
+
   return {
     needle: clampedNeedle,
     overloaded: status === 'overload',
     entry: {
       id,
+      baseType: base,
       label,
-      value: Number(signedVal.toFixed(unit === 'µA' ? 1 : 2)),
+      value: valFixed,
       unit,
       calibre: cal,
+      calibreLabel,
+      recommendedCalibre,
       calibres: METER_CALIBRES[base] || [30],
+      scaleMax,
       divisions: divs,
       graduations: divs,
+      percentFS,
+      centerZero,
+      formulaText,
       status,
     },
   };
 }
 
-function simulateRectifier({ rmsV = 24, fullWave = false, capUf = 0, rLoad = 1000 }) {
+function simulateRectifier({ rmsV = 24, fullWave = false, capUf = 0, rLoad = 1000, secDiv = 0.005 }) {
   const freq = 50;
   const T = 1 / freq;
   const Em = rmsV * Math.SQRT2;
   const vd = fullWave ? 1.4 : 0.7;
   const sMax = Math.max(0, Em - vd);
-  const N = 160;
-  const duration = 2 * T;
+  const duration = Math.max(0.001, secDiv * 10);
+  const N = Math.min(1200, Math.max(200, Math.ceil(duration * freq * 48)));
   const dt = duration / (N - 1);
   const tau = capUf > 0 ? rLoad * (capUf * 1e-6) : 0;
 
@@ -72,6 +152,7 @@ function simulateRectifier({ rmsV = 24, fullWave = false, capUf = 0, rLoad = 100
   const ch2 = [];
   let vc = 0;
 
+  // Steady-state warm-up over 2 full 50 Hz cycles for capacitor voltage
   if (tau > 0) {
     for (let k = 0; k < 200; k++) {
       const t = (k / 100) * T;
@@ -81,9 +162,22 @@ function simulateRectifier({ rmsV = 24, fullWave = false, capUf = 0, rLoad = 100
     }
   }
 
-  let sumV = 0;
-  let minV = Infinity;
-  let maxV = -Infinity;
+  // Compute exact 1-cycle metrics independent of displayed secDiv
+  let cycleSum = 0;
+  let cycleMin = Infinity;
+  let cycleMax = -Infinity;
+  let vcMetric = vc;
+  const M = 200;
+  const dtMetric = T / M;
+  for (let k = 0; k < M; k++) {
+    const t = k * dtMetric;
+    const e = Em * Math.sin(2 * Math.PI * freq * t);
+    const rect = fullWave ? Math.max(0, Math.abs(e) - vd) : Math.max(0, e - vd);
+    vcMetric = tau > 0 ? Math.max(rect, vcMetric * Math.exp(-dtMetric / tau)) : rect;
+    cycleSum += vcMetric;
+    if (vcMetric < cycleMin) cycleMin = vcMetric;
+    if (vcMetric > cycleMax) cycleMax = vcMetric;
+  }
 
   for (let i = 0; i < N; i++) {
     const t = i * dt;
@@ -92,19 +186,17 @@ function simulateRectifier({ rmsV = 24, fullWave = false, capUf = 0, rLoad = 100
     vc = tau > 0 ? Math.max(rect, vc * Math.exp(-dt / tau)) : rect;
     if (ch1) ch1.push(e);
     ch2.push(vc);
-    sumV += vc;
-    if (vc < minV) minV = vc;
-    if (vc > maxV) maxV = vc;
   }
 
-  const vMoy = sumV / N;
-  const deltaV = capUf > 0 ? Math.max(0, maxV - minV) : sMax;
+  const vMoy = cycleSum / M;
+  const deltaV = capUf > 0 ? Math.max(0, cycleMax - cycleMin) : sMax;
   const ripplePct = vMoy > 0.01 ? (deltaV / vMoy) * 100 : 0;
 
   return {
     mode: 'YT',
     ch1,
     ch2,
+    secDiv,
     sMax: Number(sMax.toFixed(2)),
     vMoy: Number(vMoy.toFixed(2)),
     deltaV: Number(deltaV.toFixed(2)),
@@ -114,17 +206,11 @@ function simulateRectifier({ rmsV = 24, fullWave = false, capUf = 0, rLoad = 100
   };
 }
 
-function simulateZenerXY({ vpp = 20, r1 = 2200, vz = 6.2, vf = 0.7, ch2Invert = true }) {
+function simulateZenerXY({ vpp = 20, r1 = 2200, vz = 6.2, vf = 0.7, ch2Invert = true, secDiv = 0.005 }) {
   const vp = vpp / 2;
   const rz = 15;
   const rf = 12;
-  const N = 160;
-  const xyPoints = [];
-  const ch1 = [];
-  const ch2 = [];
-
-  for (let i = 0; i < N; i++) {
-    const theta = (i / (N - 1)) * 2 * Math.PI;
+  const evalZener = (theta) => {
     const vg = vp * Math.sin(theta);
     let vd = vg;
     let idMa = 0;
@@ -138,7 +224,25 @@ function simulateZenerXY({ vpp = 20, r1 = 2200, vz = 6.2, vf = 0.7, ch2Invert = 
       idMa = iAmp * 1000;
     }
     const vy = (ch2Invert ? 1 : -1) * (idMa * r1) / 1000;
+    return { vd, vy, idMa };
+  };
+
+  // Closed 1-cycle X-Y characteristic
+  const xyPoints = [];
+  for (let i = 0; i < 160; i++) {
+    const { vd, vy, idMa } = evalZener((i / 159) * 2 * Math.PI);
     xyPoints.push({ x: vd, y: vy, idMa });
+  }
+
+  // Time-base aware Y-T waveforms (50 Hz GBF)
+  const freq = 50;
+  const duration = Math.max(0.001, (secDiv || 0.005) * 10);
+  const N = Math.min(1200, Math.max(200, Math.ceil(duration * freq * 48)));
+  const ch1 = [];
+  const ch2 = [];
+  for (let i = 0; i < N; i++) {
+    const t = (i / (N - 1)) * duration;
+    const { vd, vy } = evalZener(2 * Math.PI * freq * t);
     ch1.push(vd);
     ch2.push(vy);
   }
@@ -167,6 +271,7 @@ export function solveMontageCircuit({
   baseCurrentUa = 45,
   gbfAmplitudeMv = 20,
   ch2Invert = true,
+  secDiv = null,
   customCalibres = {},
   validation = { status: 'incomplete', meterPolarities: {} },
 }) {
@@ -278,7 +383,6 @@ export function solveMontageCircuit({
   // ==================== TP 2: MCM3 RECTIFIERS & ZENER XY ====================
   else if (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') {
     const fullWave = montage.id === 'tp2_pont_graetz';
-    // Sum parallel filter capacitors accurately
     const capUf =
       (jumpers['module_mcm3:C1'] ? 10 : 0) +
       (jumpers['module_mcm3:C2'] ? 47 : 0) +
@@ -290,7 +394,8 @@ export function solveMontageCircuit({
       (jumpers['module_mcm3:J30'] ? 1 / 4700 : 0) +
       (jumpers['module_mcm3:J31'] ? 1 / 10000 : 0);
     const rLoad = gLoad > 0 ? 1 / gLoad : 1000;
-    const rect = simulateRectifier({ rmsV: sourceVoltage, fullWave, capUf, rLoad });
+    const effectiveSecDiv = secDiv || 0.005;
+    const rect = simulateRectifier({ rmsV: sourceVoltage, fullWave, capUf, rLoad, secDiv: effectiveSecDiv });
     oscilloscopeData = { active, ...rect };
     if (active) {
       summary.push(
@@ -301,7 +406,7 @@ export function solveMontageCircuit({
       );
     }
   } else if (montage.id === 'tp2_zener_xy') {
-    const zener = simulateZenerXY({ vpp: sourceVoltage, r1: 2200, vz: 6.2, vf: 0.7, ch2Invert });
+    const zener = simulateZenerXY({ vpp: sourceVoltage, r1: 2200, vz: 6.2, vf: 0.7, ch2Invert, secDiv: secDiv || 0.005 });
     oscilloscopeData = { active, ...zener };
     if (active) {
       summary.push(
@@ -320,14 +425,13 @@ export function solveMontageCircuit({
     const beta = 150;
     const Va = 100;
 
-    // Smooth continuous VBE curve (no discontinuity at 0.5 µA)
     const vbe = Ib_uA > 0 ? 0.58 * (1 - Math.exp(-Ib_uA / 0.8)) + 0.026 * Math.log(1 + Ib_uA / 2) : 0;
     const icActiveMa = (beta * Ib_uA) / 1000;
     const icSatMaxMa = Math.max(0, ((Ec - 0.15) / Rc1) * 1000);
     let icMa = 0;
     let vce = Ec;
 
-    if (Ib_uA <= 0.05 || Ec <= 0.05) {
+    if (Ib_uA < 0.2 || Ec < 0.1) {
       icMa = 0;
       vce = Ec;
     } else if (icActiveMa >= icSatMaxMa) {
@@ -345,10 +449,10 @@ export function solveMontageCircuit({
     pushMeter('voltmeter', 'voltmeter', 'GANZ PDV (VCE)', vce, 'V');
 
     if (active) {
-      const regime = Ib_uA < 0.5 || Ec < 0.1 ? 'Bloqué' : vce < 0.4 ? 'Saturé' : 'Linéaire actif';
+      const regime = Ib_uA < 0.2 || Ec < 0.1 ? 'Bloqué' : vce < 0.4 ? 'Saturé' : 'Linéaire actif';
       summary.push(
         { label: 'Régime BJT', value: regime },
-        { label: 'Gain statique β', value: Ib_uA >= 0.5 && Ec >= 0.1 ? `${((icMa * 1000) / Ib_uA).toFixed(0)}` : '—' }
+        { label: 'Gain statique β', value: Ib_uA >= 0.2 && Ec >= 0.1 ? `${((icMa * 1000) / Ib_uA).toFixed(0)}` : '—' }
       );
     }
   } else if (montage.id === 'tp3_amplificateur_ec') {
@@ -359,14 +463,15 @@ export function solveMontageCircuit({
     const Re = 220;
     const Rl = 47000;
     const beta = 110;
-    const h11 = 1000;
 
     const Vth = Vcc * (R2 / (R1 + R2));
     const Rth = (R1 * R2) / (R1 + R2);
     const Ib0 = Math.max(0, (Vth - 0.65) / (Rth + (beta + 1) * Re));
-    const Ic0 = beta * Ib0;
+    const IcSat = Math.max(0, (Vcc - 0.15) / (Rc + Re));
+    const Ic0 = Math.min(IcSat, beta * Ib0);
     const Vce0 = Ic0 > 0 ? Math.max(0.15, Vcc - Ic0 * (Rc + Re)) : Vcc;
     const isBiased = Ic0 > 1e-6 && Vce0 > 0.25;
+    const h11 = Ic0 > 1e-6 ? Math.max(500, (beta * 0.026) / Ic0) : 1000;
 
     const rcParRl = (Rc * Rl) / (Rc + Rl);
     const hasCe = Boolean(validation?.ceWired);
@@ -378,11 +483,15 @@ export function solveMontageCircuit({
 
     const vePeak = gbfAmplitudeMv / 1000;
     const maxSwing = isBiased ? Math.max(0, Math.min(Vce0 - 0.2, Ic0 * rcParRl)) : 0;
-    const N = 160;
+    const effectiveSecDiv = secDiv || 0.0002;
+    const freq = 1000;
+    const duration = Math.max(0.0001, effectiveSecDiv * 10);
+    const N = Math.min(1800, Math.max(200, Math.ceil(duration * freq * 32)));
     const ch1 = [];
     const ch2 = [];
     for (let i = 0; i < N; i++) {
-      const theta = (i / (N - 1)) * 4 * Math.PI;
+      const t = (i / (N - 1)) * duration;
+      const theta = 2 * Math.PI * freq * t;
       const ve = vePeak * Math.sin(theta);
       const vs = isBiased ? Math.max(-maxSwing, Math.min(maxSwing, av * ve)) : 0;
       ch1.push(ve);
@@ -395,6 +504,7 @@ export function solveMontageCircuit({
       mode: 'YT',
       ch1,
       ch2,
+      secDiv: effectiveSecDiv,
       av: Number(av.toFixed(1)),
       clipped,
     };

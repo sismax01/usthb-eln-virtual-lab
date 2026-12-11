@@ -35,10 +35,14 @@ function createPSYTopTexture(isR4) {
 
   ctx.font = 'bold 24px Inter, Arial, sans-serif';
   ctx.fillText('Précision 0,5%', 256, 52);
-  ctx.font = 'bold 28px monospace';
-  ctx.fillText(isR4 ? '× 1 kΩ' : '× 100 Ω', 418, 445);
+
+  // Bottom labels clear of E2 socket (which sits near x=457, y=421)
+  ctx.font = 'bold 26px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(isR4 ? '× 1 kΩ' : '× 100 Ω', 256, 468);
+  ctx.font = 'bold 20px monospace';
   ctx.textAlign = 'left';
-  ctx.fillText(isR4 ? 'PSY Bx  R4' : 'PSY Bx  R3', 36, 468);
+  ctx.fillText(isR4 ? 'PSY R4' : 'PSY R3', 32, 468);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -120,6 +124,7 @@ export default function DecadeBoxPSY({
         position={[-0.004, 0.097, 0.008]}
         onClick={(e) => {
           e.stopPropagation();
+          if (e.shiftKey || e.delta > 4) return;
           if (onStepDial) onStepDial((dialValue + 1) % 11);
         }}
       >

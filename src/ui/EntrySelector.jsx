@@ -23,6 +23,8 @@ const ACCENT_MAP = {
 
 export default function EntrySelector({
   currentMontageId,
+  currentVariant = null,
+  activeTab = 'trainer',
   onSelectMontage,
   onOpenSandbox,
   onClose,
@@ -37,16 +39,22 @@ export default function EntrySelector({
     : [];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 overflow-y-auto">
-      <div className="w-full max-w-3xl rounded-3xl bg-slate-900 border border-slate-700/90 shadow-2xl overflow-hidden my-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-slate-950/85 p-3 sm:p-4 overflow-y-auto"
+      onClick={() => canClose && onClose && onClose()}
+    >
+      <div
+        className="w-full max-w-3xl rounded-3xl bg-slate-900 border border-slate-700/90 shadow-2xl overflow-hidden my-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950/40 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950/40 border-b border-slate-800">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center shrink-0">
               <Cpu className="w-5 h-5 text-emerald-400" />
             </div>
-            <div>
-              <h1 className="text-base sm:text-lg font-extrabold text-white tracking-tight">
+            <div className="min-w-0">
+              <h1 className="text-sm sm:text-lg font-extrabold text-white tracking-tight truncate">
                 USTHB L2 Automatique — TP Électronique Fondamentale 1
               </h1>
               <p className="text-xs text-slate-400">
@@ -58,8 +66,9 @@ export default function EntrySelector({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition"
+              className="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition shrink-0"
               title="Fermer"
+              aria-label="Fermer le sélecteur de TP"
             >
               <X className="w-4 h-4" />
             </button>
@@ -68,8 +77,8 @@ export default function EntrySelector({
 
         {/* Step 1: Choose TP Group or Sandbox */}
         {!selectedGroup ? (
-          <div className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
                 Étape 1 — Choisis ta séance de TP
               </span>
@@ -119,7 +128,7 @@ export default function EntrySelector({
               className="w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl bg-slate-950/80 hover:bg-slate-800/80 border border-slate-800 hover:border-cyan-400/50 transition text-left"
             >
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center">
+                <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center shrink-0">
                   <Boxes className="w-4 h-4 text-cyan-400" />
                 </div>
                 <div>
@@ -137,8 +146,8 @@ export default function EntrySelector({
           </div>
         ) : (
           /* Step 2: Choose Montage inside Selected TP */
-          <div className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="p-5 sm:p-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => setSelectedGroup(null)}
@@ -155,8 +164,10 @@ export default function EntrySelector({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {groupMontages.map((m) => {
                 const style = ACCENT_MAP[groupMeta?.accent || 'emerald'];
-                const chosenVar = pickedVariants[m.id] || m.defaultVariant;
-                const isActive = currentMontageId === m.id;
+                const chosenVar =
+                  pickedVariants[m.id] ||
+                  (m.id === currentMontageId && currentVariant ? currentVariant : m.defaultVariant);
+                const isActive = activeTab === 'trainer' && currentMontageId === m.id;
                 return (
                   <div
                     key={m.id}
@@ -172,7 +183,7 @@ export default function EntrySelector({
                           {m.code}
                         </span>
                         <span className="text-[10px] text-slate-400">
-                          {m.getInstruments().length} appareils
+                          {m.getInstruments(chosenVar).length} appareils
                         </span>
                       </div>
                       <h3 className="text-sm font-bold text-white">{m.title}</h3>
@@ -186,7 +197,8 @@ export default function EntrySelector({
                           onChange={(e) =>
                             setPickedVariants((prev) => ({ ...prev, [m.id]: e.target.value }))
                           }
-                          className="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-emerald-400"
+                          aria-label={`Variante pour ${m.title}`}
+                          className="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:border-emerald-400"
                         >
                           {m.variants.map((v) => (
                             <option key={v.id} value={v.id}>

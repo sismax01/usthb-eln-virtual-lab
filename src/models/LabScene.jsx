@@ -23,6 +23,7 @@ const FOCUS_X = {
 function CameraRig({
   cameraMode,
   cameraFocus = 'center',
+  focusedMeterId = null,
   focusedMeterPos = null,
   controlsRef,
   isTransitioningRef,
@@ -32,26 +33,43 @@ function CameraRig({
   const desiredTarget = useRef(new THREE.Vector3(0, 0.05, 0.02));
 
   useEffect(() => {
+    const aspect = size.height > 0 ? size.width / size.height : 1.6;
     if (focusedMeterPos) {
       const [mx, , mz] = focusedMeterPos;
-      desiredPos.current.set(mx, 0.54, mz + 0.16);
-      desiredTarget.current.set(mx, 0.02, mz + 0.025);
+      const baseFocused = focusedMeterId ? focusedMeterId.split('#')[0] : null;
+      const isScope = baseFocused === 'oscillo_caltek';
+      const isBoard =
+        baseFocused === 'module_mcm1' ||
+        baseFocused === 'module_mcm3' ||
+        baseFocused === 'platine_transistor';
+      if (isScope) {
+        // Dedicated front-facing zoom for vertical CALTEK CRT, shifted right of side-docked ScopeZoomHUD
+        desiredPos.current.set(mx - 0.14, 0.24, mz + 0.48);
+        desiredTarget.current.set(mx - 0.11, 0.12, mz);
+      } else if (isBoard) {
+        const boardScale = aspect < 1.35 ? 1.18 : 1.0;
+        desiredPos.current.set(mx, 0.70 * boardScale, mz + 0.18 * boardScale);
+        desiredTarget.current.set(mx, 0.02, mz + 0.02);
+      } else {
+        // Analog meter zoom: shift target slightly left so 3D dial sits completely clear to the right of top-left MeterZoomHUD
+        desiredPos.current.set(mx - 0.08, 0.54, mz + 0.16);
+        desiredTarget.current.set(mx - 0.10, 0.02, mz + 0.02);
+      }
     } else {
-      const isPortrait = size.width < size.height;
       const fx = FOCUS_X[cameraFocus] ?? 0;
-      const zoomScale = isPortrait ? 1.48 : 1.0;
+      const zoomScale = aspect < 1.55 ? Math.min(1.58, 1.55 / Math.max(0.65, aspect)) : 1.0;
 
       if (cameraMode === 'top') {
-        desiredPos.current.set(fx, 1.42 * zoomScale, 0.06);
+        desiredPos.current.set(fx, 1.44 * zoomScale, 0.06);
         desiredTarget.current.set(fx, 0.0, 0.02);
       } else {
-        desiredPos.current.set(fx, 0.92 * zoomScale, 1.08 * zoomScale);
+        desiredPos.current.set(fx, 0.94 * zoomScale, 1.10 * zoomScale);
         desiredTarget.current.set(fx, 0.05, 0.02);
       }
     }
     isTransitioningRef.current = true;
     invalidate();
-  }, [cameraMode, cameraFocus, focusedMeterPos, size.width, size.height, isTransitioningRef, invalidate]);
+  }, [cameraMode, cameraFocus, focusedMeterId, focusedMeterPos, size.width, size.height, isTransitioningRef, invalidate]);
 
   useFrame((_, delta) => {
     if (!isTransitioningRef.current) return;
@@ -76,11 +94,14 @@ function CameraRig({
   return null;
 }
 
+const DIR_UP = [0, 1, 0];
+const DIR_FRONT = [0, 0, 1];
+
 function resolveExitDir(spec, termId) {
   const term = spec?.terminals?.find((t) => t.id === termId);
   if (term?.exitDir) return term.exitDir;
-  if (term?.rotation) return [0, 0, 1];
-  return [0, 1, 0];
+  if (term?.rotation) return DIR_FRONT;
+  return DIR_UP;
 }
 
 export default function LabScene({
@@ -107,6 +128,9 @@ export default function LabScene({
   onToggleJumper,
   powerOn = false,
   sourceVoltage = 12,
+  baseCurrentUa = 45,
+  gbfAmplitudeMv = 20,
+  montageId = null,
   scopeSettings,
   ch2Invert = false,
   decadeR4 = 2,
@@ -192,6 +216,7 @@ export default function LabScene({
       <CameraRig
         cameraMode={cameraMode}
         cameraFocus={cameraFocus}
+        focusedMeterId={focusedMeterId}
         focusedMeterPos={focusedMeterPos}
         controlsRef={controlsRef}
         isTransitioningRef={isTransitioningRef}
@@ -199,7 +224,7 @@ export default function LabScene({
 
       <OrbitControls
         ref={controlsRef}
-        enabled={!isDraggingInstrument && interactionMode !== 'move'}
+        enabled={!isDraggingInstrument}
         enableRotate={interactionMode !== 'move'}
         enablePan={true}
         screenSpacePanning={true}
@@ -241,6 +266,9 @@ export default function LabScene({
               onToggleJumper={onToggleJumper}
               powerOn={powerOn}
               sourceVoltage={sourceVoltage}
+              baseCurrentUa={baseCurrentUa}
+              gbfAmplitudeMv={gbfAmplitudeMv}
+              montageId={montageId}
               scopeSettings={scopeSettings}
               ch2Invert={ch2Invert}
               decadeR4={decadeR4}
@@ -289,6 +317,8 @@ export default function LabScene({
             obstacles={obstacles}
             color={wire.color}
             isDin={isDin}
+            fromInstId={fromInst}
+            toInstId={toInst}
             index={idx}
             interactionMode={interactionMode}
             highlighted={hoveredWireId === wire.id}
@@ -303,6 +333,7 @@ export default function LabScene({
       {selectedTerminal && selectedTerminalPos && (
         <PreviewCable
           fromPos={selectedTerminalPos}
+          fromExitDir={(() => { const [fi, ft] = selectedTerminal.split(':'); return resolveExitDir(getCatalogSpec(fi), ft); })()}
           fromStack={terminalCounts.get(selectedTerminal) || 0}
           snapToPos={snapTargetPos}
           color={activeWireColor}

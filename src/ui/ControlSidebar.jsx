@@ -21,9 +21,18 @@ import {
 } from 'lucide-react';
 import SchemaCard from './SchemaCard.jsx';
 import { formatTerminalName } from '../montages/instrumentCatalog.js';
+import { formatCalibreLabel } from '../engine/circuitSolver.js';
+
+function getVoltageUnit(montage) {
+  if (!montage) return 'V';
+  if (montage.id === 'tp2_zener_xy') return 'Vpp';
+  if (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') return 'V~';
+  return 'V';
+}
 
 export default function ControlSidebar({
   montage,
+  variant = 'default',
   sourceVoltage,
   onChangeSourceVoltage,
   powerOn,
@@ -64,6 +73,8 @@ export default function ControlSidebar({
   const checklist = validation?.checklist || [];
   const doneCount = checklist.filter((c) => c.done).length;
   const pct = checklist.length > 0 ? Math.round((doneCount / checklist.length) * 100) : 0;
+  const voltageUnit = getVoltageUnit(montage);
+  const activeInstruments = montage?.getInstruments?.(variant) || [];
 
   return (
     <aside className="w-full flex flex-col gap-3 p-3 text-slate-100">
@@ -75,7 +86,7 @@ export default function ControlSidebar({
             onClick={onAutoWire}
             disabled={practiceMode}
             className="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-bold bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 transition"
-            title={practiceMode ? "Désactivé en Mode Examen" : "Câbler automatiquement la solution + pontets"}
+            title={practiceMode ? 'Désactivé en Mode Examen' : 'Câbler automatiquement la solution + pontets'}
           >
             <Wand2 className="w-3.5 h-3.5" />
             Auto-Montage
@@ -115,7 +126,7 @@ export default function ControlSidebar({
           </button>
         </div>
 
-        {/* Mode Entraînement & Calibre Manuel */}
+        {/* Mode Examen & Calibre Manuel */}
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
@@ -125,7 +136,7 @@ export default function ControlSidebar({
                 ? 'bg-amber-500/20 border-amber-400 text-amber-300'
                 : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
             }`}
-            title="Masque la checklist en direct pour simuler l'examen"
+            title="Masque la checklist, les valeurs numériques et verrouille le calibre manuel"
           >
             <GraduationCap className="w-3.5 h-3.5" />
             {practiceMode ? 'Examen : ON' : 'Mode Examen'}
@@ -133,12 +144,17 @@ export default function ControlSidebar({
           <button
             type="button"
             onClick={onToggleManualCalibre}
-            className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold border transition ${
+            disabled={practiceMode}
+            className={`flex items-center justify-center gap-1 py-1.5 px-2 rounded-lg text-[11px] font-semibold border disabled:opacity-60 disabled:cursor-not-allowed transition ${
               manualCalibre
                 ? 'bg-cyan-500/20 border-cyan-400 text-cyan-300'
                 : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
             }`}
-            title="Choisir manuellement les calibres des appareils analogiques"
+            title={
+              practiceMode
+                ? 'Calibre verrouillé en Manuel en Mode Examen'
+                : 'Choisir manuellement les calibres des appareils analogiques'
+            }
           >
             <Sliders className="w-3.5 h-3.5" />
             {manualCalibre ? 'Calibre : Man.' : 'Calibre : Auto'}
@@ -151,7 +167,9 @@ export default function ControlSidebar({
             <span className="text-slate-400 font-medium">
               {montage?.voltageLabel || 'Tension Source'}
             </span>
-            <span className="font-mono font-bold text-emerald-300">{sourceVoltage} V</span>
+            <span className="font-mono font-bold text-emerald-300">
+              {sourceVoltage} {voltageUnit}
+            </span>
           </div>
           <input
             type="range"
@@ -175,7 +193,7 @@ export default function ControlSidebar({
                       : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
                   }`}
                 >
-                  {v} V
+                  {v} {voltageUnit}
                 </button>
               ))}
             </div>
@@ -281,14 +299,19 @@ export default function ControlSidebar({
         </div>
       </section>
 
-      {montage?.getInstruments?.()?.includes('oscillo_caltek') && (
+      {activeInstruments.includes('oscillo_caltek') && (
         <button
           type="button"
-          onClick={() => onFocusMeter && onFocusMeter(focusedMeterId === 'oscillo_caltek' ? null : 'oscillo_caltek')}
+          onClick={() =>
+            onFocusMeter &&
+            onFocusMeter(focusedMeterId === 'oscillo_caltek' ? null : 'oscillo_caltek')
+          }
           className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/50 text-emerald-200 text-xs font-bold transition"
         >
           <Activity className="w-4 h-4 text-emerald-400" />
-          {focusedMeterId === 'oscillo_caltek' ? 'Fermer Écran Oscilloscope' : 'Ouvrir Oscilloscope (CRT Live)'}
+          {focusedMeterId === 'oscillo_caltek'
+            ? 'Fermer Écran Oscilloscope'
+            : 'Ouvrir Oscilloscope (CRT Live)'}
         </button>
       )}
 
@@ -304,7 +327,7 @@ export default function ControlSidebar({
       )}
 
       {/* 2. Exact USTHB Exam ↔ Solution Schema Card */}
-      <SchemaCard montage={montage} practiceMode={practiceMode} />
+      <SchemaCard montage={montage} variant={variant} practiceMode={practiceMode} />
 
       {/* 3. Order-Independent Wire-by-Wire & Jumper Checklist */}
       <section className="rounded-xl bg-slate-900 border border-slate-800 p-3 space-y-2">
@@ -361,8 +384,8 @@ export default function ControlSidebar({
           <div className="rounded-lg bg-amber-950/40 border border-amber-500/40 p-2.5 text-[11px] text-amber-200/90 flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
             <span>
-              <strong>Mode Examen actif :</strong> la checklist est masquée. Suis le{' '}
-              <em>Schéma Examen</em> ci-dessus puis clique sur <strong>Vérifier</strong>.
+              <strong>Mode Examen actif :</strong> la checklist, les valeurs numériques et le schéma solution sont masqués. Suis le{' '}
+              <em>Schéma Examen</em> ci-dessus, règle tes calibres puis clique sur <strong>Vérifier</strong>.
             </span>
           </div>
         ) : (
@@ -375,12 +398,14 @@ export default function ControlSidebar({
               />
             </div>
 
-            <ul className="space-y-1 max-h-52 overflow-y-auto pr-0.5">
+            <ul className="space-y-1 sm:max-h-52 sm:overflow-y-auto pr-0.5">
               {checklist.map((item) => {
                 const isJumper = item.type === 'jumper';
                 return (
                   <li
                     key={item.id}
+                    role={isJumper ? 'button' : undefined}
+                    tabIndex={isJumper ? 0 : undefined}
                     onMouseEnter={() => {
                       if (isJumper) {
                         if (onHoverChecklistJumper) onHoverChecklistJumper(item.jumper);
@@ -393,8 +418,14 @@ export default function ControlSidebar({
                       if (onHoverChecklistJumper) onHoverChecklistJumper(null);
                     }}
                     onClick={() => isJumper && onToggleJumper && onToggleJumper(item.jumper)}
+                    onKeyDown={(e) => {
+                      if (isJumper && (e.key === 'Enter' || e.key === ' ')) {
+                        e.preventDefault();
+                        if (onToggleJumper) onToggleJumper(item.jumper);
+                      }
+                    }}
                     className={`flex items-start gap-2 px-2 py-1.5 rounded-lg border text-[11px] transition ${
-                      isJumper ? 'cursor-pointer hover:border-orange-400/70' : ''
+                      isJumper ? 'cursor-pointer hover:border-orange-400/70 focus:outline-none focus:ring-1 focus:ring-orange-400' : ''
                     } ${
                       item.done
                         ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
@@ -432,38 +463,68 @@ export default function ControlSidebar({
           <div className="flex items-center gap-1.5">
             <Gauge className="w-4 h-4 text-cyan-400" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-200">
-              Lectures en Direct
+              {practiceMode ? 'Appareils de Mesure' : 'Lectures en Direct'}
             </h3>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
-            {simulation.readings.map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => onFocusMeter && onFocusMeter(focusedMeterId === m.id ? null : m.id)}
-                className={`text-left p-2 rounded-lg border transition ${
-                  focusedMeterId === m.id
-                    ? 'bg-cyan-950/50 border-cyan-400'
-                    : 'bg-slate-950 border-slate-800 hover:border-cyan-500/50'
-                }`}
-                title="Cliquer pour zoomer sur l'appareil"
-              >
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-[10px] text-slate-400 truncate">{m.label}</span>
-                  <ZoomIn className="w-3 h-3 text-cyan-400 shrink-0" />
-                </div>
-                <div className="text-sm font-mono font-extrabold text-emerald-300 mt-0.5">
-                  {Number(m.value).toFixed(m.unit === 'µA' ? 1 : 2)} {m.unit}
-                </div>
-                <div className="text-[9px] font-mono text-slate-500">Cal. {m.calibre} {m.unit}</div>
-              </button>
-            ))}
+            {simulation.readings.map((m) => {
+              const isOverload = m.status === 'overload';
+              const isReversed = m.status === 'reversed';
+              const isIdle = m.status === 'idle';
+              const base = m.baseType || m.id.split('#')[0];
+              const calText = formatCalibreLabel(base, m.calibre, m.unit);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onFocusMeter && onFocusMeter(focusedMeterId === m.id ? null : m.id)}
+                  className={`text-left p-2 rounded-lg border transition ${
+                    isOverload
+                      ? 'bg-red-950/60 border-red-500/70'
+                      : focusedMeterId === m.id
+                      ? 'bg-cyan-950/50 border-cyan-400'
+                      : 'bg-slate-950 border-slate-800 hover:border-cyan-500/50'
+                  }`}
+                  title="Cliquer pour zoomer sur l'appareil"
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <span className="text-[10px] text-slate-400 truncate">{m.label}</span>
+                    <ZoomIn className="w-3 h-3 text-cyan-400 shrink-0" />
+                  </div>
+                  <div
+                    className={`text-sm font-mono font-extrabold mt-0.5 ${
+                      isOverload
+                        ? 'text-red-400'
+                        : isReversed
+                        ? 'text-amber-300'
+                        : isIdle
+                        ? 'text-slate-500'
+                        : practiceMode
+                        ? 'text-amber-200 text-xs'
+                        : 'text-emerald-300'
+                    }`}
+                  >
+                    {isOverload
+                      ? 'SURCHARGE (OL)'
+                      : isIdle
+                      ? 'Inactif'
+                      : practiceMode
+                      ? 'Lire cadran'
+                      : `${Number(m.value).toFixed(m.unit === 'µA' ? 1 : 2)} ${m.unit}`}
+                  </div>
+                  <div className="flex items-center justify-between text-[9px] font-mono text-slate-500">
+                    <span>Cal. {calText}</span>
+                    {isReversed && <span className="text-amber-400 font-bold">Inversé</span>}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </section>
       )}
 
-      {/* 4b. Live Physics Summary */}
-      {simulation?.summary?.length > 0 && (
+      {/* 4b. Live Physics Summary (hidden in Mode Examen) */}
+      {!practiceMode && simulation?.summary?.length > 0 && (
         <section className="rounded-xl bg-slate-900 border border-slate-800 p-3 space-y-1.5">
           <h3 className="text-[11px] font-bold uppercase tracking-wider text-emerald-300">
             Grandeurs Calculées
@@ -495,7 +556,7 @@ export default function ControlSidebar({
             Clique sur une borne puis sur la borne cible pour poser un câble.
           </p>
         ) : (
-          <ul className="space-y-1 max-h-32 overflow-y-auto pr-0.5">
+          <ul className="space-y-1 sm:max-h-32 sm:overflow-y-auto pr-0.5">
             {wires.map((w) => (
               <li
                 key={w.id}
@@ -509,7 +570,7 @@ export default function ControlSidebar({
               >
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/20"
+                    className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/25"
                     style={{ backgroundColor: w.color }}
                   />
                   <span className="truncate">
@@ -521,6 +582,7 @@ export default function ControlSidebar({
                   onClick={() => onUnplugWire && onUnplugWire(w.id)}
                   className="p-0.5 rounded hover:bg-red-500/20 text-slate-400 hover:text-red-400"
                   title="Débrancher"
+                  aria-label="Débrancher ce câble"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>

@@ -4,75 +4,123 @@ import * as THREE from 'three';
 import TerminalSocket from './TerminalSocket.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
+const HALF_ARC_SWEEP = 0.28 * Math.PI;
+
 function createJinlingDialTexture() {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 340;
+  canvas.width = 640;
+  canvas.height = 452; // matches 0.136 x 0.096 plane aspect (1.416)
   const ctx = canvas.getContext('2d');
 
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, 512, 340);
+  ctx.fillRect(0, 0, 640, 452);
 
-  const cx = 256;
-  const cy = 325;
-  const rOuter = 220;
-  const rMirror = 185;
-  const rInner = 152;
+  const cx = 320;
+  const cy = 418;
+  const rOuter = 290;
+  const rMirror = 248;
+  const rInner = 210;
   const startA = -Math.PI * 0.78;
   const endA = -Math.PI * 0.22;
 
   // Anti-parallax silver mirror arc
   ctx.strokeStyle = '#cbd5e1';
-  ctx.lineWidth = 18;
+  ctx.lineWidth = 20;
   ctx.beginPath();
   ctx.arc(cx, cy, rMirror, startA, endA);
   ctx.stroke();
 
-  // Outer mA arc & Inner µA arc
+  // Outer ±25 mA arc (black) & Inner ±150 µA arc (blue)
   ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 4.5;
   ctx.beginPath();
   ctx.arc(cx, cy, rOuter, startA, endA);
   ctx.stroke();
-  ctx.lineWidth = 3;
+
+  // Subtle red >100% overload zones at both ends (-25.. and +25..)
+  const overDelta = 0.032 * Math.PI;
+  ctx.strokeStyle = '#dc2626';
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, rOuter, startA - overDelta, startA);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(cx, cy, rOuter, endA, endA + overDelta);
+  ctx.stroke();
+  for (const ang of [startA - overDelta * 0.5, startA - overDelta, endA + overDelta * 0.5, endA + overDelta]) {
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter);
+    ctx.lineTo(cx + Math.cos(ang) * (rOuter + 18), cy + Math.sin(ang) * (rOuter + 18));
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = '#1d4ed8';
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
   ctx.arc(cx, cy, rInner, startA, endA);
   ctx.stroke();
 
-  // Center-zero ticks: -150, -100, -50, 0, +50, +100, +150 µA
-  const labels = ['-150', '-100', '-50', '0', '+50', '+100', '+150'];
-  for (let i = 0; i <= 30; i++) {
-    const frac = i / 30;
+  // Outer center-zero ticks: -25..0..+25 mA
+  for (let i = 0; i <= 50; i++) {
+    const frac = i / 50;
     const ang = startA + frac * (endA - startA);
-    const major = i % 5 === 0;
-    const len = major ? 22 : 11;
-    ctx.strokeStyle = i === 15 ? '#dc2626' : '#0f172a';
+    const val = i - 25;
+    const major = val % 5 === 0;
+    const len = major ? 24 : 11;
+    ctx.strokeStyle = val === 0 ? '#dc2626' : '#0f172a';
     ctx.lineWidth = major ? 4 : 2;
     ctx.beginPath();
     ctx.moveTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter);
     ctx.lineTo(cx + Math.cos(ang) * (rOuter + len), cy + Math.sin(ang) * (rOuter + len));
     ctx.stroke();
-    if (major) {
-      ctx.fillStyle = i === 15 ? '#dc2626' : '#0f172a';
-      ctx.font = 'bold 22px Inter, Arial, sans-serif';
+
+    if (val % 10 === 0 || val === -25 || val === 25) {
+      ctx.fillStyle = val === 0 ? '#dc2626' : '#0f172a';
+      ctx.font = 'bold 23px Inter, Arial, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(labels[i / 5], cx + Math.cos(ang) * (rOuter + 42), cy + Math.sin(ang) * (rOuter + 42));
+      const lbl = val > 0 ? `+${val}` : String(val);
+      ctx.fillText(lbl, cx + Math.cos(ang) * (rOuter + 46), cy + Math.sin(ang) * (rOuter + 46));
+    }
+  }
+
+  // Inner center-zero ticks: -150..0..+150 µA
+  const uaLabels = ['-150', '-100', '-50', '0', '+50', '+100', '+150'];
+  for (let i = 0; i <= 30; i++) {
+    const frac = i / 30;
+    const ang = startA + frac * (endA - startA);
+    const major = i % 5 === 0;
+    const len = major ? 18 : 9;
+    ctx.strokeStyle = i === 15 ? '#dc2626' : '#1d4ed8';
+    ctx.lineWidth = major ? 3.5 : 1.8;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(ang) * rInner, cy + Math.sin(ang) * rInner);
+    ctx.lineTo(cx + Math.cos(ang) * (rInner - len), cy + Math.sin(ang) * (rInner - len));
+    ctx.stroke();
+
+    if (major) {
+      ctx.fillStyle = i === 15 ? '#dc2626' : '#1d4ed8';
+      ctx.font = 'bold 20px Inter, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(uaLabels[i / 5], cx + Math.cos(ang) * (rInner - 36), cy + Math.sin(ang) * (rInner - 36));
     }
   }
 
   ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 34px Inter, Arial, sans-serif';
+  ctx.font = 'bold 28px Inter, Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('µA / mA', cx, 232);
+  ctx.fillText('mA (ext) · µA (int)', cx, 344);
 
   // Black lower header band
   ctx.fillStyle = '#18181b';
-  ctx.fillRect(0, 290, 512, 50);
+  ctx.fillRect(0, 388, 640, 64);
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 20px Inter, Arial, sans-serif';
-  ctx.fillText('GALVANOMETRE A ZERO CENTRAL · LD0607.4', cx, 322);
+  ctx.font = 'bold 23px Inter, Arial, sans-serif';
+  ctx.fillText('GALVANOMETRE A ZERO CENTRAL · LD0607.4', cx, 426);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -83,6 +131,8 @@ function createJinlingDialTexture() {
 export default function GalvanometerJinling({
   instrumentId = 'galvano_jinling',
   needleValue = 0, // Signed -1..+1 (0 = straight up center-zero!)
+  calibre = 150,
+  overloaded = false,
   selectedTerminal,
   highlightedTerminals = [],
   onSelectTerminal,
@@ -95,9 +145,18 @@ export default function GalvanometerJinling({
   const { invalidate } = useThree();
   const dialTex = useMemo(() => createJinlingDialTexture(), []);
 
+  // Determine active red jack (±25 mA at x = -0.048 vs ±150 µA at x = 0)
+  const isMaRange = Number(calibre) >= 1000;
+  const activeJackX = isMaRange ? -0.048 : 0.0;
+
   useEffect(() => {
+    if (needleRef.current && needleRef.current.userData.init == null) {
+      const clamped = Math.max(-1.06, Math.min(1.06, needleValue));
+      needleRef.current.rotation.y = -clamped * HALF_ARC_SWEEP;
+      needleRef.current.userData.init = true;
+    }
     invalidate();
-  }, [needleValue, invalidate]);
+  }, [needleValue, calibre, overloaded, invalidate]);
 
   useEffect(() => {
     return () => {
@@ -107,9 +166,8 @@ export default function GalvanometerJinling({
 
   useFrame((state, delta) => {
     if (!needleRef.current) return;
-    // Signed center-zero deflection: 0 => 0 rad (center), +1 => -0.84 rad (right), -1 => +0.84 rad (left)
     const clamped = Math.max(-1.06, Math.min(1.06, needleValue));
-    const targetRotY = -clamped * 0.86;
+    const targetRotY = -clamped * HALF_ARC_SWEEP;
     const diff = targetRotY - needleRef.current.rotation.y;
     if (Math.abs(diff) > 0.001) {
       state.invalidate();
@@ -144,13 +202,21 @@ export default function GalvanometerJinling({
         </mesh>
       )}
 
-      {/* Center-Zero Animated Needle */}
-      <group ref={needleRef} position={[0, 0.0955, 0.018]}>
-        <mesh position={[0, 0, -0.03]}>
-          <boxGeometry args={[0.0015, 0.001, 0.06]} />
-          <meshLambertMaterial color="#dc2626" />
+      {/* Center-Zero Animated Needle (black normally, red on overload) */}
+      <group ref={needleRef} position={[0, 0.0955, 0.0158]}>
+        <mesh position={[0, 0, -0.031]}>
+          <boxGeometry args={[0.0015, 0.001, 0.062]} />
+          <meshLambertMaterial color={overloaded ? '#dc2626' : '#0f172a'} />
         </mesh>
       </group>
+
+      {/* Overload Red LED on bezel */}
+      {overloaded && (
+        <mesh position={[0.058, 0.094, -0.068]}>
+          <cylinderGeometry args={[0.0038, 0.0038, 0.0025, 10]} />
+          <meshLambertMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.1} />
+        </mesh>
+      )}
 
       {/* Acrylic Glass */}
       <mesh position={[0, 0.0975, -0.025]} rotation={[-Math.PI / 2, 0, 0]}>
@@ -162,6 +228,12 @@ export default function GalvanometerJinling({
       <mesh position={[0, 0.086, 0.045]}>
         <boxGeometry args={[0.146, 0.002, 0.014]} />
         <meshLambertMaterial color="#18181b" />
+      </mesh>
+
+      {/* Active Red Jack Indicator Ring (±150 µA vs ±25 mA) */}
+      <mesh position={[activeJackX, 0.0862, 0.072]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[0.0095, 0.013, 20]} />
+        <meshBasicMaterial color={overloaded ? '#ef4444' : '#10b981'} />
       </mesh>
 
       {/* Bottom Row of 3 Safety Sockets (±25mA, ±150µA, COM) */}

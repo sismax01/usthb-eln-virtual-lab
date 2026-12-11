@@ -4,12 +4,60 @@ import * as THREE from 'three';
 import TerminalSocket from './TerminalSocket.jsx';
 import { OSCILLOSCOPE_SPEC } from '../montages/instrumentCatalog.js';
 
+const VDIV_STEPS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20];
+const SECDIV_STEPS = [0.0001, 0.0002, 0.0005, 0.001, 0.002, 0.005, 0.01, 0.02];
+
+/**
+ * CALTEK CA8020 rotary switches: larger V/div & s/div sit CCW (left),
+ * smaller values sit CW (right). In local Y (facing +Z), positive angle is CCW.
+ */
+function getStepKnobAngle(value, steps) {
+  let idx = steps.indexOf(Number(value));
+  if (idx < 0) {
+    let best = 0;
+    let bestDiff = Infinity;
+    steps.forEach((s, i) => {
+      const d = Math.abs(Math.log10(Math.max(1e-6, s)) - Math.log10(Math.max(1e-6, Number(value) || s)));
+      if (d < bestDiff) {
+        bestDiff = d;
+        best = i;
+      }
+    });
+    idx = best;
+  }
+  const frac = steps.length > 1 ? idx / (steps.length - 1) : 0.5;
+  return (2 * frac - 1) * 2.1;
+}
+
+function fmtSecDiv(secDiv) {
+  const s = Number(secDiv) || 0.005;
+  if (s >= 0.001) return `${Number((s * 1000).toFixed(2))}ms/div`;
+  return `${Math.round(s * 1e6)}µs/div`;
+}
+
+function applyCoupling(samples, coupling = 'DC') {
+  if (!samples?.length) return samples;
+  if (coupling === 'GND') return samples.map(() => 0);
+  if (coupling === 'AC') {
+    const mean = samples.reduce((acc, v) => acc + v, 0) / samples.length;
+    return samples.map((v) => v - mean);
+  }
+  return samples;
+}
+
 /**
  * Shared live CRT renderer used by BOTH the 3D CALTEK CA8020 screen texture
  * and the enlarged interactive ScopeZoomHUD 2D canvas.
  */
 export function drawCaltekCRT(ctx, w, h, oscilloscopeData, settings = {}, ch2Invert = false, powerOn = false) {
-  const { ch1Vdiv = 10, ch2Vdiv = 10, forceXY = false } = settings;
+  const {
+    ch1Vdiv = 10,
+    ch2Vdiv = 10,
+    secDiv = 0.005,
+    forceXY = false,
+    ch1Coupling = 'DC',
+    ch2Coupling = 'DC',
+  } = settings;
 
   // Phosphor CRT background gradient
   const grad = ctx.createRadialGradient(w * 0.5, h * 0.5, w * 0.05, w * 0.5, h * 0.5, w * 0.65);
@@ -47,14 +95,31 @@ export function drawCaltekCRT(ctx, w, h, oscilloscopeData, settings = {}, ch2Inv
     ctx.stroke();
   }
 
-  // Center axes with fine ticks
-  ctx.strokeStyle = 'rgba(134, 239, 172, 0.5)';
+  // Center axes with 5-per-div subdivision ticks
+  ctx.strokeStyle = 'rgba(134, 239, 172, 0.52)';
   ctx.lineWidth = 1.6;
   ctx.beginPath();
   ctx.moveTo(padX, midY);
   ctx.lineTo(padX + gridW, midY);
   ctx.moveTo(midX, padY);
   ctx.lineTo(midX, padY + gridH);
+  ctx.stroke();
+
+  const tickHalf = Math.max(3, Math.round(Math.min(stepX, stepY) * 0.1));
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  for (let i = 0; i <= cols * 5; i++) {
+    if (i % 5 === 0) continue;
+    const tx = padX + (i / 5) * stepX;
+    ctx.moveTo(tx, midY - tickHalf);
+    ctx.lineTo(tx, midY + tickHalf);
+  }
+  for (let j = 0; j <= rows * 5; j++) {
+    if (j % 5 === 0) continue;
+    const ty = padY + (j / 5) * stepY;
+    ctx.moveTo(midX - tickHalf, ty);
+    ctx.lineTo(midX + tickHalf, ty);
+  }
   ctx.stroke();
 
   const active = Boolean(oscilloscopeData?.active);
@@ -67,9 +132,13 @@ export function drawCaltekCRT(ctx, w, h, oscilloscopeData, settings = {}, ch2Inv
     ctx.lineTo(padX + gridW, midY);
     ctx.stroke();
 
-    ctx.fillStyle = 'rgba(134, 239, 172, 0.7)';
+    ctx.fillStyle = 'rgba(134, 239, 172, 0.78)';
     ctx.font = 'bold 14px monospace';
-    ctx.fillText(powerOn ? 'CALTEK CA8020 · CÂBLAGE INCOMPLET' : 'CALTEK CA8020 · EN ATTENTE (Alim OFF)', padX + 8, padY + 20);
+    ctx.fillText(
+      powerOn ? 'CALTEK CA8020 · CÂBLAGE INCOMPLET' : 'CALTEK CA8020 · EN ATTENTE (Alim OFF)',
+      padX + 8,
+      padY + 20
+    );
     return;
   }
 
@@ -100,39 +169,57 @@ export function drawCaltekCRT(ctx, w, h, oscilloscopeData, settings = {}, ch2Inv
   if (forceXY) {
     let pts = null;
     if (oscilloscopeData.xyPoints?.length) {
-      pts = oscilloscopeData.xyPoints.map((p) => [
-        midX + (p.x / Math.max(0.01, ch1Vdiv)) * stepX,
-        midY - (p.y / Math.max(0.01, ch2Vdiv)) * stepY,
+      const xs = applyCoupling(oscilloscopeData.xyPoints.map((p) => p.x), ch1Coupling);
+      const ys = applyCoupling(oscilloscopeData.xyPoints.map((p) => p.y), ch2Coupling);
+      pts = xs.map((xVal, idx) => [
+        midX + (xVal / Math.max(0.01, ch1Vdiv)) * stepX,
+        midY - (ys[idx] / Math.max(0.01, ch2Vdiv)) * stepY,
       ]);
     } else if (oscilloscopeData.ch1?.length && oscilloscopeData.ch2?.length) {
+      const ch1Sig = applyCoupling(oscilloscopeData.ch1, ch1Coupling);
+      const ch2Sig = applyCoupling(oscilloscopeData.ch2, ch2Coupling);
       const sign = ch2Invert ? -1 : 1;
-      pts = oscilloscopeData.ch1.map((xVal, idx) => [
+      pts = ch1Sig.map((xVal, idx) => [
         midX + (xVal / Math.max(0.01, ch1Vdiv)) * stepX,
-        midY - ((sign * oscilloscopeData.ch2[idx]) / Math.max(0.01, ch2Vdiv)) * stepY,
+        midY - ((sign * ch2Sig[idx]) / Math.max(0.01, ch2Vdiv)) * stepY,
       ]);
     }
-    if (pts) drawBloomPath(pts, 'rgba(34, 197, 94, 0.35)', '#86efac');
+    if (pts) {
+      drawBloomPath(pts, 'rgba(34, 197, 94, 0.35)', '#86efac');
+    } else {
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.9)';
+      ctx.font = 'bold 13px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('MODE X-Y : CH1 (X) non connecté (basculez en Y-T)', midX, midY - 10);
+      ctx.textAlign = 'left';
+    }
     ctx.restore();
 
     ctx.fillStyle = '#86efac';
     ctx.font = 'bold 13px monospace';
-    ctx.fillText(`MODE: X-Y  (X:${fmtDiv(ch1Vdiv)}/div  Y:${fmtDiv(ch2Vdiv)}/div)`, padX + 8, padY + 18);
+    ctx.fillText(
+      `MODE: X-Y  (X:${fmtDiv(ch1Vdiv)} ${ch1Coupling}  Y:${fmtDiv(ch2Vdiv)} ${ch2Coupling})`,
+      padX + 8,
+      padY + 18
+    );
     return;
   }
 
   // Y-T Mode (TP2 Rectifiers, Zener Y-T, or TP3 Amplifier)
   if (oscilloscopeData.ch1?.length) {
-    const pts1 = oscilloscopeData.ch1.map((v, idx) => [
-      padX + (idx / (oscilloscopeData.ch1.length - 1)) * gridW,
+    const ch1Sig = applyCoupling(oscilloscopeData.ch1, ch1Coupling);
+    const pts1 = ch1Sig.map((v, idx) => [
+      padX + (idx / (ch1Sig.length - 1)) * gridW,
       midY - (v / Math.max(0.01, ch1Vdiv)) * stepY,
     ]);
     drawBloomPath(pts1, 'rgba(250, 204, 21, 0.30)', '#fde047');
   }
 
   if (oscilloscopeData.ch2?.length) {
+    const ch2Sig = applyCoupling(oscilloscopeData.ch2, ch2Coupling);
     const sign = oscilloscopeData.mode === 'XY' ? 1 : ch2Invert ? -1 : 1;
-    const pts2 = oscilloscopeData.ch2.map((v, idx) => [
-      padX + (idx / (oscilloscopeData.ch2.length - 1)) * gridW,
+    const pts2 = ch2Sig.map((v, idx) => [
+      padX + (idx / (ch2Sig.length - 1)) * gridW,
       midY - ((sign * v) / Math.max(0.01, ch2Vdiv)) * stepY,
     ]);
     drawBloomPath(pts2, 'rgba(56, 189, 248, 0.35)', '#7dd3fc');
@@ -142,46 +229,67 @@ export function drawCaltekCRT(ctx, w, h, oscilloscopeData, settings = {}, ch2Inv
   ctx.fillStyle = '#fde047';
   ctx.font = 'bold 13px monospace';
   if (oscilloscopeData.ch1) {
-    ctx.fillText(`CH1: ${ch1Vdiv >= 1 ? `${ch1Vdiv}V` : `${ch1Vdiv * 1000}mV`}/div`, padX + 8, padY + 18);
+    ctx.fillText(`CH1:${fmtDiv(ch1Vdiv)} ${ch1Coupling}`, padX + 8, padY + 18);
   }
-  ctx.fillStyle = '#7dd3fc';
-  ctx.fillText(
-    `CH2: ${ch2Vdiv >= 1 ? `${ch2Vdiv}V` : `${ch2Vdiv * 1000}mV`}/div`,
-    padX + (oscilloscopeData.ch1 ? 155 : 8),
-    padY + 18
-  );
+  if (oscilloscopeData.ch2?.length) {
+    const showInv = ch2Invert && oscilloscopeData.mode !== 'XY';
+    ctx.fillStyle = '#7dd3fc';
+    ctx.fillText(
+      `CH2:${fmtDiv(ch2Vdiv)} ${ch2Coupling}${showInv ? ' [INV]' : ''}`,
+      padX + (oscilloscopeData.ch1 ? 156 : 8),
+      padY + 18
+    );
+  }
+  ctx.fillStyle = '#86efac';
+  ctx.textAlign = 'right';
+  ctx.fillText(fmtSecDiv(secDiv), padX + gridW - 8, padY + 18);
+  ctx.textAlign = 'left';
 }
 
 function createCaltekPanelTexture() {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = 512;
-  canvas.height = 384;
+  canvas.height = 453;
   const ctx = canvas.getContext('2d');
 
   ctx.fillStyle = '#d6cfc2';
-  ctx.fillRect(0, 0, 512, 384);
+  ctx.fillRect(0, 0, 512, 453);
 
   ctx.fillStyle = '#1d4ed8';
   ctx.font = '900 28px Inter, Arial, sans-serif';
-  ctx.fillText('CALTEK', 20, 38);
+  ctx.fillText('CALTEK', 20, 44);
   ctx.fillStyle = '#1f2937';
   ctx.font = 'bold 20px Inter, Arial, sans-serif';
-  ctx.fillText('CA8020  20MHz OSCILLOSCOPE', 148, 36);
+  ctx.fillText('CA8020  20MHz OSCILLOSCOPE', 148, 42);
 
   // Horizontal divider between Horizontal/Trigger and CH1/CH2
   ctx.strokeStyle = '#475569';
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.moveTo(16, 175);
-  ctx.lineTo(496, 175);
+  ctx.moveTo(16, 206);
+  ctx.lineTo(496, 206);
   ctx.stroke();
 
   ctx.fillStyle = '#334155';
   ctx.font = 'bold 16px monospace';
-  ctx.fillText('SEC/DIV       TRIGGER       AUTO / NORM', 24, 72);
-  ctx.fillText('CH1 (X) VOLTS/DIV     MODE     CH2 (Y) VOLTS/DIV', 20, 206);
-  ctx.fillText('CH1   COM1        CH2   COM', 24, 366);
+  ctx.fillText('SEC/DIV       TRIGGER       AUTO / NORM', 24, 84);
+  ctx.fillText('CH1 (X) VOLTS/DIV     MODE     CH2 (Y) VOLTS/DIV', 20, 242);
+
+  // Aligned socket silkscreen under CH1 (x=0.012), COM1 (x=0.042), CH2 (x=0.104), COM (x=0.134)
+  // Faceplate center x=0.078, width=0.165 -> u = (x - 0.078)/0.165 + 0.5 -> px = u * 512
+  // x=0.012 -> px=51, x=0.042 -> px=144, x=0.104 -> px=337, x=0.134 -> px=430
+  ctx.font = 'bold 16px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#1e293b';
+  ctx.fillText('CH1', 51, 438);
+  ctx.fillText('COM1', 144, 438);
+  ctx.fillText('CH2', 337, 438);
+  ctx.fillText('COM', 430, 438);
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = 'bold 13px Inter, Arial, sans-serif';
+  ctx.fillText('PWR', 24, 404);
+  ctx.textAlign = 'left';
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -219,7 +327,7 @@ export default function OscilloscopeCaltek({
   useEffect(() => {
     if (!crtCanvas || !crtTex) return;
     const ctx = crtCanvas.getContext('2d');
-    drawCaltekCRT(ctx, crtCanvas.width, crtCanvas.height, oscilloscopeData, scopeSettings, ch2Invert);
+    drawCaltekCRT(ctx, crtCanvas.width, crtCanvas.height, oscilloscopeData, scopeSettings, ch2Invert, powerOn);
     crtTex.needsUpdate = true;
     invalidate();
   }, [crtCanvas, crtTex, oscilloscopeData, scopeSettings, ch2Invert, powerOn, invalidate]);
@@ -230,6 +338,16 @@ export default function OscilloscopeCaltek({
       if (crtTex) crtTex.dispose();
     };
   }, [panelTex, crtTex]);
+
+  const secDivRot = getStepKnobAngle(scopeSettings?.secDiv ?? 0.005, SECDIV_STEPS);
+  const ch1Rot = getStepKnobAngle(scopeSettings?.ch1Vdiv ?? 10, VDIV_STEPS);
+  const ch2Rot = getStepKnobAngle(scopeSettings?.ch2Vdiv ?? 10, VDIV_STEPS);
+
+  const knobs = [
+    { pos: [0.04, 0.13, 0.146], r: 0.015, rot: secDivRot },
+    { pos: [0.036, 0.075, 0.146], r: 0.015, rot: ch1Rot },
+    { pos: [0.118, 0.075, 0.146], r: 0.015, rot: ch2Rot },
+  ];
 
   return (
     <group
@@ -278,21 +396,34 @@ export default function OscilloscopeCaltek({
         </mesh>
       )}
 
-      {/* Dual Concentric Knobs (SEC/DIV, CH1 VOLTS/DIV, CH2 VOLTS/DIV) */}
-      {[
-        { pos: [0.04, 0.13, 0.146], r: 0.015 },
-        { pos: [0.036, 0.075, 0.146], r: 0.015 },
-        { pos: [0.118, 0.075, 0.146], r: 0.015 },
-      ].map((k, i) => (
+      {/* Red POWER LED bottom-left of controls */}
+      <mesh position={[0.002, 0.044, 0.139]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.0032, 0.0032, 0.003, 10]} />
+        <meshLambertMaterial
+          color={powerOn ? '#ef4444' : '#450a0a'}
+          emissive={powerOn ? '#dc2626' : '#000000'}
+          emissiveIntensity={powerOn ? 1.0 : 0}
+        />
+      </mesh>
+
+      {/* Dual Concentric Knobs (SEC/DIV, CH1 VOLTS/DIV, CH2 VOLTS/DIV) with live pointers */}
+      {knobs.map((k, i) => (
         <group key={i} position={k.pos} rotation={[Math.PI / 2, 0, 0]}>
-          <mesh>
-            <cylinderGeometry args={[k.r, k.r * 1.08, 0.015, 16]} />
-            <meshLambertMaterial color="#e7e5e4" />
-          </mesh>
-          <mesh position={[0, 0.009, 0]}>
-            <cylinderGeometry args={[k.r * 0.55, k.r * 0.6, 0.006, 14]} />
-            <meshLambertMaterial color="#78716c" />
-          </mesh>
+          <group rotation={[0, k.rot, 0]}>
+            <mesh>
+              <cylinderGeometry args={[k.r, k.r * 1.08, 0.015, 16]} />
+              <meshLambertMaterial color="#e7e5e4" />
+            </mesh>
+            <mesh position={[0, 0.009, 0]}>
+              <cylinderGeometry args={[k.r * 0.55, k.r * 0.6, 0.006, 14]} />
+              <meshLambertMaterial color="#78716c" />
+            </mesh>
+            {/* Pointer bar */}
+            <mesh position={[0, 0.0085, -k.r * 0.72]}>
+              <boxGeometry args={[0.0028, 0.0022, k.r * 0.55]} />
+              <meshLambertMaterial color="#0f172a" />
+            </mesh>
+          </group>
         </group>
       ))}
 

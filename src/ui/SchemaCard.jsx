@@ -1,18 +1,17 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Eye, EyeOff, FileImage, Maximize2, X } from 'lucide-react';
 
 /**
  * Sidebar Schema Card using the exact USTHB Drive Exam & Solution PNGs.
- * Enforces practiceMode in both inline view and fullscreen Lightbox, and supports Escape to close.
+ * Shows active variant jumper banner, enforces practiceMode, and portals Lightbox to document.body.
  */
-export default function SchemaCard({ montage, practiceMode = false }) {
+export default function SchemaCard({ montage, variant = 'default', practiceMode = false }) {
   const [mode, setMode] = useState('exam');
-  const [revealedInPractice, setRevealedInPractice] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
 
   useEffect(() => {
     setMode('exam');
-    setRevealedInPractice(false);
     setLightboxOpen(false);
   }, [montage?.id, practiceMode]);
 
@@ -33,11 +32,73 @@ export default function SchemaCard({ montage, practiceMode = false }) {
   const canShowSolution = !practiceMode;
   const showingSolution = mode === 'solution' && canShowSolution;
   const activeSrc = showingSolution ? montage.solutionSchema : montage.examSchema;
+  const activeVariantObj = montage.variants?.find((v) => v.id === variant) || null;
 
   const handleRequestSolution = () => {
     if (practiceMode) return;
     setMode('solution');
   };
+
+  const lightboxNode =
+    lightboxOpen && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/95 p-4"
+            onClick={() => setLightboxOpen(false)}
+          >
+            <div
+              className="relative max-w-4xl w-full rounded-2xl bg-slate-900 border border-slate-700 p-3 shadow-2xl space-y-2.5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-mono font-bold shrink-0">
+                    {montage.code}
+                  </span>
+                  <span className="text-sm font-bold text-white truncate">{montage.title}</span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => (showingSolution ? setMode('exam') : handleRequestSolution())}
+                    disabled={practiceMode}
+                    title={practiceMode ? 'Verrouillé en Mode Examen' : 'Basculer Examen / Solution'}
+                    className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-semibold text-cyan-300 transition"
+                  >
+                    {showingSolution
+                      ? 'Voir Examen'
+                      : practiceMode
+                      ? 'Verrouillé (Examen)'
+                      : 'Voir Solution'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxOpen(false)}
+                    className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white"
+                    title="Fermer (Échap)"
+                    aria-label="Fermer l'aperçu du schéma"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+              {activeVariantObj && (
+                <div className="px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/40 text-[11px] font-semibold text-emerald-200">
+                  Variante active : <span className="text-white">{activeVariantObj.label}</span>
+                </div>
+              )}
+              <div className="rounded-xl bg-white p-3 flex items-center justify-center max-h-[78vh] overflow-auto">
+                <img
+                  src={activeSrc}
+                  alt={montage.title}
+                  className="max-h-[72vh] w-auto object-contain"
+                />
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+      : null;
 
   return (
     <>
@@ -71,13 +132,9 @@ export default function SchemaCard({ montage, practiceMode = false }) {
                   ? 'bg-cyan-500 text-slate-950'
                   : 'text-slate-400 hover:text-white'
               }`}
-              title={
-                practiceMode && !revealedInPractice
-                  ? 'Révéler le schéma solution'
-                  : 'Afficher le schéma solution'
-              }
+              title={practiceMode ? 'Verrouillé en Mode Examen' : 'Afficher le schéma solution'}
             >
-              {practiceMode && !revealedInPractice ? (
+              {practiceMode ? (
                 <EyeOff className="w-2.5 h-2.5" />
               ) : (
                 <Eye className="w-2.5 h-2.5" />
@@ -86,6 +143,12 @@ export default function SchemaCard({ montage, practiceMode = false }) {
             </button>
           </div>
         </div>
+
+        {activeVariantObj && (
+          <div className="px-2 py-1 rounded-lg bg-emerald-950/60 border border-emerald-500/35 text-[10px] font-semibold text-emerald-200 truncate">
+            Variante : <span className="text-white">{activeVariantObj.label}</span>
+          </div>
+        )}
 
         <button
           type="button"
@@ -105,55 +168,7 @@ export default function SchemaCard({ montage, practiceMode = false }) {
         </button>
       </section>
 
-      {lightboxOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/95 p-4"
-          onClick={() => setLightboxOpen(false)}
-        >
-          <div
-            className="relative max-w-4xl w-full rounded-2xl bg-slate-900 border border-slate-700 p-3 shadow-2xl space-y-2.5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-mono font-bold shrink-0">
-                  {montage.code}
-                </span>
-                <span className="text-sm font-bold text-white truncate">{montage.title}</span>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => (showingSolution ? setMode('exam') : handleRequestSolution())}
-                  disabled={practiceMode}
-                  className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-xs font-semibold text-cyan-300 transition"
-                >
-                  {showingSolution
-                    ? 'Voir Examen'
-                    : practiceMode && !revealedInPractice
-                    ? 'Révéler Solution'
-                    : 'Voir Solution'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLightboxOpen(false)}
-                  className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white"
-                  title="Fermer (Échap)"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-            <div className="rounded-xl bg-white p-3 flex items-center justify-center max-h-[78vh] overflow-auto">
-              <img
-                src={activeSrc}
-                alt={montage.title}
-                className="max-h-[72vh] w-auto object-contain"
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {lightboxNode}
     </>
   );
 }

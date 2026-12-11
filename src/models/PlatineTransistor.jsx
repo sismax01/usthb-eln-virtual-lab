@@ -1,205 +1,284 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame, useThree } from '@react-three/fiber';
 import TerminalSocket from './TerminalSocket.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
+const NO_RAYCAST = () => null;
+
+/**
+ * Generates crisp 2048×1400 Platine Transistor top schematic matching platine_real.jpg 1-to-1:
+ * - Rounded-corner top tab "Etude du transistor"
+ * - Exact open-top RV rheostat zigzag with wiper arrow from RV_TOP (no extra vertical trace)
+ * - Clean NPN 2N2222A circle (r=52px) with B, C, E collars cleanly outside the circle
+ * - Enlarged 0.44 × 0.30 m footprint (all 20 sockets ≥ 37.6mm apart)
+ */
 function createPlatineTexture() {
   if (typeof document === 'undefined') return null;
-  const W = 1440;
-  const H = 1000;
+  const W = 2048;
+  const H = 1400;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  const px = (lx) => ((lx + 0.176) / 0.352) * W;
-  const py = (lz) => ((lz + 0.121) / 0.242) * H;
+  // Top face spans 0.430m × 0.290m centered at (0, 0)
+  const px = (lx) => ((lx + 0.215) / 0.430) * W;
+  const py = (lz) => ((lz + 0.145) / 0.290) * H;
 
-  // Glossy white acrylic plexiglass
+  // Crisp matte-white printed card under glossy plexiglass
   ctx.fillStyle = '#f8fafc';
   ctx.fillRect(0, 0, W, H);
 
-  // Outer black border + top header box ("Étude du transistor")
+  // Recessed header tab ("Etude du transistor") + outer border stopping at tab walls
+  const tabL = W * 0.16;
+  const tabR = W * 0.84;
+  const tabB = 112;
+  const r = 24;
+  ctx.save();
+  ctx.fillStyle = '#f1f5f9';
+  ctx.beginPath();
+  ctx.moveTo(tabL, 20);
+  ctx.lineTo(tabL, tabB - r);
+  ctx.quadraticCurveTo(tabL, tabB, tabL + r, tabB);
+  ctx.lineTo(tabR - r, tabB);
+  ctx.quadraticCurveTo(tabR, tabB, tabR, tabB - r);
+  ctx.lineTo(tabR, 20);
+  ctx.closePath();
+  ctx.fill();
   ctx.strokeStyle = '#1e293b';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(24, 24, W - 48, H - 48);
-  ctx.strokeRect(320, 24, W - 640, 68);
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(tabL, 24);
+  ctx.lineTo(24, 24);
+  ctx.lineTo(24, H - 24);
+  ctx.lineTo(W - 24, H - 24);
+  ctx.lineTo(W - 24, 24);
+  ctx.lineTo(tabR, 24);
+  ctx.stroke();
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(tabL, 24);
+  ctx.lineTo(tabL, tabB - r);
+  ctx.quadraticCurveTo(tabL, tabB, tabL + r, tabB);
+  ctx.lineTo(tabR - r, tabB);
+  ctx.quadraticCurveTo(tabR, tabB, tabR, tabB - r);
+  ctx.lineTo(tabR, 24);
+  ctx.stroke();
 
-  ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 42px Inter, Arial, sans-serif';
+  ctx.fillStyle = '#334155';
+  ctx.font = 'bold 54px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('Étude du transistor', W / 2, 72);
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Etude du transistor', W / 2, 68);
+  ctx.restore();
 
-  const line = (x1, z1, x2, z2) => {
+  const line = (x1, z1, x2, z2, lw = 5) => {
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(px(x1), py(z1));
     ctx.lineTo(px(x2), py(z2));
     ctx.stroke();
   };
-  const drawResistorBox = (lx, lz, w, h, label, verticalText = false) => {
-    const cx = px(lx);
-    const cy = py(lz);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(cx - w / 2, cy - h / 2, w, h);
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(cx - w / 2, cy - h / 2, w, h);
-    ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 24px Inter, Arial, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    if (verticalText) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.rotate(-Math.PI / 2);
-      ctx.fillText(label, 0, 0);
-      ctx.restore();
-    } else {
-      ctx.fillText(label, cx, cy);
-    }
-  };
-  const drawCap = (lx, lz, horiz, label) => {
-    const cx = px(lx);
-    const cy = py(lz);
-    // Clear white gap between plates so printed trace never cuts through the capacitor!
-    ctx.fillStyle = '#f8fafc';
-    if (horiz) ctx.fillRect(cx - 8, cy - 18, 16, 36);
-    else ctx.fillRect(cx - 18, cy - 8, 36, 16);
 
+  const resistorBoxV = (lx, zTop, zBot, label, rotateLabel = false) => {
+    const cx = px(lx);
+    const y1 = py(zTop);
+    const y2 = py(zBot);
+    const bw = 46;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(cx - bw / 2, y1, bw, y2 - y1);
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 5;
-    ctx.beginPath();
-    if (horiz) {
-      ctx.moveTo(cx - 8, cy - 22);
-      ctx.lineTo(cx - 8, cy + 22);
-      ctx.moveTo(cx + 8, cy - 22);
-      ctx.lineTo(cx + 8, cy + 22);
-    } else {
-      ctx.moveTo(cx - 22, cy - 8);
-      ctx.lineTo(cx + 22, cy - 8);
-      ctx.moveTo(cx - 22, cy + 8);
-      ctx.lineTo(cx + 22, cy + 8);
-    }
-    ctx.stroke();
+    ctx.strokeRect(cx - bw / 2, y1, bw, y2 - y1);
+    ctx.save();
+    ctx.translate(cx, (y1 + y2) / 2);
+    if (rotateLabel) ctx.rotate(-Math.PI / 2);
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 24px Inter, Arial, sans-serif';
+    ctx.font = rotateLabel ? 'bold 26px sans-serif' : 'bold 30px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(label, horiz ? cx : cx + 44, horiz ? cy + 42 : cy + 6);
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, 0, 0);
+    ctx.restore();
   };
 
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 4.5;
+  const resistorBoxH = (xL, xR, lz, label) => {
+    const x1 = px(xL);
+    const x2 = px(xR);
+    const cy = py(lz);
+    const bh = 42;
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(x1, cy - bh / 2, x2 - x1, bh);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(x1, cy - bh / 2, x2 - x1, bh);
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, (x1 + x2) / 2, cy);
+  };
 
-  // Top +Vcc rail & Bottom GND rail
-  line(-0.074, -0.084, 0.148, -0.084);
-  line(-0.074, 0.094, 0.148, 0.094);
+  const capH = (xL, xR, lz, label) => {
+    const mx = (xL + xR) / 2;
+    line(xL, lz, mx - 0.005, lz);
+    line(mx + 0.005, lz, xR, lz);
+    const cy = py(lz);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(px(mx - 0.005), cy - 26);
+    ctx.lineTo(px(mx - 0.005), cy + 26);
+    ctx.moveTo(px(mx + 0.005), cy - 26);
+    ctx.lineTo(px(mx + 0.005), cy + 26);
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, px(mx), cy + 52);
+  };
 
-  // Rheostat RV symbol (zigzag + wiper arrow, matches platine_real.jpg)
-  line(-0.118, -0.084, -0.118, -0.068);
-  line(-0.118, -0.044, -0.118, -0.030);
+  const capV = (lx, zTop, zBot, label) => {
+    const mz = (zTop + zBot) / 2;
+    line(lx, zTop, lx, mz - 0.004);
+    line(lx, mz + 0.004, lx, zBot);
+    const cx = px(lx);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.moveTo(cx - 28, py(mz - 0.004));
+    ctx.lineTo(cx + 28, py(mz - 0.004));
+    ctx.moveTo(cx - 28, py(mz + 0.004));
+    ctx.lineTo(cx + 28, py(mz + 0.004));
+    ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 30px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, cx + 36, py(mz));
+  };
+
+  // === 1. TOP-LEFT POTENTIOMETER RV (Exact platine_real.jpg: open top of zigzag, wiper from RV_TOP) ===
+  const rvX = -0.148;
+  // Wiper lead from RV_TOP (-0.148, -0.104) -> down -> right -> down -> arrow left into zigzag
+  line(rvX, -0.104, rvX, -0.092);
+  line(rvX, -0.092, rvX + 0.022, -0.092);
+  line(rvX + 0.022, -0.092, rvX + 0.022, -0.070);
+  line(rvX + 0.022, -0.070, rvX + 0.006, -0.070);
+  // Wiper arrowhead pointing left
+  ctx.fillStyle = '#0f172a';
   ctx.beginPath();
-  const rx = px(-0.118);
-  const ry0 = py(-0.068);
-  const ry1 = py(-0.044);
-  const step = (ry1 - ry0) / 5;
-  ctx.moveTo(rx, ry0);
-  for (let k = 1; k <= 4; k++) {
-    ctx.lineTo(rx + (k % 2 === 1 ? 14 : -14), ry0 + step * k);
+  ctx.moveTo(px(rvX + 0.004), py(-0.070));
+  ctx.lineTo(px(rvX + 0.011), py(-0.074));
+  ctx.lineTo(px(rvX + 0.011), py(-0.066));
+  ctx.closePath();
+  ctx.fill();
+
+  // Open-top vertical zigzag connected at bottom to RV_OUT (-0.148, -0.040)
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  const zStart = -0.084;
+  const zEnd = -0.056;
+  const steps = 6;
+  ctx.moveTo(px(rvX), py(zStart));
+  for (let i = 0; i < steps; i++) {
+    const zMid = zStart + ((i + 0.5) / steps) * (zEnd - zStart);
+    const zNext = zStart + ((i + 1) / steps) * (zEnd - zStart);
+    const dx = i % 2 === 0 ? 0.007 : -0.007;
+    ctx.lineTo(px(rvX + dx), py(zMid));
+    ctx.lineTo(px(rvX), py(zNext));
   }
-  ctx.lineTo(rx, ry1);
-  // Wiper arrow from top red socket
-  ctx.moveTo(rx, py(-0.084));
-  ctx.lineTo(rx + 26, py(-0.084));
-  ctx.lineTo(rx + 26, (ry0 + ry1) / 2);
-  ctx.lineTo(rx + 12, (ry0 + ry1) / 2);
+  ctx.lineTo(px(rvX), py(-0.040));
   ctx.stroke();
-  ctx.fillStyle = '#0f172a';
-  ctx.beginPath();
-  ctx.moveTo(rx + 10, (ry0 + ry1) / 2);
-  ctx.lineTo(rx + 20, (ry0 + ry1) / 2 - 6);
-  ctx.lineTo(rx + 20, (ry0 + ry1) / 2 + 6);
-  ctx.closePath();
-  ctx.fill();
 
-  // R1 (top) & R2 (bottom) voltage divider
-  line(-0.074, -0.084, -0.074, 0.094);
-  drawResistorBox(-0.074, -0.038, 42, 86, 'R1');
-  drawResistorBox(-0.074, 0.050, 42, 86, 'R2');
+  // === 2. TOP +Vcc RAIL: R1_TOP (-0.094) -> RC1_TOP (0.018) -> RC1 branch (0.062) -> VCC (0.184) ===
+  line(-0.094, -0.104, 0.184, -0.104);
 
-  // C1 coupling capacitor (C1_IN -> C1_OUT)
-  line(-0.118, 0.008, -0.074, 0.008);
-  drawCap(-0.096, 0.008, true, 'C1');
+  // R1 & R2 voltage divider column (x = -0.094)
+  line(-0.094, -0.104, -0.094, 0.114);
+  resistorBoxV(-0.094, -0.072, -0.032, 'R1');
+  resistorBoxV(-0.094, 0.038, 0.078, 'R2');
 
-  // Rb base resistor (RB_IN -> B)
-  line(-0.046, 0.008, 0.012, 0.008);
-  drawResistorBox(-0.017, 0.008, 90, 38, 'Rb');
+  // Input capacitor C1 (between C1_IN -0.148 and C1_OUT -0.094 at z=0.012)
+  capH(-0.148, -0.094, 0.012, 'C1');
 
-  // RC & RC1 collector resistors hanging from top rail (vertical text so 'RC1' fits crisply!)
-  line(0.020, -0.084, 0.020, -0.032);
-  drawResistorBox(0.020, -0.058, 36, 72, 'RC', true);
-  line(0.056, -0.084, 0.056, -0.032);
-  drawResistorBox(0.056, -0.058, 36, 72, 'RC1', true);
+  // Base resistor Rb (between RB_IN -0.054 and B 0.008 at z=0.012)
+  line(-0.054, 0.012, 0.008, 0.012);
+  resistorBoxH(-0.040, -0.006, 0.012, 'Rb');
 
-  // NPN Transistor 2N2222A symbol aligned to B (0.012, 0.008), C (0.042, -0.012), E (0.042, 0.030)
-  const tx = px(0.036);
-  const ty = py(0.008);
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(tx, ty, 58, 0, Math.PI * 2);
+  // Collector resistors RC (x=0.018) & RC1 (x=0.062) — vertical labels rotated -90° matching platine_real.jpg
+  line(0.018, -0.104, 0.018, -0.046);
+  resistorBoxV(0.018, -0.092, -0.060, 'RC', true);
+  line(0.062, -0.104, 0.062, -0.046);
+  resistorBoxV(0.062, -0.092, -0.060, 'RC1', true);
+
+  // === 3. NPN 2N2222A TRANSISTOR SYMBOL (clean r=52px circle, B/C/E outside!) ===
+  const tx = px(0.042);
+  const tz = py(0.012);
+  const tr = 52;
   ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 4.5;
-  ctx.stroke();
-  // Base bar
+  ctx.lineWidth = 5.5;
   ctx.beginPath();
-  ctx.moveTo(px(0.012), ty);
-  ctx.lineTo(tx - 16, ty);
-  ctx.moveTo(tx - 16, ty - 28);
-  ctx.lineTo(tx - 16, ty + 28);
-  // Collector & Emitter diagonals to exact C/E socket centers
-  ctx.moveTo(tx - 16, ty - 14);
-  ctx.lineTo(px(0.042), py(-0.012));
-  ctx.moveTo(tx - 16, ty + 14);
-  ctx.lineTo(px(0.042), py(0.030));
+  ctx.arc(tx, tz, tr, 0, Math.PI * 2);
   ctx.stroke();
-  // Emitter arrow right on the emitter diagonal
-  const ex0 = tx - 16;
-  const ey0 = ty + 14;
-  const ex1 = px(0.042);
-  const ey1 = py(0.030);
-  const mx = ex0 + (ex1 - ex0) * 0.62;
-  const my = ey0 + (ey1 - ey0) * 0.62;
-  const ang = Math.atan2(ey1 - ey0, ex1 - ex0);
+
+  // Base vertical bar inside circle + lead from B (0.008, 0.012)
+  ctx.beginPath();
+  ctx.moveTo(px(0.008), tz);
+  ctx.lineTo(tx - 16, tz);
+  ctx.moveTo(tx - 16, tz - 26);
+  ctx.lineTo(tx - 16, tz + 26);
+  ctx.stroke();
+
+  // Collector diagonal extending straight to circle rim + lead to C (0.046, -0.012)
+  ctx.beginPath();
+  ctx.moveTo(tx - 16, tz - 12);
+  ctx.lineTo(tx + 24, tz - 46);
+  ctx.lineTo(px(0.046), py(-0.012));
+  ctx.stroke();
+
+  // Emitter diagonal extending straight to circle rim + NPN outward arrow + lead to E (0.046, 0.038)
+  ctx.beginPath();
+  ctx.moveTo(tx - 16, tz + 12);
+  ctx.lineTo(tx + 24, tz + 46);
+  ctx.lineTo(px(0.046), py(0.038));
+  ctx.stroke();
   ctx.fillStyle = '#0f172a';
   ctx.beginPath();
-  ctx.moveTo(mx + Math.cos(ang) * 14, my + Math.sin(ang) * 14);
-  ctx.lineTo(mx + Math.cos(ang + 2.4) * 14, my + Math.sin(ang + 2.4) * 14);
-  ctx.lineTo(mx + Math.cos(ang - 2.4) * 14, my + Math.sin(ang - 2.4) * 14);
+  ctx.moveTo(tx + 22, tz + 44);
+  ctx.lineTo(tx + 6, tz + 40);
+  ctx.lineTo(tx + 14, tz + 29);
   ctx.closePath();
   ctx.fill();
-  ctx.restore();
 
-  // C2 output coupling capacitor (C2_IN -> VS_OUT)
-  line(0.088, -0.004, 0.148, -0.004);
-  drawCap(0.118, -0.004, true, 'C2');
+  // === 4. OUTPUT COUPLING CAPACITOR C2 (between C2_IN 0.108 and VS_OUT 0.184 at z=-0.004) ===
+  capH(0.108, 0.184, -0.004, 'C2');
 
-  // RE, CE, RL vertical branches to bottom GND rail
-  line(0.062, 0.046, 0.062, 0.094);
-  drawResistorBox(0.062, 0.070, 42, 66, 'RE');
+  // === 5. LOWER ROW: RE (0.076), CE (0.130), RL (0.184) down to GND rail (z=0.114) ===
+  line(0.076, 0.062, 0.076, 0.114);
+  resistorBoxV(0.076, 0.074, 0.102, 'RE');
 
-  line(0.104, 0.046, 0.104, 0.094);
-  drawCap(0.104, 0.070, false, 'CE');
+  capV(0.130, 0.062, 0.114, 'CE');
 
-  line(0.148, 0.046, 0.148, 0.094);
-  drawResistorBox(0.148, 0.070, 42, 66, 'RL');
+  line(0.184, 0.062, 0.184, 0.114);
+  resistorBoxV(0.184, 0.074, 0.102, 'RL');
+
+  // === 6. BOTTOM GROUND RAIL: GND_L (-0.094) -> GND (0.184) at z=0.114 ===
+  line(-0.094, 0.114, 0.184, 0.114);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 12;
+  tex.anisotropy = 16;
   return tex;
 }
 
 export default function PlatineTransistor({
   instrumentId = 'platine_transistor',
+  baseCurrentUa = 45,
   selectedTerminal,
   highlightedTerminals = [],
   onSelectTerminal,
@@ -208,7 +287,10 @@ export default function PlatineTransistor({
   onZoomInstrument,
 }) {
   const spec = INSTRUMENT_CATALOG.platine_transistor;
+  const { invalidate } = useThree();
   const topTex = useMemo(() => createPlatineTexture(), []);
+  const shaftRef = useRef(null);
+  const currentAngleRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -216,65 +298,104 @@ export default function PlatineTransistor({
     };
   }, [topTex]);
 
+  useEffect(() => {
+    const clamped = Math.max(0, Math.min(120, Number(baseCurrentUa) || 0));
+    const targetAngle = -(clamped / 120) * (Math.PI * 1.5);
+    if (shaftRef.current && shaftRef.current.userData.init == null) {
+      currentAngleRef.current = targetAngle;
+      shaftRef.current.rotation.y = targetAngle;
+      shaftRef.current.userData.init = true;
+    }
+    invalidate();
+  }, [baseCurrentUa, invalidate]);
+
+  // Smoothly rotate RV potentiometer shaft as baseCurrentUa changes (0..120 µA -> 270° sweep)
+  useFrame((state, delta) => {
+    if (!shaftRef.current) return;
+    const clamped = Math.max(0, Math.min(120, Number(baseCurrentUa) || 0));
+    const targetAngle = -(clamped / 120) * (Math.PI * 1.5);
+    const diff = targetAngle - currentAngleRef.current;
+    if (Math.abs(diff) > 0.002) {
+      const dt = Math.min(delta, 0.05);
+      currentAngleRef.current += diff * Math.min(1, dt * 12);
+      shaftRef.current.rotation.y = currentAngleRef.current;
+      state.invalidate();
+    } else if (currentAngleRef.current !== targetAngle) {
+      currentAngleRef.current = targetAngle;
+      shaftRef.current.rotation.y = targetAngle;
+    }
+  });
+
   return (
-    <group
-      name={`instrument-${instrumentId}`}
-      onDoubleClick={(e) => {
-        e.stopPropagation();
-        if (onZoomInstrument) onZoomInstrument(instrumentId);
-      }}
-    >
-      {/* White Plexiglass / Acrylic Enclosure (0.36 x 0.25 m) */}
-      <mesh position={[0, 0.02, 0]}>
-        <boxGeometry args={[0.36, 0.04, 0.25]} />
-        <meshLambertMaterial color="#e2e8f0" />
+    <group>
+      {/* Enlarged 0.44 × 0.30 m White Acrylic Enclosure */}
+      <mesh
+        position={[0, 0.02, 0]}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          if (onZoomInstrument) onZoomInstrument(instrumentId);
+        }}
+      >
+        <boxGeometry args={[0.44, 0.04, 0.30]} />
+        <meshStandardMaterial color="#e2e8f0" roughness={0.24} metalness={0.05} />
       </mesh>
 
-      {/* Crisp Printed Schematic Top Face */}
-      {topTex && (
-        <mesh position={[0, 0.0405, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.352, 0.242]} />
-          <meshLambertMaterial map={topTex} />
-        </mesh>
-      )}
+      {/* Glossy Acrylic Schematic Faceplate (0.430 × 0.290 m) */}
+      <mesh position={[0, 0.0404, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
+        <planeGeometry args={[0.430, 0.290]} />
+        <meshStandardMaterial map={topTex} roughness={0.14} metalness={0.04} />
+      </mesh>
 
-      {/* 4 Metallic Corner Hex Mounting Bolts */}
+      {/* 4 Metallic Corner Bolts */}
       {[
-        [-0.162, -0.108],
-        [0.162, -0.108],
-        [-0.162, 0.108],
-        [0.162, 0.108],
-      ].map(([bx, bz], i) => (
-        <mesh key={i} position={[bx, 0.044, bz]}>
-          <cylinderGeometry args={[0.007, 0.007, 0.007, 6]} />
-          <meshStandardMaterial color="#94a3b8" metalness={0.82} roughness={0.28} />
+        [-0.198, -0.130],
+        [0.198, -0.130],
+        [-0.198, 0.130],
+        [0.198, 0.130],
+      ].map(([x, z], idx) => (
+        <mesh key={idx} position={[x, 0.043, z]} raycast={NO_RAYCAST}>
+          <cylinderGeometry args={[0.006, 0.006, 0.006, 6]} />
+          <meshStandardMaterial color="#94a3b8" metalness={0.85} roughness={0.25} />
         </mesh>
       ))}
 
-      {/* Real Metal Rotary Potentiometer Shaft & Hex Nut */}
-      <group position={[-0.148, 0.046, -0.062]}>
-        <mesh>
+      {/* Live-Rotating RV Potentiometer with Flat Washer, Brass Hex Nut & Slotted Shaft */}
+      <group position={[-0.184, 0.041, -0.072]}>
+        {/* Flat steel washer */}
+        <mesh position={[0, 0.0009, 0]} raycast={NO_RAYCAST}>
+          <cylinderGeometry args={[0.014, 0.014, 0.0018, 20]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.22} />
+        </mesh>
+        {/* Brass hex nut */}
+        <mesh position={[0, 0.0045, 0]} raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.011, 0.011, 0.006, 6]} />
           <meshStandardMaterial color="#b45309" metalness={0.75} roughness={0.3} />
         </mesh>
-        <mesh position={[0, 0.009, 0]}>
-          <cylinderGeometry args={[0.005, 0.005, 0.016, 12]} />
-          <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.2} />
-        </mesh>
+        {/* Live-rotating slotted shaft */}
+        <group ref={shaftRef} position={[0, 0.013, 0]}>
+          <mesh raycast={NO_RAYCAST}>
+            <cylinderGeometry args={[0.0052, 0.0052, 0.016, 16]} />
+            <meshStandardMaterial color="#e2e8f0" metalness={0.85} roughness={0.22} />
+          </mesh>
+          <mesh position={[0, 0.0082, 0]} raycast={NO_RAYCAST}>
+            <boxGeometry args={[0.0096, 0.0012, 0.0016]} />
+            <meshBasicMaterial color="#1e293b" />
+          </mesh>
+        </group>
       </group>
 
-      {/* All 20 Real Color-Coded 4mm Banana Sockets */}
-      {spec.terminals.map((term) => (
+      {/* All 20 Interactive 4mm Banana Sockets (≥ 37.6mm spacing, 0 overlapping hitboxes) */}
+      {spec.terminals.map((t) => (
         <TerminalSocket
-          key={term.id}
+          key={t.id}
           instrumentId={instrumentId}
-          terminalId={term.id}
-          shortLabel={term.shortLabel}
-          label={term.label}
-          position={term.localPos}
-          labelOffset={term.labelOffset}
-          socketColor={term.socketColor}
-          variant="standard"
+          terminalId={t.id}
+          label={t.label}
+          shortLabel={t.shortLabel}
+          position={t.localPos}
+          labelOffset={t.labelOffset}
+          socketColor={t.socketColor}
+          variant="banana4mm"
           selectedTerminal={selectedTerminal}
           highlightedTerminals={highlightedTerminals}
           onSelectTerminal={onSelectTerminal}

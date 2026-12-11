@@ -27,7 +27,7 @@ function findFaultWireIds(wires, startA, startB, extraBridges = []) {
   return [];
 }
 
-function getInternalEquivalences(montageId) {
+function getInternalEquivalences(montageId, jumpers = {}) {
   const common = [
     // Real CALTEK CA8020: CH1 COM and CH2 COM share a common internal oscilloscope ground!
     ['oscillo_caltek:COM1', 'oscillo_caltek:COM'],
@@ -45,7 +45,7 @@ function getInternalEquivalences(montageId) {
     case 'tp1_superposition':
       return [...common, ['module_mcm1:46', 'module_mcm1:47']];
     case 'tp2_mono_alternance':
-      return [...common, ['module_mcm3:AC2', 'module_mcm3:OUT_NEG']];
+      return jumpers['module_mcm3:J20'] ? [...common, ['module_mcm3:AC2', 'module_mcm3:OUT_NEG']] : common;
     default:
       return common;
   }
@@ -104,6 +104,34 @@ const TRAP_JUMPER_ERRORS = {
     title: '⚠ Diode D6 en trop (Montage Mono-Alternance) !',
     message: 'Le redressement mono-alternance n’utilise que la diode D3 (J14) + J20. Retire J17.',
   },
+  'module_mcm3:J1': {
+    title: '⚠ Alimentation interne CCI (+Vcc) en conflit avec le GBF !',
+    message: 'Retire J1 : en mode X-Y Zener, seul le GBF externe doit alimenter la branche R1–Z1.',
+  },
+  'module_mcm3:J2': {
+    title: '⚠ Alimentation interne CCI (−Vcc) en conflit avec le GBF !',
+    message: 'Retire J2 : en mode X-Y Zener, seul le GBF externe doit alimenter la branche R1–Z1.',
+  },
+  'module_mcm3:J3': {
+    title: '⚠ Alimentation interne CCI (24V~) en conflit avec le GBF !',
+    message: 'Retire J3 : en mode X-Y Zener, seul le GBF externe doit alimenter la branche R1–Z1.',
+  },
+  'module_mcm3:J4': {
+    title: '⚠ Retour interne CCI (24V~) en conflit avec le GBF !',
+    message: 'Retire J4 pour isoler CCI des alimentations internes.',
+  },
+  'module_mcm3:J5': {
+    title: '⚠ Retour interne CCI (+Vcc) en conflit avec le GBF !',
+    message: 'Retire J5 pour isoler CCI des alimentations internes.',
+  },
+  'module_mcm3:J6': {
+    title: '⚠ Retour interne CCI (−Vcc) en conflit avec le GBF !',
+    message: 'Retire J6 pour isoler CCI des alimentations internes.',
+  },
+  'module_mcm3:J13': {
+    title: '⚠ Pontet J13 inutile (branche RV1)',
+    message: 'Retire J13 : il court-circuite la branche 5–6 vers RV1.',
+  },
 };
 
 export function validateMontage({
@@ -124,7 +152,7 @@ export function validateMontage({
     };
   }
 
-  const internalEq = getInternalEquivalences(montage.id);
+  const internalEq = getInternalEquivalences(montage.id, jumpers);
 
   const uf = new UnionFind();
   for (const [u, v] of internalEq) uf.union(u, v);
@@ -160,6 +188,7 @@ export function validateMontage({
     ['alim_ps1_psu:S4_P12', 'alim_ps1_psu:S4_0V', 'Alimentation PS1 (+12V / 0V)'],
     ['alim_ps1_psu:S5_POS', 'alim_ps1_psu:S5_NEG', 'Alimentation PS1 S5 (+ / −)'],
     ['alim_ps1_psu:S2_AC1', 'alim_ps1_psu:S2_AC2', 'Secondaire 24V~ (PS1 S2)'],
+    ['module_mcm3:AC1', 'module_mcm3:AC2', 'Secondaire 24V~ (MCM3)'],
     ['alim_voltcraft:POS', 'alim_voltcraft:NEG', 'Alimentation Voltcraft (+ / −)'],
     ['gbf_gfg8015g:OUT_SIG', 'gbf_gfg8015g:OUT_GND', 'Sortie GBF (OUT / GND)'],
     ['platine_transistor:VCC', 'platine_transistor:GND', 'Rail Platine (+Vcc / GND)'],
@@ -256,13 +285,17 @@ export function validateMontage({
     tp1_superposition: [
       ['module_mcm1:45', 'module_mcm1:46', 'Ampèremètre court-circuité entre 45 et 46'],
       ['module_mcm1:46', 'module_mcm1:48', 'Charge R15/R16/R18 court-circuitée à la masse 48'],
+      ['module_mcm1:45', 'module_mcm1:48', 'Sortie RV5 (45) court-circuitée à la masse (48)'],
     ],
     tp2_mono_alternance: [
       ['module_mcm3:OUT_POS', 'module_mcm3:OUT_NEG', 'Charge R2 court-circuitée (R2+ ↔ R2−)'],
       ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (24V~ ↔ R2+)'],
+      ['module_mcm3:AC1', 'module_mcm3:OUT_NEG', 'Secondaire 24V~ court-circuité à la masse (24V~ ↔ R2−)'],
     ],
     tp2_pont_graetz: [
       ['module_mcm3:OUT_POS', 'module_mcm3:OUT_NEG', 'Charge R2 court-circuitée (R2+ ↔ R2−)'],
+      ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (24V~ ↔ R2+)'],
+      ['module_mcm3:AC2', 'module_mcm3:OUT_POS', 'Diode D5 court-circuitée (24V~ ↔ R2+)'],
     ],
     tp2_zener_xy: [
       ['module_mcm3:Z_A', 'module_mcm3:Z_B', 'Résistance R1 court-circuitée (A ↔ B)'],
@@ -275,6 +308,8 @@ export function validateMontage({
       ['platine_transistor:B', 'platine_transistor:C', 'Base et Collecteur court-circuités (B ↔ C)'],
       ['platine_transistor:RC1_OUT', 'platine_transistor:C', 'Milliampèremètre IC court-circuité (RC1 ↔ C)'],
       ['platine_transistor:RV_OUT', 'platine_transistor:RB_IN', 'Galvanomètre IB court-circuité (RV ↔ RB)'],
+      ['alim_ps1_psu:S5_POS', 'alim_voltcraft:POS', 'Conflit d’alimentations : PS1 (S5+) reliée à Voltcraft (+)'],
+      ['platine_transistor:RV_TOP', 'platine_transistor:VCC', 'Conflit d’alimentations : +EB (RV+) relié à +EC (+Vcc)'],
     ],
     tp3_amplificateur_ec: [
       ['platine_transistor:B', 'platine_transistor:E', 'Jonction Base–Émetteur court-circuitée (B ↔ E)'],
@@ -284,6 +319,12 @@ export function validateMontage({
       ['platine_transistor:C', 'platine_transistor:GND', 'Collecteur court-circuité à la masse'],
       ['platine_transistor:E', 'platine_transistor:GND', 'Émetteur court-circuité à la masse (RE = 220 Ω shuntée)'],
       ['platine_transistor:VS_OUT', 'platine_transistor:GND', 'Sortie Vs court-circuitée à la masse'],
+      ['platine_transistor:C1_IN', 'platine_transistor:GND', 'Entrée GBF (Ve) court-circuitée à la masse'],
+      ['platine_transistor:C1_IN', 'platine_transistor:C1_OUT', 'Condensateur de liaison C1 court-circuité (Ve ↔ C1)'],
+      ['platine_transistor:C2_IN', 'platine_transistor:VS_OUT', 'Condensateur de sortie C2 court-circuité (C2 ↔ Vs)'],
+      ['platine_transistor:VCC', 'platine_transistor:B', 'Base court-circuitée directement à +Vcc (R1 shuntée)'],
+      ['platine_transistor:VCC', 'platine_transistor:C', 'Collecteur court-circuité directement à +Vcc (RC shuntée)'],
+      ['platine_transistor:VCC', 'platine_transistor:E', 'Émetteur court-circuité directement à +Vcc'],
     ],
   };
 
@@ -347,7 +388,8 @@ export function validateMontage({
           uf.connected(r4[1 - i], r3[j]) &&
           uf.connected(r3[1 - j], B) &&
           !uf.connected(r4[1 - i], A) &&
-          !uf.connected(r4[1 - i], B)
+          !uf.connected(r4[1 - i], B) &&
+          !uf.connected(r4[1 - i], 'module_mcm1:53')
         ) {
           return true;
         }
@@ -356,7 +398,8 @@ export function validateMontage({
           uf.connected(r3[1 - i], r4[j]) &&
           uf.connected(r4[1 - j], B) &&
           !uf.connected(r3[1 - i], A) &&
-          !uf.connected(r3[1 - i], B)
+          !uf.connected(r3[1 - i], B) &&
+          !uf.connected(r3[1 - i], 'module_mcm1:53')
         ) {
           return true;
         }
@@ -475,12 +518,25 @@ export function validateMontage({
       const shortId = jKey.split(':')[1];
       const trap = TRAP_JUMPER_ERRORS[jKey];
       if (trap) {
-        addError(`TRAP_JUMPER_${shortId}`, trap.title, trap.message, null, null, false);
-      } else {
+        const msg =
+          jKey === 'module_mcm1:J39' && !jumpers['module_mcm1:J38']
+            ? 'Le pontet J39 met R19 à la masse (mode mesure Rth passif) — retire J39 pour le montage alimenté.'
+            : trap.message;
+        addError(`TRAP_JUMPER_${shortId}`, trap.title, msg, null, null, false);
+      } else if (jKey === 'module_mcm3:J30' || jKey === 'module_mcm3:J31') {
+        const rName = jKey === 'module_mcm3:J30' ? 'R3 = 4.7 kΩ' : 'R4 = 10 kΩ';
         warnings.push({
           code: `EXTRA_JUMPER_${shortId}`,
-          title: `Pontet ${shortId} en trop`,
-          message: `La variante sélectionnée demande de retirer le pontet ${shortId}.`,
+          title: `Mauvaise charge : ${shortId} (${rName})`,
+          message: `Le TP utilise la charge R2 = 1 kΩ (J29). Retire le pontet ${shortId}.`,
+        });
+      } else {
+        const silkMap = { C1: 'J21 (C1 10 µF)', C2: 'J22 (C2 47 µF)', C3: 'J23 (C3 100 µF)', C4: 'J26 (C4 220 µF)', C5: 'J25 (C5 470 µF)' };
+        const dispName = silkMap[shortId] || shortId;
+        warnings.push({
+          code: `EXTRA_JUMPER_${shortId}`,
+          title: `Pontet ${dispName} en trop`,
+          message: `La variante sélectionnée demande de retirer le pontet ${dispName}.`,
         });
       }
     }

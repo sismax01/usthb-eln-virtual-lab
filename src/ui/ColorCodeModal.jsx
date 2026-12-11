@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Palette, X } from 'lucide-react';
 import { TP1_R22_OHMS } from '../engine/circuitSolver.js';
 
@@ -42,17 +42,37 @@ function formatOhms(ohms) {
   return `${clean} Ω`;
 }
 
-export default function ColorCodeModal({ open, onClose }) {
-  // Default to R22's real bands on MCM1: Marron – Noir – Rouge – Or (1 kΩ ±5%)
+export default function ColorCodeModal({ open, practiceMode = false, onClose }) {
   const [b1, setB1] = useState(1);
   const [b2, setB2] = useState(0);
   const [b3, setB3] = useState(2);
   const [b4, setB4] = useState(0);
 
+  useEffect(() => {
+    if (!open) return;
+    if (practiceMode) {
+      setB1(4);
+      setB2(7);
+      setB3(2);
+      setB4(0);
+    } else {
+      setB1(1);
+      setB2(0);
+      setB3(2);
+      setB4(0);
+    }
+  }, [open, practiceMode]);
+
   if (!open) return null;
 
   const decodedOhms = (DIGIT_BANDS[b1].val * 10 + DIGIT_BANDS[b2].val) * MULT_BANDS[b3].mult;
-  const matchesR22 = b1 === 1 && b2 === 0 && b3 === 2 && b4 === 0 && Math.abs(decodedOhms - TP1_R22_OHMS) < 0.1;
+  const matchesR22 =
+    !practiceMode &&
+    b1 === 1 &&
+    b2 === 0 &&
+    b3 === 2 &&
+    b4 === 0 &&
+    Math.abs(decodedOhms - TP1_R22_OHMS) < 0.1;
 
   return (
     <div
@@ -106,7 +126,7 @@ export default function ColorCodeModal({ open, onClose }) {
               )}
             </div>
 
-            {/* Band Selectors */}
+            {/* Band Selectors (Band 1 cannot be 0/Noir per IEC 60062) */}
             <div className="grid grid-cols-2 gap-2 text-xs">
               <label className="space-y-1">
                 <span className="text-[10px] text-slate-400 font-semibold">1er Chiffre</span>
@@ -115,8 +135,8 @@ export default function ColorCodeModal({ open, onClose }) {
                   onChange={(e) => setB1(Number(e.target.value))}
                   className="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-slate-100"
                 >
-                  {DIGIT_BANDS.map((d, i) => (
-                    <option key={d.name} value={i}>
+                  {DIGIT_BANDS.slice(1).map((d) => (
+                    <option key={d.name} value={d.val}>
                       {d.val} — {d.name}
                     </option>
                   ))}
@@ -172,7 +192,9 @@ export default function ColorCodeModal({ open, onClose }) {
             <img
               src="/schemas/Ref_Code_Couleurs_Resistances.jpg"
               alt="Tableau Code Couleurs des Résistances"
-              loading="lazy" decoding="async" className="max-h-80 w-auto object-contain rounded"
+              loading="lazy"
+              decoding="async"
+              className="max-h-80 w-auto object-contain rounded"
             />
           </div>
         </div>

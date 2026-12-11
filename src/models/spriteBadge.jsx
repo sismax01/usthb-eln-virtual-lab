@@ -16,22 +16,22 @@ export function getBadgeSpriteTexture(
   const key = `${label}|${bg}|${fg}|${border}`;
   if (BADGE_CACHE.has(key)) return BADGE_CACHE.get(key);
 
-  const fontSize = 34;
-  const padX = 18;
-  const height = 56;
+  const fontSize = 30;
+  const padX = 12;
+  const height = 48;
 
   const measureCanvas = document.createElement('canvas');
   const mctx = measureCanvas.getContext('2d');
   mctx.font = `700 ${fontSize}px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`;
   const textW = Math.ceil(mctx.measureText(label).width);
-  const width = Math.max(56, textW + padX * 2);
+  const width = Math.max(48, textW + padX * 2);
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext('2d');
 
-  const r = 12;
+  const r = 10;
   const b = 3;
   ctx.beginPath();
   ctx.moveTo(b + r, b);
@@ -47,7 +47,7 @@ export function getBadgeSpriteTexture(
 
   ctx.fillStyle = bg;
   ctx.fill();
-  ctx.lineWidth = 4;
+  ctx.lineWidth = 3.5;
   ctx.strokeStyle = border;
   ctx.stroke();
 
@@ -75,11 +75,13 @@ const NO_RAYCAST = () => null;
  */
 export function BadgeSprite({
   text,
-  position = [0, 0.024, 0],
-  height = 0.017,
+  position = [0, 0.020, 0],
+  height = 0.014,
   bg = 'rgba(2, 6, 23, 0.94)',
   fg = '#f8fafc',
   border = '#64748b',
+  depthTest = true,
+  renderOrder = 12,
   onClick,
   onPointerOver,
   onPointerOut,
@@ -96,7 +98,7 @@ export function BadgeSprite({
     <sprite
       position={position}
       scale={[height * entry.aspect, height, 1]}
-      renderOrder={12}
+      renderOrder={renderOrder}
       raycast={interactive ? undefined : NO_RAYCAST}
       onClick={onClick}
       onPointerOver={onPointerOver}
@@ -105,7 +107,7 @@ export function BadgeSprite({
       <spriteMaterial
         map={entry.texture}
         transparent
-        depthTest={false}
+        depthTest={depthTest}
         depthWrite={false}
         toneMapped={false}
       />

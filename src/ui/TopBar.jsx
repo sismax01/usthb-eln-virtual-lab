@@ -43,7 +43,7 @@ export default function TopBar({
           <button
             type="button"
             onClick={onOpenSelector}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-100 transition max-w-[230px] sm:max-w-[320px]"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-100 transition max-w-[180px] sm:max-w-[300px]"
             title="Changer de montage"
           >
             <span className="px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-mono font-bold shrink-0">
@@ -59,7 +59,8 @@ export default function TopBar({
           <select
             value={variant}
             onChange={(e) => onChangeVariant(e.target.value)}
-            className="px-2.5 py-1 rounded-full bg-slate-900 border border-emerald-500/40 text-xs font-semibold text-emerald-300 focus:outline-none focus:border-emerald-400 cursor-pointer"
+            aria-label="Variante du montage"
+            className="max-w-[145px] sm:max-w-[210px] truncate px-2.5 py-1 rounded-full bg-slate-900 border border-emerald-500/40 text-xs font-semibold text-emerald-300 focus:outline-none focus:border-emerald-400 cursor-pointer"
             title="Variante du montage"
           >
             {montage.variants.map((v) => (
@@ -79,7 +80,12 @@ export default function TopBar({
               ? 'bg-emerald-500 text-slate-950 border-emerald-400'
               : 'bg-slate-900 text-slate-300 border-slate-700 hover:text-white'
           }`}
-          title="Basculer en Mode Libre (Sandbox)"
+          title={
+            activeTab === 'sandbox'
+              ? 'Retourner au Mode TP Guidé'
+              : 'Basculer en Mode Libre (Sandbox)'
+          }
+          aria-label={activeTab === 'sandbox' ? 'Mode TP Guidé' : 'Mode Libre Sandbox'}
         >
           <Boxes className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Sandbox</span>
@@ -119,6 +125,7 @@ export default function TopBar({
           onClick={onToggleSidebar}
           className="p-1.5 rounded-full bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white transition"
           title={sidebarOpen ? 'Masquer le panneau latéral' : 'Afficher le panneau latéral'}
+          aria-label={sidebarOpen ? 'Masquer le panneau latéral' : 'Afficher le panneau latéral'}
         >
           {sidebarOpen ? (
             <PanelRightClose className="w-3.5 h-3.5" />

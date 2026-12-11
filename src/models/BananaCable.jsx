@@ -5,14 +5,14 @@ import * as THREE from 'three';
 
 const STACK_OFFSET_Y = 0.015;
 const NO_RAYCAST = () => null;
-const PREVIEW_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.055);
+const PREVIEW_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.10);
 const PREVIEW_SEGMENTS = 20;
 
-// 2D Tabletop Grid for orthogonal A* routing (2cm cells across the 1.80m x 0.88m bench)
+// 2D Tabletop Grid for orthogonal A* routing (2cm cells across expanded bench footprint)
 const GRID_MIN_X = -0.88;
 const GRID_MAX_X = 0.88;
-const GRID_MIN_Z = -0.36;
-const GRID_MAX_Z = 0.46;
+const GRID_MIN_Z = -0.40;
+const GRID_MAX_Z = 0.50;
 const CELL = 0.02;
 const COLS = Math.round((GRID_MAX_X - GRID_MIN_X) / CELL) + 1;
 const ROWS = Math.round((GRID_MAX_Z - GRID_MIN_Z) / CELL) + 1;
@@ -54,11 +54,11 @@ function nearestFreeCell(c0, r0, tc, tr, blocked) {
 
 /**
  * Fast orthogonal 2D A* router on the white lab tabletop.
- * Uses 3.2cm obstacle padding so parallel lane shifts (±1.4cm) can NEVER push a wire inside a device.
+ * Uses 2.4cm obstacle padding so narrow alleys remain open while parallel lane shifts stay clear.
  */
 function routeFlatTabletopAStar(startX, startZ, endX, endZ, obstacles) {
   const blocked = new Uint8Array(COLS * ROWS);
-  const pad = 0.038;
+  const pad = 0.024;
 
   for (const obs of obstacles) {
     const c1 = toCol(obs.minX - pad);
@@ -167,10 +167,13 @@ function routeFlatTabletopAStar(startX, startZ, endX, endZ, obstacles) {
   }
 
   if (!found) {
-    return [
-      [toX(sc), toZ(sr)],
-      [toX(ec), toZ(er)],
-    ];
+    return {
+      found: false,
+      corners: [
+        [toX(sc), toZ(sr)],
+        [toX(ec), toZ(er)],
+      ],
+    };
   }
 
   const raw = [];
@@ -181,7 +184,7 @@ function routeFlatTabletopAStar(startX, startZ, endX, endZ, obstacles) {
   }
   raw.reverse();
 
-  if (raw.length <= 2) return raw;
+  if (raw.length <= 2) return { found: true, corners: raw };
   const corners = [raw[0]];
   for (let i = 1; i < raw.length - 1; i++) {
     const prev = corners[corners.length - 1];
@@ -196,7 +199,7 @@ function routeFlatTabletopAStar(startX, startZ, endX, endZ, obstacles) {
     }
   }
   corners.push(raw[raw.length - 1]);
-  return corners;
+  return { found: true, corners };
 }
 
 /**
@@ -204,7 +207,7 @@ function routeFlatTabletopAStar(startX, startZ, endX, endZ, obstacles) {
  * - Horizontal sockets (front-panel / side DIN) exit straight outward (+3.6cm) BEFORE dropping.
  * - Top/PCB sockets lift straight UP above their instrument height, glide horizontally to the
  *   nearest free tabletop edge ABOVE the device, and ONLY THEN drop to benchY outside the hitbox.
- * - Parallel cables are spaced cleanly (±1.4cm max < 3.2cm obstacle pad -> mathematically zero clipping!).
+ * - If A* finds no tabletop alley (e.g., tightly packed sandbox), routes cleanly overhead.
  */
 function buildCleanTabletopCurve({
   fromPos,
@@ -218,6 +221,8 @@ function buildCleanTabletopCurve({
   toStack = 0,
   obstacles = [],
   isDin = false,
+  fromInstId = null,
+  toInstId = null,
 }) {
   const fDir = new THREE.Vector3(...fromExitDir).normalize();
   const tDir = new THREE.Vector3(...toExitDir).normalize();
@@ -230,7 +235,6 @@ function buildCleanTabletopCurve({
     tDir,
     toStack * STACK_OFFSET_Y
   );
-  const dist = start.distanceTo(end);
 
   const isFromHoriz = Math.abs(fDir.y) < 0.5;
   const isToHoriz = Math.abs(tDir.y) < 0.5;
@@ -253,8 +257,9 @@ function buildCleanTabletopCurve({
     return { curve, midPoint: mid };
   }
 
-  // Short same-board jumper cables use a crisp low overhead bridge
-  if (dist < 0.13 && !isFromHoriz && !isToHoriz) {
+  // Same-board jumper cables use a crisp low overhead bridge
+  const isSameBoard = Boolean(fromInstId && toInstId && fromInstId === toInstId);
+  if (isSameBoard && !isFromHoriz && !isToHoriz) {
     const exitA = start.clone().add(new THREE.Vector3(0, 0.026, 0));
     const exitB = end.clone().add(new THREE.Vector3(0, 0.026, 0));
     const mid = start.clone().lerp(end, 0.5);
@@ -272,11 +277,22 @@ function buildCleanTabletopCurve({
     ? end.clone().addScaledVector(tDir, 0.036)
     : new THREE.Vector3(end.x, Math.max(end.y + 0.018, toObsHeight + 0.016) + liftStagger, end.z);
 
-  const corners = routeFlatTabletopAStar(exitA.x, exitA.z, exitB.x, exitB.z, obstacles);
+  const { found, corners } = routeFlatTabletopAStar(exitA.x, exitA.z, exitB.x, exitB.z, obstacles);
 
-  // Clean parallel lane separation: 7mm horizontal step (max ±14mm < 32mm pad) + 4mm vertical stagger
+  // If no flat alley exists, route cleanly overhead above all instruments instead of clipping through them
+  if (!found) {
+    const maxObsH = obstacles.reduce((m, o) => Math.max(m, o.height || 0.12), Math.max(fromObsHeight, toObsHeight));
+    const archY = Math.max(exitA.y, exitB.y, maxObsH + 0.04) + (cableIndex % 5) * 0.007;
+    const midA = new THREE.Vector3(exitA.x, archY, exitA.z);
+    const mid = new THREE.Vector3((exitA.x + exitB.x) * 0.5, archY + 0.02, (exitA.z + exitB.z) * 0.5);
+    const midB = new THREE.Vector3(exitB.x, archY, exitB.z);
+    const curve = new THREE.CatmullRomCurve3([start, exitA, midA, mid, midB, exitB, end], false, 'centripetal', 0.4);
+    return { curve, midPoint: mid };
+  }
+
+  // Clean parallel lane separation
   const benchY = 0.013 + (cableIndex % 5) * 0.0052;
-  const laneShift = ((cableIndex % 5) - 2) * 0.011;
+  const laneShift = ((cableIndex % 5) - 2) * 0.009;
 
   const firstCorner = corners[0];
   const lastCorner = corners[corners.length - 1];
@@ -316,7 +332,7 @@ function buildCleanTabletopCurve({
     }
   }
 
-  // Exact LineCurve3 + QuadraticBezierCurve3 rounded corners (never dips below table or cuts corners!)
+  // Exact LineCurve3 + QuadraticBezierCurve3 rounded corners
   const path = new THREE.CurvePath();
   if (pts.length === 2) {
     path.add(new THREE.LineCurve3(pts[0], pts[1]));
@@ -365,6 +381,8 @@ export default function BananaCable({
   obstacles = [],
   color = '#dc2626',
   isDin = false,
+  fromInstId = null,
+  toInstId = null,
   index = 0,
   interactionMode = 'wire',
   highlighted = false,
@@ -374,15 +392,27 @@ export default function BananaCable({
   onUnplug,
 }) {
   const [hovered, setHovered] = useState(false);
+  const hoveredRef = useRef(false);
+  useEffect(
+    () => () => {
+      if (hoveredRef.current) document.body.style.cursor = 'auto';
+    },
+    []
+  );
   const isLit = hovered || highlighted || isCulprit;
   const showTooltip = hovered || highlighted;
 
+  const fx = fromPos[0], fy = fromPos[1], fz = fromPos[2];
+  const tx = toPos[0], ty = toPos[1], tz = toPos[2];
+  const fdx = fromExitDir[0] || 0, fdy = fromExitDir[1] || 0, fdz = fromExitDir[2] || 0;
+  const tdx = toExitDir[0] || 0, tdy = toExitDir[1] || 0, tdz = toExitDir[2] || 0;
+
   const { geometry, midPoint } = useMemo(() => {
     const { curve, midPoint: mp } = buildCleanTabletopCurve({
-      fromPos,
-      toPos,
-      fromExitDir,
-      toExitDir,
+      fromPos: [fx, fy, fz],
+      toPos: [tx, ty, tz],
+      fromExitDir: [fdx, fdy, fdz],
+      toExitDir: [tdx, tdy, tdz],
       fromObsHeight,
       toObsHeight,
       cableIndex: index,
@@ -390,16 +420,18 @@ export default function BananaCable({
       toStack,
       obstacles,
       isDin,
+      fromInstId,
+      toInstId,
     });
     const baseRadius = isDin ? 0.0054 : 0.0040;
     const radius = isCulprit ? 0.0066 : baseRadius;
     const geo = new THREE.TubeGeometry(curve, 36, radius, 8, false);
     return { geometry: geo, midPoint: mp };
   }, [
-    fromPos,
-    toPos,
-    fromExitDir,
-    toExitDir,
+    fx, fy, fz,
+    tx, ty, tz,
+    fdx, fdy, fdz,
+    tdx, tdy, tdz,
     fromObsHeight,
     toObsHeight,
     index,
@@ -407,6 +439,8 @@ export default function BananaCable({
     toStack,
     obstacles,
     isDin,
+    fromInstId,
+    toInstId,
     isCulprit,
   ]);
 
@@ -467,12 +501,14 @@ export default function BananaCable({
         onContextMenu={handleContextMenu}
         onPointerOver={(e) => {
           e.stopPropagation();
+          hoveredRef.current = true;
           setHovered(true);
           if (onHoverWire) onHoverWire(id);
           document.body.style.cursor = interactionMode === 'unplug' ? 'pointer' : 'context-menu';
         }}
         onPointerOut={(e) => {
           e.stopPropagation();
+          hoveredRef.current = false;
           setHovered(false);
           if (onHoverWire) onHoverWire((prev) => (prev === id ? null : prev));
           document.body.style.cursor = 'auto';
@@ -532,6 +568,7 @@ export default function BananaCable({
  */
 export function PreviewCable({
   fromPos,
+  fromExitDir = [0, 1, 0],
   fromStack = 0,
   snapToPos = null,
   color = '#facc15',
@@ -560,11 +597,19 @@ export function PreviewCable({
     };
   }, [lineObject]);
 
+  const pfx = fromPos[0], pfy = fromPos[1], pfz = fromPos[2];
+  const pfdx = fromExitDir[0] || 0, pfdy = fromExitDir[1] || 0, pfdz = fromExitDir[2] || 0;
+  const hasSnap = Boolean(snapToPos);
+  const sx = snapToPos ? snapToPos[0] : 0;
+  const sy = snapToPos ? snapToPos[1] : 0;
+  const sz = snapToPos ? snapToPos[2] : 0;
+
   const updateCurveTo = useMemo(() => {
     return (endX, endY, endZ) => {
-      const startX = fromPos[0];
-      const startY = fromPos[1] + 0.015 + fromStack * STACK_OFFSET_Y;
-      const startZ = fromPos[2];
+      const isHoriz = Math.abs(pfdy) < 0.5;
+      const startX = pfx + (isHoriz ? pfdx * 0.022 : 0);
+      const startY = pfy + (isHoriz ? 0 : 0.015 + fromStack * STACK_OFFSET_Y);
+      const startZ = pfz + (isHoriz ? pfdz * 0.022 : 0);
 
       if (tipRef.current) {
         tipRef.current.position.set(endX, endY, endZ);
@@ -584,15 +629,15 @@ export function PreviewCable({
       lineObject.geometry.attributes.position.needsUpdate = true;
       invalidate();
     };
-  }, [fromPos, fromStack, positionsArray, lineObject, invalidate]);
+  }, [pfx, pfy, pfz, pfdx, pfdy, pfdz, fromStack, positionsArray, lineObject, invalidate]);
 
   useEffect(() => {
-    if (snapToPos) {
-      updateCurveTo(snapToPos[0], snapToPos[1] + 0.018, snapToPos[2]);
+    if (hasSnap) {
+      updateCurveTo(sx, sy + 0.018, sz);
     } else {
-      updateCurveTo(fromPos[0], fromPos[1] + 0.06, fromPos[2]);
+      updateCurveTo(pfx, pfy + 0.06, pfz);
     }
-  }, [snapToPos, fromPos, updateCurveTo]);
+  }, [hasSnap, sx, sy, sz, pfx, pfy, pfz, updateCurveTo]);
 
   useEffect(() => {
     const handleMove = (e) => {
@@ -604,8 +649,8 @@ export function PreviewCable({
       raycaster.setFromCamera(ndc, camera);
       if (raycaster.ray.intersectPlane(PREVIEW_PLANE, cursorTarget)) {
         const endX = Math.max(-0.92, Math.min(0.92, cursorTarget.x));
-        const endZ = Math.max(-0.44, Math.min(0.48, cursorTarget.z));
-        updateCurveTo(endX, 0.055, endZ);
+        const endZ = Math.max(-0.44, Math.min(0.50, cursorTarget.z));
+        updateCurveTo(endX, 0.10, endZ);
       }
     };
 

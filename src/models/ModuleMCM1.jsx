@@ -1,396 +1,440 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BadgeSprite } from './spriteBadge.jsx';
 import * as THREE from 'three';
+import { Html } from '@react-three/drei';
 import TerminalSocket from './TerminalSocket.jsx';
+import { BadgeSprite } from './spriteBadge.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
-function createMCM1SilkscreenTexture() {
+const NO_RAYCAST = () => null;
+
+/**
+ * Generates crisp 2560×1536 Elettronica Veneta MCM1 PCB silkscreen matching mcm1_real_clean.jpg:
+ * - Pure deep EV emerald solder-mask with thin crisp white orthogonal schematic lines (zero pillBadge clutter)
+ * - Active Circuits II (41–50, J30–J37) & Circuits III (51–55, J38–J43, horizontal 52-(A)-53 & vertical R23/R24)
+ */
+function createMCM1Texture() {
   if (typeof document === 'undefined') return null;
-  const W = 2048;
-  const H = 1228;
+  const W = 2560;
+  const H = 1536;
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
 
-  const px = (lx) => ((lx + 0.244) / 0.488) * W;
-  const py = (lz) => ((lz + 0.144) / 0.288) * H;
+  // PCB spans 0.584m × 0.344m centered at (0, 0)
+  const px = (lx) => ((lx + 0.292) / 0.584) * W;
+  const py = (lz) => ((lz + 0.172) / 0.344) * H;
 
-  // Classic Elettronica Veneta emerald PCB solder mask
-  ctx.fillStyle = '#186a38';
+  // Authentic Elettronica Veneta emerald green solder mask
+  ctx.fillStyle = '#1b7a3e';
   ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#d1fae5';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(22, 22, W - 44, H - 44);
 
-  ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(24, 24, W - 48, H - 48);
-
-  // Header
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '900 36px Inter, Arial, sans-serif';
-  ctx.fillText('EV  MCM1', 46, 72);
-  ctx.font = 'bold 20px Inter, Arial, sans-serif';
-  ctx.fillStyle = '#d1fae5';
-  ctx.fillText('BASIC ELECTRICITY I — DC CIRCUITS', 250, 70);
-
-  // Labo 1 red-bordered sticker
-  ctx.fillStyle = '#fef2f2';
-  ctx.fillRect(46, 86, 134, 34);
-  ctx.strokeStyle = '#dc2626';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(46, 86, 134, 34);
-  ctx.fillStyle = '#b91c1c';
-  ctx.font = 'bold 21px Inter, Arial, sans-serif';
-  ctx.fillText('Labo 1', 76, 111);
-
-  // POWER DIN box top-right
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(px(0.175), py(-0.136), px(0.238) - px(0.175), py(-0.098) - py(-0.136));
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 18px Inter, Arial, sans-serif';
-  ctx.fillText('POWER', px(0.180), py(-0.123));
-
-  const drawSubtleBlock = (x, y, w, h, title, sub) => {
+  const trace = (pts, dashed = false, lw = 5.5, color = '#ffffff') => {
     ctx.save();
-    ctx.setLineDash([12, 8]);
-    ctx.strokeStyle = 'rgba(255,255,255,0.32)';
-    ctx.lineWidth = 2.5;
-    ctx.strokeRect(x, y, w, h);
-    ctx.setLineDash([]);
-    ctx.fillStyle = 'rgba(255,255,255,0.52)';
-    ctx.font = 'bold 16px Inter, Arial, sans-serif';
-    ctx.fillText(title, x + 14, y + 26);
-    ctx.font = '14px monospace';
-    ctx.fillStyle = 'rgba(209,250,229,0.42)';
-    ctx.fillText(sub, x + 14, y + 48);
-    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lw;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (dashed) ctx.setLineDash([12, 8]);
     ctx.beginPath();
-    ctx.moveTo(x + 24, y + 86);
-    ctx.lineTo(x + w - 24, y + 86);
-    ctx.moveTo(x + 24, y + h - 32);
-    ctx.lineTo(x + w - 24, y + h - 32);
+    pts.forEach(([lx, lz], i) => {
+      if (i === 0) ctx.moveTo(px(lx), py(lz));
+      else ctx.lineTo(px(lx), py(lz));
+    });
     ctx.stroke();
     ctx.restore();
   };
 
-  drawSubtleBlock(44, 140, 440, 290, 'LAMPS & LEDS', 'RV1 · PS1/2 · LD1–3');
-  drawSubtleBlock(506, 140, 440, 290, 'RELAY', 'RV2 · RL1 · LD4/5');
-  drawSubtleBlock(968, 140, 440, 290, 'PARALLEL RESISTIVE CIRCUITS', 'R6 · R7 · R8');
-  drawSubtleBlock(1430, 140, 574, 290, 'SERIES RESISTIVE CIRCUITS', 'RV3 · R9 · R10 · R11');
-  drawSubtleBlock(44, 460, 240, 724, 'CIRCUITS I', 'R12–R14 · RV4');
-  drawSubtleBlock(1796, 460, 208, 724, 'STAR & DELTA', 'R25–R30');
-
-  const line = (x1, z1, x2, z2, dashed = false) => {
-    ctx.save();
-    if (dashed) ctx.setLineDash([8, 6]);
+  const dot = (lx, lz, r = 6.5) => {
+    ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.moveTo(px(x1), py(z1));
-    ctx.lineTo(px(x2), py(z2));
-    ctx.stroke();
-    ctx.restore();
+    ctx.arc(px(lx), py(lz), r, 0, Math.PI * 2);
+    ctx.fill();
   };
-  const meterCircle = (lx, lz, letter) => {
+
+  const meterCircle = (lx, lz, sym) => {
     const cx = px(lx);
     const cy = py(lz);
     ctx.save();
-    ctx.fillStyle = '#186a38';
+    ctx.fillStyle = '#1b7a3e';
     ctx.beginPath();
-    ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 24, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 3.6;
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 21px Inter, Arial, sans-serif';
+    ctx.font = 'bold 26px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(letter, cx, cy + 1);
+    ctx.fillText(sym, cx, cy + 1);
     ctx.restore();
   };
-  const label = (lx, lz, text, color = '#ffffff', size = 19, align = 'center') => {
+
+  const gndSymbol = (lx, lz) => {
+    const cx = px(lx);
+    const cy = py(lz);
     ctx.save();
-    ctx.fillStyle = color;
-    ctx.font = `bold ${size}px monospace`;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.8;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx, cy + 16);
+    ctx.moveTo(cx - 16, cy + 16);
+    ctx.lineTo(cx + 16, cy + 16);
+    ctx.moveTo(cx - 10, cy + 24);
+    ctx.lineTo(cx + 10, cy + 24);
+    ctx.moveTo(cx - 5, cy + 32);
+    ctx.lineTo(cx + 5, cy + 32);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  // Crisp white silkscreen text with solder-mask halo (never obscures traces!)
+  const silk = (text, lx, lz, size = 22, color = '#ffffff', align = 'center') => {
+    ctx.save();
+    ctx.font = `bold ${size}px sans-serif`;
     ctx.textAlign = align;
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#1b7a3e';
+    ctx.strokeText(text, px(lx), py(lz));
+    ctx.fillStyle = color;
     ctx.fillText(text, px(lx), py(lz));
     ctx.restore();
   };
 
-  const pillBadge = (lx, lz, text, accent = '#ffffff', size = 18) => {
+  // === TOP HEADER (matching mcm1_real_clean.jpg) ===
+  silk('EV', -0.258, -0.148, 34, '#ffffff', 'left');
+  silk('MCM1   BASIC ELECTRICITY I — DC CIRCUITS', -0.215, -0.148, 25, '#ffffff', 'left');
+
+  // Authentic handwritten Labo 1 red-ink sticker top-left margin
+  ctx.save();
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(px(-0.286), py(-0.168), 112, 42);
+  ctx.strokeStyle = '#cbd5e1';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(px(-0.286), py(-0.168), 112, 42);
+  ctx.fillStyle = '#b91c1c';
+  ctx.font = 'italic bold 24px sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('Labo 1', px(-0.286) + 56, py(-0.168) + 22);
+  ctx.restore();
+
+  // POWER DIN box top-right
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3.5;
+  ctx.strokeRect(px(0.226), py(-0.166), px(0.282) - px(0.226), py(-0.112) - py(-0.166));
+  silk('POWER', 0.254, -0.160, 18, '#ffffff');
+  silk('+12V  ⊥', 0.254, -0.117, 17, '#e2e8f0');
+
+  // Thin white dashed block divider lines (exact EV layout)
+  trace([[-0.282, -0.022], [0.282, -0.022]], true, 3.0, '#e2e8f0');
+  trace([[-0.222, -0.022], [-0.222, 0.160]], true, 3.0, '#e2e8f0');
+  trace([[0.036, -0.022], [0.036, 0.160]], true, 3.0, '#e2e8f0');
+  trace([[-0.095, -0.118], [-0.095, -0.022]], true, 2.6, 'rgba(255,255,255,0.65)');
+  trace([[0.055, -0.118], [0.055, -0.022]], true, 2.6, 'rgba(255,255,255,0.65)');
+  trace([[0.178, -0.118], [0.178, -0.022]], true, 2.6, 'rgba(255,255,255,0.65)');
+
+  // Top decorative block labels (clean subtle white silkscreen)
+  silk('ELECTRICAL CURRENT — SWITCH, LAMPS & LEDS', -0.188, -0.104, 15, 'rgba(255,255,255,0.78)');
+  silk('RELAY', -0.020, -0.104, 15, 'rgba(255,255,255,0.78)');
+  silk('PARALLEL RESISTIVE CIRCUITS', 0.116, -0.104, 15, 'rgba(255,255,255,0.78)');
+  silk('SERIES RESISTIVE', 0.230, -0.104, 15, 'rgba(255,255,255,0.78)');
+  silk('CIRCUITS I', -0.252, -0.008, 15, 'rgba(255,255,255,0.75)');
+
+  const dashedCircle = (lx, lz, r = 24) => {
     ctx.save();
-    ctx.font = `900 ${size}px Inter, Arial, sans-serif`;
-    const bw = ctx.measureText(text).width + 16;
-    const bh = size + 10;
-    const cx = px(lx);
-    const cy = py(lz);
-    ctx.fillStyle = 'rgba(6, 42, 28, 0.92)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 5]);
     ctx.beginPath();
-    ctx.roundRect(cx - bw / 2, cy - bh / 2, bw, bh, 7);
-    ctx.fill();
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 2.2;
+    ctx.arc(px(lx), py(lz), r, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = accent;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, cx, cy + 1);
     ctx.restore();
   };
 
-  // ==================== ACTIVE BLOCK 1: CIRCUITS II (SUPERPOSITION) ====================
+  // =========================================================================
+  // ACTIVE BLOCK 1: PARALLEL AND SERIES RESISTIVE CIRCUITS II (TP1 Superposition)
+  // =========================================================================
+  silk('PARALLEL AND SERIES RESISTIVE CIRCUITS II', -0.093, -0.013, 19, '#fef08a');
+
+  // Dual +12V labels (above 41 and above J31) matching mcm1_real_clean.jpg
+  silk('+12V', -0.212, 0.004, 19, '#fef08a');
+  silk('+12V', -0.156, 0.004, 19, '#fef08a');
+
+  // Left vertical potentiometer RV5 divider: 41 -> inline J30 -> 42 -> RV5 box -> 43 -> GND
+  trace([[-0.212, 0.018], [-0.212, 0.144]]);
+  dashedCircle(-0.212, 0.044, 24);
   ctx.save();
-  ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
-  ctx.fillRect(px(-0.175), py(-0.022), px(0.024) - px(-0.175), py(0.138) - py(-0.022));
-  ctx.setLineDash([12, 7]);
-  ctx.strokeStyle = '#fde047';
-  ctx.lineWidth = 4;
-  ctx.strokeRect(px(-0.175), py(-0.022), px(0.024) - px(-0.175), py(0.138) - py(-0.022));
-  ctx.setLineDash([]);
-  label(-0.170, -0.008, 'PARALLEL & SERIES CIRCUITS II (TP1 SUPERPOSITION)', '#fef08a', 18, 'left');
-
+  ctx.fillStyle = '#1b6d37';
+  ctx.fillRect(px(-0.212) - 12, py(0.084), 24, py(0.108) - py(0.084));
   ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 4.5;
-  label(-0.162, 0.004, '+12V', '#fca5a5', 16);
-  label(-0.118, 0.004, '+12V', '#fca5a5', 16);
-  // RV5 vertical divider: 41 -> J30 -> 42 -> RV5 -> 43 -> GND
-  line(-0.162, 0.008, -0.162, 0.120);
-  line(-0.162, 0.020, -0.138, 0.020);
-  line(-0.138, 0.020, -0.138, 0.044);
-  line(-0.138, 0.044, -0.162, 0.044);
-  // Wiper 44 -> J32 -> 45
-  line(-0.162, 0.056, -0.130, 0.056);
-  line(-0.130, 0.056, -0.130, 0.034);
-  line(-0.130, 0.034, -0.094, 0.034);
-  line(-0.118, 0.008, -0.118, 0.034);
-  line(-0.094, 0.014, -0.094, 0.034);
-  // Ammeter (A) between 45 and 46 (dashed), bridged by J33
-  line(-0.094, 0.014, -0.056, 0.014, true);
-  line(-0.094, 0.036, -0.056, 0.036);
-  line(-0.056, 0.014, -0.056, 0.036);
-  meterCircle(-0.075, 0.014, 'A');
-  // Voltmeter (V) between 47 and 48 (dashed)
-  line(-0.056, 0.014, -0.056, 0.092);
-  line(-0.056, 0.092, -0.088, 0.092);
-  line(-0.088, 0.092, -0.088, 0.120, true);
-  meterCircle(-0.088, 0.106, 'V');
-  // Branch 1: J34 -> R15 -> R17 (with parallel J35 bypass to left of R17!)
-  line(-0.056, 0.022, -0.032, 0.022);
-  line(-0.032, 0.022, -0.032, 0.104);
-  line(-0.032, 0.072, -0.048, 0.072);
-  line(-0.048, 0.072, -0.048, 0.104);
-  line(-0.048, 0.104, -0.032, 0.104);
-  // Branch 2: 49 -> J36 -> 50 -> R16
-  line(-0.056, 0.016, -0.004, 0.016);
-  line(-0.004, 0.016, -0.004, 0.104);
-  // Common node before R18 (with J37 across R18) -> GND bus (z=0.120)
-  line(-0.032, 0.104, -0.004, 0.104);
-  line(-0.018, 0.104, -0.018, 0.120);
-  line(-0.002, 0.104, -0.002, 0.120);
-  // Bottom GND bus
-  line(-0.168, 0.120, 0.012, 0.120);
-  label(-0.168, 0.134, '⊥ GND', '#cbd5e1', 15, 'left');
-
-  // Crisp, non-overlapping white component & jumper silkscreen labels
-  pillBadge(-0.145, 0.048, 'RV5', '#fde047', 16);
-  pillBadge(-0.019, 0.052, 'R15 1k', '#ffffff', 15);
-  pillBadge(-0.019, 0.088, 'R17 1k', '#ffffff', 15);
-  pillBadge(0.007, 0.082, 'R16 1.5k', '#ffffff', 15);
-  pillBadge(-0.018, 0.132, 'R18 2.2k', '#fde047', 15);
-  label(-0.138, 0.012, 'J30', '#fef08a', 14);
-  label(-0.106, 0.012, 'J31', '#fef08a', 14);
-  label(-0.098, 0.047, 'J32', '#fef08a', 14);
-  label(-0.072, 0.049, 'J33', '#fef08a', 14);
-  label(-0.032, 0.013, 'J34', '#fef08a', 14);
-  label(-0.062, 0.088, 'J35', '#fef08a', 14);
-  label(0.011, 0.040, 'J36', '#fef08a', 14);
-  label(0.013, 0.118, 'J37', '#fef08a', 14);
-
-  // Socket numbers
-  label(-0.171, 0.016, '41', '#fef08a', 15);
-  label(-0.171, 0.046, '42', '#fef08a', 15);
-  label(-0.171, 0.078, '43', '#fef08a', 15);
-  label(-0.130, 0.070, '44', '#fef08a', 15);
-  label(-0.094, 0.004, '45', '#fca5a5', 16);
-  label(-0.056, 0.004, '46', '#93c5fd', 16);
-  label(-0.102, 0.094, '47', '#fca5a5', 16);
-  label(-0.102, 0.124, '48', '#e2e8f0', 16);
-  label(0.010, 0.018, '49', '#fef08a', 15);
-  label(0.010, 0.060, '50', '#fef08a', 15);
-  ctx.restore();
-
-  // ==================== ACTIVE BLOCK 2: CIRCUITS III (OHM / THÉVENIN / NORTON) ====================
-  ctx.save();
-  ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
-  ctx.fillRect(px(0.036), py(-0.022), px(0.184) - px(0.036), py(0.138) - py(-0.022));
-  ctx.setLineDash([12, 7]);
-  ctx.strokeStyle = '#fde047';
   ctx.lineWidth = 4;
-  ctx.strokeRect(px(0.036), py(-0.022), px(0.184) - px(0.036), py(0.138) - py(-0.022));
-  ctx.setLineDash([]);
-  label(0.042, -0.008, 'CIRCUITS III (TP1 OHM / THÉVENIN)', '#fef08a', 18, 'left');
-
-  ctx.strokeStyle = '#ffffff';
-  ctx.lineWidth = 4.5;
-  label(0.068, 0.004, '+12V', '#fca5a5', 16);
-  // +12V -> J38 -> node (0.068, 0.044)
-  line(0.068, 0.008, 0.068, 0.044);
-  // REAL MCM1 J39: left vertical source-neutralization rail from (0.068, 0.044) -> J39 -> GND!
-  line(0.068, 0.044, 0.056, 0.044);
-  line(0.056, 0.044, 0.056, 0.122);
-  // R19 horizontal: (0.068, 0.044) -> central node (0.098, 0.044)
-  line(0.068, 0.044, 0.098, 0.044);
-  // R20 straight from central node (0.098, 0.044) to GND (NO jumper in series!)
-  line(0.098, 0.044, 0.098, 0.122);
-  // Top branch: +12V -> R23 (left of 51!) -> 51 -> R24 -> GND
-  line(0.068, 0.020, 0.136, 0.020);
-  line(0.136, 0.020, 0.172, 0.020);
-  line(0.172, 0.020, 0.172, 0.122);
-  // Central node -> R21 -> J40 -> 52 (plus RV6 -> J41)
-  line(0.098, 0.044, 0.128, 0.044);
-  line(0.128, 0.044, 0.156, 0.044);
-  line(0.128, 0.044, 0.128, 0.074);
-  // Ammeter (A) between 52 and 53 (dashed), bridged by J42
-  line(0.128, 0.074, 0.128, 0.106, true);
-  line(0.128, 0.074, 0.111, 0.074);
-  line(0.111, 0.074, 0.111, 0.106);
-  line(0.111, 0.106, 0.128, 0.106);
-  meterCircle(0.128, 0.090, 'A');
-  // Node 53 -> 54 -> Voltmeter (V) -> 55 (GND)
-  line(0.128, 0.106, 0.088, 0.106);
-  line(0.088, 0.102, 0.088, 0.128, true);
-  meterCircle(0.088, 0.115, 'V');
-  // Node 53 -> R22 (?) -> GND (with J43 parallel trap across R22)
-  line(0.128, 0.106, 0.156, 0.106);
-  line(0.140, 0.106, 0.140, 0.122);
-  line(0.156, 0.106, 0.156, 0.122);
-  // Bottom GND bus
-  line(0.048, 0.122, 0.176, 0.122);
-  label(0.044, 0.134, '⊥ GND', '#cbd5e1', 15, 'left');
-
-  // Crisp white resistor & jumper silkscreen labels (zero overlaps!)
-  pillBadge(0.083, 0.057, 'R19 1k', '#ffffff', 15);
-  pillBadge(0.078, 0.088, 'R20 1.5k', '#ffffff', 15);
-  pillBadge(0.114, 0.057, 'R21 2.2k', '#ffffff', 15);
-  pillBadge(0.142, 0.133, 'R22 (?)', '#fde047', 16);
-  pillBadge(0.106, 0.008, 'R23', '#ffffff', 14);
-  pillBadge(0.162, 0.008, 'R24', '#ffffff', 14);
-  pillBadge(0.170, 0.072, 'RV6', '#fde047', 15);
-
-  label(0.080, 0.014, 'J38', '#fef08a', 14);
-  label(0.042, 0.070, 'J39', '#fef08a', 14);
-  label(0.136, 0.036, 'J40', '#fef08a', 14);
-  label(0.165, 0.036, 'J41', '#fef08a', 14);
-  label(0.118, 0.096, 'J42', '#fef08a', 14);
-  label(0.168, 0.114, 'J43', '#fef08a', 14);
-
-  // Socket numbers
-  label(0.142, 0.012, '51', '#fef08a', 15);
-  label(0.141, 0.076, '52', '#fca5a5', 16);
-  label(0.141, 0.104, '53', '#93c5fd', 16);
-  label(0.074, 0.106, '54', '#fca5a5', 16);
-  label(0.074, 0.134, '55', '#e2e8f0', 16);
+  ctx.strokeRect(px(-0.212) - 12, py(0.084), 24, py(0.108) - py(0.084));
   ctx.restore();
+  trace([[-0.200, 0.096], [-0.172, 0.096]]);
+  trace([[-0.156, 0.018], [-0.156, 0.048], [-0.118, 0.048], [-0.118, 0.018]]);
+  trace([[-0.172, 0.096], [-0.172, 0.068], [-0.118, 0.068], [-0.118, 0.018]]);
+  dot(-0.118, 0.018);
+
+  // Ammeter 45 — (A) — 46 horizontal (z=0.018) + J33 shunt below (z=0.046)
+  trace([[-0.118, 0.018], [-0.070, 0.018]], true);
+  meterCircle(-0.094, 0.018, 'A');
+  trace([[-0.118, 0.018], [-0.118, 0.046], [-0.070, 0.046], [-0.070, 0.018]]);
+  dot(-0.070, 0.018);
+
+  // Voltmeter 47 — (V) — 48 vertical tapped downstream from node 46!
+  trace([[-0.070, 0.018], [-0.070, 0.076], [-0.088, 0.076], [-0.088, 0.106]]);
+  trace([[-0.088, 0.106], [-0.088, 0.144]], true);
+  meterCircle(-0.088, 0.125, 'V');
+
+  // Top rail 46 -> J34 (x=-0.034) -> 49 (x=0.008)
+  trace([[-0.070, 0.018], [0.008, 0.018]]);
+  dot(-0.034, 0.018);
+
+  // Branch R15 & R17 (x=-0.034) with J35 shunting R17 on left (x=-0.056)
+  trace([[-0.034, 0.018], [-0.034, 0.112]]);
+  trace([[-0.034, 0.090], [-0.056, 0.090], [-0.056, 0.112], [-0.034, 0.112]]);
+  dot(-0.034, 0.090);
+  dot(-0.034, 0.112);
+
+  // Branch 49 -> J36 (dashed circle) -> 50 -> R16 -> common node (z=0.112)
+  trace([[0.008, 0.018], [0.008, 0.112]]);
+  dashedCircle(0.008, 0.046, 24);
+  dot(0.008, 0.112);
+
+  // Common node (z=0.112) -> vertical R18 (x=-0.014) + parallel J37 shunt (x=0.016) -> GND bus (z=0.144)
+  trace([[-0.034, 0.112], [0.016, 0.112]]);
+  trace([[-0.014, 0.112], [-0.014, 0.144]]);
+  trace([[0.016, 0.112], [0.016, 0.144]]);
+  dot(-0.014, 0.112);
+  trace([[-0.212, 0.144], [0.016, 0.144]]);
+  gndSymbol(-0.155, 0.144);
+
+  // Crisp high-visibility silkscreen labels — Circuits II
+  silk('41', -0.226, 0.018, 22);
+  silk('42', -0.226, 0.070, 22);
+  silk('43', -0.226, 0.122, 22);
+  silk('44', -0.172, 0.114, 22);
+  silk('45', -0.118, 0.003, 22);
+  silk('46', -0.070, 0.003, 22);
+  silk('47', -0.106, 0.106, 22);
+  silk('48', -0.106, 0.144, 22);
+  silk('49', 0.023, 0.018, 22);
+  silk('50', 0.023, 0.074, 22);
+
+  silk('J30', -0.193, 0.044, 20, '#fef08a');
+  silk('J31', -0.138, 0.034, 20, '#fef08a');
+  silk('J32', -0.146, 0.082, 20, '#fef08a');
+  silk('J33', -0.094, 0.060, 20, '#fef08a');
+  silk('J34', -0.016, 0.034, 20, '#fef08a');
+  silk('J35', -0.073, 0.104, 20, '#fef08a');
+  silk('J36', 0.025, 0.046, 20, '#fef08a');
+  silk('J37', 0.028, 0.130, 20, '#fef08a');
+
+  silk('RV5', -0.132, 0.112, 20);
+  silk('R15 1k', -0.058, 0.064, 19);
+  silk('R17 1k', -0.015, 0.100, 19);
+  silk('R16 1.5k', -0.015, 0.084, 19);
+  silk('R18 2.2k', -0.042, 0.132, 19);
+
+  // =========================================================================
+  // ACTIVE BLOCK 2: PARALLEL AND SERIES RESISTIVE CIRCUITS III (Ohm / Thévenin / Norton)
+  // Photo-faithful mcm1_real_clean.jpg: horizontal R23-51-R24 & vertical 52-(A)-53!
+  // =========================================================================
+  silk('PARALLEL AND SERIES RESISTIVE CIRCUITS III', 0.160, -0.013, 19, '#fef08a');
+
+  silk('+12V', 0.068, 0.004, 19, '#fef08a');
+  trace([[0.078, 0.018], [0.200, 0.018]]);
+  gndSymbol(0.200, 0.018);
+  dot(0.078, 0.018);
+
+  trace([[0.078, 0.018], [0.078, 0.148]]);
+  dot(0.078, 0.052);
+  trace([[0.078, 0.052], [0.174, 0.052]]);
+  trace([[0.120, 0.052], [0.120, 0.148]]);
+  dot(0.120, 0.052);
+
+  trace([[0.174, 0.032], [0.174, 0.064]]);
+  trace([[0.200, 0.032], [0.200, 0.064], [0.174, 0.064]]);
+  trace([[0.200, 0.032], [0.236, 0.032]]);
+  dot(0.174, 0.064);
+
+  // Vertical Ammeter 52 — (A) — 53 (x=0.174) + vertical J42 shunt left (x=0.146)
+  trace([[0.174, 0.064], [0.174, 0.104]], true);
+  meterCircle(0.174, 0.084, 'A');
+  trace([[0.174, 0.064], [0.146, 0.064], [0.146, 0.104], [0.174, 0.104]]);
+  dot(0.174, 0.104);
+
+  // Vertical Voltmeter 54 — (V) — 55 tapped downstream from node 53!
+  trace([[0.174, 0.104], [0.140, 0.104], [0.140, 0.114]]);
+  trace([[0.140, 0.114], [0.140, 0.148]], true);
+  meterCircle(0.140, 0.131, 'V');
+
+  // R22 (?) vertical below 53 (x=0.174) + vertical J43 shunt right (x=0.206)
+  trace([[0.174, 0.104], [0.174, 0.148]]);
+  trace([[0.174, 0.114], [0.206, 0.114], [0.206, 0.148]]);
+  dot(0.174, 0.114);
+
+  trace([[0.078, 0.148], [0.206, 0.148]]);
+  gndSymbol(0.100, 0.148);
+
+  // Crisp high-visibility silkscreen labels — Circuits III
+  silk('51', 0.148, 0.003, 22);
+  silk('52', 0.190, 0.064, 22);
+  silk('53', 0.190, 0.104, 22);
+  silk('54', 0.122, 0.114, 22);
+  silk('55', 0.122, 0.148, 22);
+
+  silk('J38', 0.058, 0.030, 20, '#fef08a');
+  silk('J39', 0.058, 0.098, 20, '#fef08a');
+  silk('J40', 0.158, 0.038, 20, '#fef08a');
+  silk('J41', 0.214, 0.048, 20, '#fef08a');
+  silk('J42', 0.129, 0.084, 20, '#fef08a');
+  silk('J43', 0.224, 0.128, 20, '#fef08a');
+
+  silk('R23 1k', 0.112, 0.003, 19);
+  silk('R24 1k', 0.180, 0.003, 19);
+  silk('R19 1k', 0.100, 0.068, 19);
+  silk('R20 1.5k', 0.096, 0.124, 19);
+  silk('R21 2.2k', 0.142, 0.036, 19);
+  silk('R22 (?)', 0.174, 0.160, 20, '#fef08a');
+  silk('RV6', 0.236, 0.056, 20);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 12;
+  tex.anisotropy = 16;
   return tex;
 }
 
-/**
- * Realistic EIA 4-band resistor with metallic gold tolerance band & standard wider gap before band 4.
- */
-function Resistor3D({
-  position,
-  rotation = [0, 0, Math.PI / 2],
-  bands = ['#78350f', '#111827', '#dc2626', '#d4af37'],
-  scale = 1.0,
-}) {
-  const offsets = [-0.0052, -0.0022, 0.0008, 0.0052];
+/** Realistic 3D axial resistor with 4 color bands */
+function Resistor3D({ position, rotation = [0, 0, Math.PI / 2], bands = ['#92400e', '#111827', '#dc2626', '#eab308'] }) {
   return (
-    <group position={position} rotation={rotation} scale={[scale, scale, scale]}>
-      <mesh>
-        <cylinderGeometry args={[0.0034, 0.0034, 0.0165, 10]} />
-        <meshLambertMaterial color="#e7d4b5" />
+    <group position={position} rotation={rotation}>
+      <mesh raycast={NO_RAYCAST}>
+        <cylinderGeometry args={[0.001, 0.001, 0.022, 6]} />
+        <meshStandardMaterial color="#cbd5e1" metalness={0.85} roughness={0.25} />
       </mesh>
-      {bands.map((col, idx) => (
-        <mesh key={idx} position={[0, offsets[idx], 0]}>
-          <cylinderGeometry args={[0.00368, 0.00368, 0.0016, 10]} />
-          <meshLambertMaterial
-            color={col}
-          />
+      <mesh raycast={NO_RAYCAST}>
+        <cylinderGeometry args={[0.0034, 0.0034, 0.0125, 10]} />
+        <meshStandardMaterial color="#d6b478" roughness={0.55} />
+      </mesh>
+      {bands.map((b, i) => (
+        <mesh key={i} position={[0, -0.0038 + i * 0.0025, 0]} raycast={NO_RAYCAST}>
+          <cylinderGeometry args={[0.00355, 0.00355, 0.0013, 10]} />
+          <meshBasicMaterial color={b} />
         </mesh>
       ))}
     </group>
   );
 }
 
-function JumperPin({ instrumentId = 'module_mcm1', jumper, inserted, highlighted = false, onToggle, showLabels }) {
+/** Realistic charcoal-black jumper with 0°/90° orientation and non-overlapping hitbox */
+function JumperPin({ id, label, position, orientation = 'H', inserted, highlighted, onToggle, showLabels }) {
   const [hovered, setHovered] = useState(false);
+  const hoveredRef = useRef(false);
+  useEffect(() => () => {
+    if (hoveredRef.current) {
+      hoveredRef.current = false;
+      document.body.style.cursor = 'auto';
+    }
+  }, []);
+  const rotY = orientation === 'V' ? Math.PI / 2 : 0;
 
   return (
-    <group
-      position={jumper.localPos}
-      onClick={(e) => {
-        e.stopPropagation();
-        if (onToggle) onToggle(`${instrumentId}:${jumper.id}`);
-      }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
-        setHovered(true);
-        document.body.style.cursor = 'pointer';
-      }}
-      onPointerOut={(e) => {
-        e.stopPropagation();
-        setHovered(false);
-        document.body.style.cursor = 'auto';
-      }}
-    >
-      <mesh position={[0, -0.001, 0]}>
-        <boxGeometry args={[0.014, 0.002, 0.0065]} />
-        <meshLambertMaterial color="#0f172a" />
-      </mesh>
-      {[-0.0038, 0.0038].map((dx, i) => (
-        <mesh key={i} position={[dx, 0.003, 0]}>
-          <cylinderGeometry args={[0.0011, 0.0011, 0.008, 8]} />
-          <meshStandardMaterial color="#d4af37" metalness={0.85} roughness={0.22} />
+    <group position={position}>
+      <group rotation={[0, rotY, 0]}>
+        <mesh
+          position={[0, 0.005, 0]}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (e.shiftKey || e.delta > 4) return;
+            if (onToggle) onToggle();
+          }}
+          onPointerOver={(e) => {
+            e.stopPropagation();
+            hoveredRef.current = true;
+            setHovered(true);
+            document.body.style.cursor = 'pointer';
+          }}
+          onPointerOut={(e) => {
+            e.stopPropagation();
+            hoveredRef.current = false;
+            setHovered(false);
+            document.body.style.cursor = 'auto';
+          }}
+        >
+          <boxGeometry args={[0.016, 0.016, 0.012]} />
+          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
-      ))}
-      {inserted ? (
-        <mesh position={[0, 0.006, 0]}>
-          <boxGeometry args={[0.014, 0.008, 0.007]} />
-          <meshLambertMaterial
-            color={highlighted ? '#22d3ee' : hovered ? '#fb923c' : '#f97316'}
-            emissive={highlighted ? '#06b6d4' : '#ea580c'}
-            emissiveIntensity={highlighted ? 1.1 : hovered ? 0.55 : 0.22}
-          />
+
+        {/* Two gold header pins */}
+        <mesh position={[-0.0032, 0.004, 0]} raycast={NO_RAYCAST}>
+          <cylinderGeometry args={[0.0009, 0.0009, 0.008, 8]} />
+          <meshStandardMaterial color="#eab308" metalness={0.85} roughness={0.25} />
         </mesh>
-      ) : (
-        <mesh position={[0, 0.005, 0]}>
-          <boxGeometry args={[0.013, 0.006, 0.0065]} />
-          <meshLambertMaterial
-            color={highlighted ? '#22d3ee' : hovered ? '#38bdf8' : '#94a3b8'}
-            emissive={highlighted ? '#06b6d4' : '#000000'}
-            emissiveIntensity={highlighted ? 1.1 : 0}
-            transparent
-            opacity={highlighted ? 0.85 : hovered ? 0.5 : 0.18}
-          />
+        <mesh position={[0.0032, 0.004, 0]} raycast={NO_RAYCAST}>
+          <cylinderGeometry args={[0.0009, 0.0009, 0.008, 8]} />
+          <meshStandardMaterial color="#eab308" metalness={0.85} roughness={0.25} />
         </mesh>
-      )}
-      <mesh position={[0, 0.006, 0]}>
-        <boxGeometry args={[0.020, 0.020, 0.016]} />
-        <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-      </mesh>
-      {(showLabels || hovered || highlighted) && (
+
+        {/* Charcoal-black shunt cap when inserted (authentic EV jumper) */}
+        {inserted ? (
+          <group position={[0, 0.0068, 0]}>
+            <mesh raycast={NO_RAYCAST}>
+              <boxGeometry args={[0.0125, 0.0075, 0.0062]} />
+              <meshStandardMaterial
+                color={highlighted ? '#22d3ee' : hovered ? '#38bdf8' : '#1e293b'}
+                emissive={highlighted ? '#22d3ee' : hovered ? '#0ea5e9' : '#000000'}
+                emissiveIntensity={highlighted ? 0.85 : hovered ? 0.45 : 0}
+                roughness={0.55}
+                metalness={0.12}
+              />
+            </mesh>
+            <mesh position={[0, 0.004, 0]} raycast={NO_RAYCAST}>
+              <boxGeometry args={[0.010, 0.0009, 0.0022]} />
+              <meshBasicMaterial color={highlighted ? '#f8fafc' : '#e2e8f0'} />
+            </mesh>
+          </group>
+        ) : (
+          <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
+            <ringGeometry args={[0.0052, 0.0072, 16]} />
+            <meshBasicMaterial color={highlighted ? '#22d3ee' : hovered ? '#facc15' : '#94a3b8'} side={2} />
+          </mesh>
+        )}
+      </group>
+
+      {showLabels && !hovered && !highlighted && (
         <BadgeSprite
-          text={jumper.id}
-          position={[0, 0.022, 0]}
-          height={highlighted ? 0.0135 : 0.010}
-          bg={highlighted ? '#22d3ee' : inserted ? '#f97316' : 'rgba(15, 23, 42, 0.92)'}
-          fg={highlighted || inserted ? '#020617' : '#e2e8f0'}
-          border={highlighted ? '#ffffff' : inserted ? '#fdba74' : '#64748b'}
+          text={`${id}${inserted ? '●' : '○'}`}
+          position={[0, 0.016, 0]}
+          height={0.0082}
+          bg={inserted ? 'rgba(15, 23, 42, 0.92)' : 'rgba(15, 23, 42, 0.82)'}
+          fg={inserted ? '#f8fafc' : '#94a3b8'}
+          border={inserted ? '#38bdf8' : '#475569'}
+          depthTest={true}
         />
+      )}
+
+      {(hovered || highlighted) && (
+        <Html position={[0, 0.022, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
+          <div
+            className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold whitespace-nowrap border pointer-events-none select-none shadow-sm leading-none ${
+              highlighted
+                ? 'bg-cyan-400 text-slate-950 border-cyan-100 ring-2 ring-cyan-300/70'
+                : inserted
+                ? 'bg-slate-800 text-sky-300 border-sky-400'
+                : 'bg-slate-900 text-slate-300 border-slate-500'
+            }`}
+          >
+            {id} {inserted ? '● FERMÉ' : '○ OUVERT'}
+          </div>
+        </Html>
       )}
     </group>
   );
@@ -406,131 +450,170 @@ export default function ModuleMCM1({
   onSelectTerminal,
   onHoverTerminal,
   showLabels = false,
+  powerOn = false,
   onZoomInstrument,
 }) {
   const spec = INSTRUMENT_CATALOG.module_mcm1;
-  const silkscreenTex = useMemo(() => createMCM1SilkscreenTexture(), []);
+  const pcbTex = useMemo(() => createMCM1Texture(), []);
 
   useEffect(() => {
     return () => {
-      if (silkscreenTex) silkscreenTex.dispose();
+      if (pcbTex) pcbTex.dispose();
     };
-  }, [silkscreenTex]);
+  }, [pcbTex]);
 
   return (
-    <group
-      name={`instrument-${instrumentId}`}
-      onDoubleClick={(e) => {
-        e.stopPropagation();
-        if (onZoomInstrument) onZoomInstrument(instrumentId);
-      }}
-    >
-      {/* Heavy Grey Molded Base Tray (0.50 x 0.30 m) */}
-      <mesh position={[0, 0.01, 0]}>
-        <boxGeometry args={[0.50, 0.02, 0.30]} />
-        <meshLambertMaterial color="#8b8e8c" />
+    <group>
+      {/* Enlarged 0.60 × 0.36 m dark-grey base tray */}
+      <mesh
+        position={[0, 0.01, 0]}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          if (onZoomInstrument) onZoomInstrument(instrumentId);
+        }}
+      >
+        <boxGeometry args={[0.60, 0.02, 0.36]} />
+        <meshLambertMaterial color="#1f2937" />
       </mesh>
 
-      {/* Emerald Green PCB Surface */}
-      {silkscreenTex && (
-        <mesh position={[0, 0.0212, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-          <planeGeometry args={[0.488, 0.288]} />
-          <meshLambertMaterial map={silkscreenTex} />
-        </mesh>
-      )}
-
-      {/* Top-Edge Silver DB-25 Connector & Red DIP Switches */}
-      <mesh position={[-0.032, 0.027, -0.132]}>
-        <boxGeometry args={[0.072, 0.011, 0.015]} />
-        <meshStandardMaterial color="#94a3b8" metalness={0.65} roughness={0.3} />
-      </mesh>
-      <mesh position={[0.036, 0.025, -0.132]}>
-        <boxGeometry args={[0.022, 0.008, 0.011]} />
-        <meshLambertMaterial color="#dc2626" />
+      {/* High-DPI EV Emerald Green PCB top plane (0.584 × 0.344 m) */}
+      <mesh position={[0, 0.0206, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
+        <planeGeometry args={[0.584, 0.344]} />
+        <meshLambertMaterial map={pcbTex} />
       </mesh>
 
-      {/* 4 Brushed Aluminum Mounting Thumbscrews */}
+      {/* 4 Symmetric Brushed Aluminum Mounting Thumbscrews */}
       {[
-        [-0.145, -0.138],
-        [0.095, -0.138],
-        [-0.145, 0.138],
-        [0.120, 0.138],
-      ].map(([sx, sz], i) => (
-        <mesh key={i} position={[sx, 0.025, sz]}>
-          <cylinderGeometry args={[0.0065, 0.0065, 0.007, 12]} />
-          <meshStandardMaterial color="#cbd5e1" metalness={0.75} roughness={0.28} />
+        [-0.274, -0.154],
+        [0.274, -0.154],
+        [-0.274, 0.154],
+        [0.274, 0.154],
+      ].map(([x, z], idx) => (
+        <mesh key={idx} position={[x, 0.025, z]} raycast={NO_RAYCAST}>
+          <cylinderGeometry args={[0.007, 0.007, 0.007, 14]} />
+          <meshStandardMaterial color="#e2e8f0" metalness={0.78} roughness={0.26} />
         </mesh>
       ))}
 
-      {/* Subtle top decorative elements (LEDs + Relay) */}
-      {[-0.205, -0.180, -0.155].map((lx, i) => (
-        <mesh key={i} position={[lx, 0.026, -0.068]}>
-          <sphereGeometry args={[0.0045, 10, 10]} />
-          <meshLambertMaterial color={i === 2 ? '#22c55e' : '#ef4444'} />
+      {/* DB-25 Edge Connector (right-of-center top edge, matching photo) */}
+      <group position={[0.028, 0.028, -0.158]}>
+        <mesh raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.092, 0.014, 0.018]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.75} roughness={0.3} />
         </mesh>
-      ))}
-      <mesh position={[-0.088, 0.031, -0.068]}>
-        <boxGeometry args={[0.022, 0.018, 0.016]} />
-        <meshLambertMaterial color="#334155" />
-      </mesh>
-
-      {/* CIRCUITS II 3D Components: RV5 yellow square trimmer + R15 (1k), R16 (1.5k), R17 (1k), R18 (2.2k) */}
-      <group position={[-0.146, 0.028, 0.066]}>
-        <mesh>
-          <boxGeometry args={[0.016, 0.012, 0.016]} />
-          <meshLambertMaterial color="#eab308" />
-        </mesh>
-        <mesh position={[0, 0.007, 0]}>
-          <cylinderGeometry args={[0.005, 0.005, 0.003, 12]} />
-          <meshLambertMaterial color="#fef08a" />
+        <mesh position={[0, 0.005, 0]} raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.072, 0.006, 0.010]} />
+          <meshLambertMaterial color="#0f172a" />
         </mesh>
       </group>
-      {/* R15 = 1kΩ (Marron-Noir-Rouge-Or) */}
-      <Resistor3D position={[-0.032, 0.026, 0.050]} rotation={[Math.PI / 2, 0, 0]} bands={['#78350f', '#111827', '#dc2626', '#d4af37']} />
-      {/* R17 = 1kΩ (Marron-Noir-Rouge-Or) */}
-      <Resistor3D position={[-0.032, 0.026, 0.088]} rotation={[Math.PI / 2, 0, 0]} bands={['#78350f', '#111827', '#dc2626', '#d4af37']} />
-      {/* R16 = 1.5kΩ (Marron-Vert-Rouge-Or) */}
-      <Resistor3D position={[-0.004, 0.026, 0.080]} rotation={[Math.PI / 2, 0, 0]} bands={['#78350f', '#16a34a', '#dc2626', '#d4af37']} />
-      {/* R18 = 2.2kΩ (Rouge-Rouge-Rouge-Or) */}
-      <Resistor3D position={[-0.018, 0.026, 0.112]} rotation={[Math.PI / 2, 0, 0]} scale={0.85} bands={['#dc2626', '#dc2626', '#dc2626', '#d4af37']} />
 
-      {/* CIRCUITS III 3D Components: R19 (1k), R20 (1.5k), R21 (2.2k), R22 (1k), R23 (1k, left of 51), R24 (1k) + RV6 */}
-      <Resistor3D position={[0.083, 0.026, 0.044]} rotation={[0, 0, Math.PI / 2]} bands={['#78350f', '#111827', '#dc2626', '#d4af37']} />
-      <Resistor3D position={[0.098, 0.026, 0.088]} rotation={[Math.PI / 2, 0, 0]} bands={['#78350f', '#16a34a', '#dc2626', '#d4af37']} />
-      <Resistor3D position={[0.109, 0.026, 0.044]} rotation={[0, 0, Math.PI / 2]} scale={0.85} bands={['#dc2626', '#dc2626', '#dc2626', '#d4af37']} />
-      <Resistor3D position={[0.140, 0.026, 0.114]} rotation={[Math.PI / 2, 0, 0]} scale={0.85} bands={['#78350f', '#111827', '#dc2626', '#d4af37']} />
-      <Resistor3D position={[0.106, 0.026, 0.020]} rotation={[0, 0, Math.PI / 2]} bands={['#78350f', '#111827', '#dc2626', '#d4af37']} />
-      <Resistor3D position={[0.158, 0.026, 0.020]} rotation={[0, 0, Math.PI / 2]} scale={0.85} bands={['#78350f', '#111827', '#dc2626', '#d4af37']} />
-      <mesh position={[0.168, 0.028, 0.056]}>
-        <cylinderGeometry args={[0.007, 0.007, 0.011, 14]} />
+      {/* Black DIP Fault Switch S4/S9/S11/S13 */}
+      <mesh position={[0.108, 0.025, -0.154]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.020, 0.007, 0.014]} />
+        <meshLambertMaterial color="#18181b" />
+      </mesh>
+
+      {/* Top-right Black DIN POWER Socket Housing */}
+      <mesh position={[0.254, 0.028, -0.140]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.032, 0.016, 0.028]} />
+        <meshLambertMaterial color="#111827" />
+      </mesh>
+
+      {/* Live powerOn decorative LEDs in top-left block */}
+      {[
+        { pos: [-0.232, 0.025, -0.068], on: '#ef4444', off: '#7f1d1d' },
+        { pos: [-0.194, 0.025, -0.068], on: '#ef4444', off: '#7f1d1d' },
+        { pos: [-0.156, 0.025, -0.068], on: '#22c55e', off: '#14532d' },
+      ].map((led, idx) => (
+        <mesh key={idx} position={led.pos} raycast={NO_RAYCAST}>
+          <sphereGeometry args={[0.0046, 12, 12]} />
+          <meshStandardMaterial
+            color={powerOn ? led.on : led.off}
+            emissive={powerOn ? led.on : '#000000'}
+            emissiveIntensity={powerOn ? 1.1 : 0}
+            roughness={0.3}
+          />
+        </mesh>
+      ))}
+
+      {/* Relay RL1 block */}
+      <mesh position={[-0.016, 0.028, -0.062]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.036, 0.014, 0.018]} />
         <meshLambertMaterial color="#334155" />
       </mesh>
 
-      {/* All 14 Interactive Jumpers (J30–J37 + J38–J43) */}
-      {spec.jumpers.map((j) => (
-        <JumperPin
-          key={j.id}
-          instrumentId={instrumentId}
-          jumper={j}
-          inserted={Boolean(jumpers[`${instrumentId}:${j.id}`])}
-          highlighted={highlightedJumper === `${instrumentId}:${j.id}`}
-          onToggle={onToggleJumper}
-          showLabels={showLabels}
-        />
-      ))}
+      {/* Trimmer Potentiometer RV5 (tan square trimmer, clear of wiper trace) */}
+      <group position={[-0.132, 0.028, 0.094]}>
+        <mesh raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.019, 0.010, 0.019]} />
+          <meshLambertMaterial color="#d4b483" />
+        </mesh>
+        <mesh position={[0, 0.0055, 0]} raycast={NO_RAYCAST}>
+          <cylinderGeometry args={[0.0055, 0.0055, 0.002, 12]} />
+          <meshStandardMaterial color="#f8fafc" roughness={0.4} />
+        </mesh>
+      </group>
 
-      {/* All 16 Real Interactive Sockets (POWER DIN + 41–50 + 51–55) */}
-      {spec.terminals.map((term) => (
+      {/* Trimmer Potentiometer RV6 (authentic black round pot with white slotted rotor) */}
+      <group position={[0.236, 0.027, 0.036]}>
+        <mesh raycast={NO_RAYCAST}>
+          <cylinderGeometry args={[0.0095, 0.0095, 0.010, 14]} />
+          <meshLambertMaterial color="#18181b" />
+        </mesh>
+        <mesh position={[0, 0.0052, 0]} raycast={NO_RAYCAST}>
+          <cylinderGeometry args={[0.0055, 0.0055, 0.002, 12]} />
+          <meshBasicMaterial color="#f8fafc" />
+        </mesh>
+        <mesh position={[0, 0.0064, 0]} raycast={NO_RAYCAST}>
+          <boxGeometry args={[0.008, 0.0008, 0.0018]} />
+          <meshBasicMaterial color="#18181b" />
+        </mesh>
+      </group>
+
+      {/* Circuits II 3D Resistors (R15, R16, R17, vertical R18) */}
+      <Resistor3D position={[-0.034, 0.025, 0.064]} rotation={[Math.PI / 2, 0, 0]} bands={['#92400e', '#111827', '#dc2626', '#eab308']} />
+      <Resistor3D position={[0.008, 0.025, 0.094]} rotation={[Math.PI / 2, 0, 0]} bands={['#92400e', '#16a34a', '#dc2626', '#eab308']} />
+      <Resistor3D position={[-0.034, 0.025, 0.101]} rotation={[Math.PI / 2, 0, 0]} bands={['#92400e', '#111827', '#dc2626', '#eab308']} />
+      <Resistor3D position={[-0.014, 0.025, 0.128]} rotation={[Math.PI / 2, 0, 0]} bands={['#dc2626', '#dc2626', '#dc2626', '#eab308']} />
+
+      {/* Circuits III 3D Resistors (horizontal R19/R21/R23/R24, vertical R20/R22?) */}
+      <Resistor3D position={[0.100, 0.025, 0.052]} rotation={[0, 0, Math.PI / 2]} bands={['#92400e', '#111827', '#dc2626', '#eab308']} />
+      <Resistor3D position={[0.120, 0.025, 0.098]} rotation={[Math.PI / 2, 0, 0]} bands={['#92400e', '#16a34a', '#dc2626', '#eab308']} />
+      <Resistor3D position={[0.144, 0.025, 0.052]} rotation={[0, 0, Math.PI / 2]} bands={['#dc2626', '#dc2626', '#dc2626', '#eab308']} />
+      <Resistor3D position={[0.174, 0.025, 0.128]} rotation={[Math.PI / 2, 0, 0]} bands={['#92400e', '#111827', '#dc2626', '#eab308']} />
+      <Resistor3D position={[0.114, 0.025, 0.018]} rotation={[0, 0, Math.PI / 2]} bands={['#92400e', '#111827', '#dc2626', '#eab308']} />
+      <Resistor3D position={[0.178, 0.025, 0.018]} rotation={[0, 0, Math.PI / 2]} bands={['#92400e', '#111827', '#dc2626', '#eab308']} />
+
+      {/* All 14 Interactive Jumpers (0°/90° oriented, charcoal-black) */}
+      {spec.jumpers.map((j) => {
+        const key = `${instrumentId}:${j.id}`;
+        return (
+          <JumperPin
+            key={j.id}
+            id={j.id}
+            label={j.label}
+            position={j.localPos}
+            orientation={j.orientation || 'H'}
+            inserted={Boolean(jumpers[key])}
+            highlighted={highlightedJumper === key}
+            onToggle={() => onToggleJumper && onToggleJumper(key)}
+            showLabels={showLabels}
+          />
+        );
+      })}
+
+      {/* All 16 Interactive Sockets */}
+      {spec.terminals.map((t) => (
         <TerminalSocket
-          key={term.id}
+          key={t.id}
           instrumentId={instrumentId}
-          terminalId={term.id}
-          shortLabel={term.shortLabel}
-          label={term.label}
-          position={term.localPos}
-          labelOffset={term.labelOffset}
-          socketColor={term.socketColor}
-          variant={term.id === 'PWR_DIN' ? 'standard' : 'pcb2mm'}
+          terminalId={t.id}
+          label={t.label}
+          shortLabel={t.shortLabel}
+          position={t.localPos}
+          labelOffset={t.labelOffset}
+          socketColor={t.socketColor}
+          variant={t.id === 'PWR_DIN' ? 'banana4mm' : 'pcb2mm'}
           selectedTerminal={selectedTerminal}
           highlightedTerminals={highlightedTerminals}
           onSelectTerminal={onSelectTerminal}

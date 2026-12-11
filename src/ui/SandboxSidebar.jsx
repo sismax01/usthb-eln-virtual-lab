@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Boxes, Cable, ExternalLink, Github, Plus, Sparkles, Trash2, X } from 'lucide-react';
+import { Boxes, Cable, ExternalLink, Github, Plus, Power, Sparkles, Trash2, X } from 'lucide-react';
 import {
   INSTRUMENT_LIST,
   formatTerminalName,
@@ -16,6 +16,8 @@ const CATEGORIES = [
 
 export default function SandboxSidebar({
   activeInstrumentIds,
+  powerOn = false,
+  onTogglePower,
   onSpawnInstrument,
   onRemoveInstrument,
   onLoadAllShowcase,
@@ -47,6 +49,22 @@ export default function SandboxSidebar({
           </span>
         </div>
 
+        {/* Sandbox Power Toggle */}
+        {onTogglePower && (
+          <button
+            type="button"
+            onClick={onTogglePower}
+            className={`w-full flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-bold border transition ${
+              powerOn
+                ? 'bg-emerald-600/20 border-emerald-400 text-emerald-300'
+                : 'bg-slate-950 border-slate-700 text-slate-300 hover:text-white'
+            }`}
+          >
+            <Power className="w-3.5 h-3.5" />
+            {powerOn ? 'Alimentation Sandbox : ON' : 'Alimentation Sandbox : OFF'}
+          </button>
+        )}
+
         <div className="flex gap-1.5">
           <button
             type="button"
@@ -59,7 +77,8 @@ export default function SandboxSidebar({
           <button
             type="button"
             onClick={onClearBench}
-            className="flex items-center justify-center gap-1 py-1.5 px-2.5 rounded-lg text-[11px] font-medium bg-slate-950 hover:bg-red-950 text-slate-300 hover:text-red-300 border border-slate-800 transition"
+            disabled={activeInstrumentIds.length === 0 && wires.length === 0}
+            className="flex items-center justify-center gap-1 py-1.5 px-2.5 rounded-lg text-[11px] font-medium bg-slate-950 hover:bg-red-950 text-slate-300 hover:text-red-300 border border-slate-800 disabled:opacity-40 transition"
             title="Vider la paillasse"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -84,7 +103,7 @@ export default function SandboxSidebar({
           ))}
         </div>
 
-        <ul className="space-y-1.5 max-h-56 overflow-y-auto pr-0.5">
+        <ul className="space-y-1.5 sm:max-h-56 sm:overflow-y-auto pr-0.5">
           {filtered.map((item) => (
             <li
               key={item.id}
@@ -106,6 +125,7 @@ export default function SandboxSidebar({
                 onClick={() => onSpawnInstrument(item.id)}
                 className="p-1.5 rounded-lg bg-emerald-600/90 hover:bg-emerald-500 text-white shrink-0 transition"
                 title={`Ajouter ${item.name} sur la paillasse`}
+                aria-label={`Ajouter ${item.shortName}`}
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -123,7 +143,7 @@ export default function SandboxSidebar({
             Paillasse vide. Cliquez sur + ci-dessus pour poser un appareil.
           </p>
         ) : (
-          <ul className="space-y-1 max-h-32 overflow-y-auto pr-0.5">
+          <ul className="space-y-1 sm:max-h-32 sm:overflow-y-auto pr-0.5">
             {activeInstrumentIds.map((instId) => {
               const spec = getCatalogSpec(instId);
               const suffix = instId.includes('#') ? ` #${instId.split('#')[1]}` : '';
@@ -142,6 +162,7 @@ export default function SandboxSidebar({
                     onClick={() => onRemoveInstrument(instId)}
                     className="p-0.5 rounded hover:bg-red-500/20 text-slate-400 hover:text-red-400"
                     title="Retirer de la paillasse"
+                    aria-label={`Retirer ${spec?.shortName || instId}`}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -161,10 +182,10 @@ export default function SandboxSidebar({
         </div>
         {wires.length === 0 ? (
           <p className="text-[11px] text-slate-500 italic">
-            Cliquez sur n&apos;importe quelle borne pour tester le câblage libre.
+            Cliquez sur n&apos;importe quelle borne pour tester le câblage libre (double-clic sur un appareil pour zoomer).
           </p>
         ) : (
-          <ul className="space-y-1 max-h-28 overflow-y-auto pr-0.5">
+          <ul className="space-y-1 sm:max-h-28 sm:overflow-y-auto pr-0.5">
             {wires.map((w) => (
               <li
                 key={w.id}
@@ -178,7 +199,7 @@ export default function SandboxSidebar({
               >
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0"
+                    className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/25"
                     style={{ backgroundColor: w.color }}
                   />
                   <span className="truncate">
@@ -189,6 +210,7 @@ export default function SandboxSidebar({
                   type="button"
                   onClick={() => onUnplugWire && onUnplugWire(w.id)}
                   className="p-0.5 rounded hover:bg-red-500/20 text-slate-400 hover:text-red-400"
+                  aria-label="Débrancher ce câble"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>

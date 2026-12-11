@@ -13,7 +13,7 @@ import GalvanometerJinling from './GalvanometerJinling.jsx';
 import DecadeBoxPSY from './DecadeBoxPSY.jsx';
 
 /**
- * Dynamic 3D instrument renderer for ALL 11 Hero USTHB TP ELN Instruments (0 placeholders remaining!).
+ * Dynamic 3D instrument renderer for ALL 11 Hero USTHB TP ELN Instruments.
  */
 export default function InstrumentRenderer({
   instanceId,
@@ -27,6 +27,9 @@ export default function InstrumentRenderer({
   onToggleJumper,
   powerOn = false,
   sourceVoltage = 12,
+  baseCurrentUa = 45,
+  gbfAmplitudeMv = 20,
+  montageId = '',
   decadeR4 = 2,
   decadeR3 = 8,
   onChangeDecadeR4,
@@ -38,6 +41,9 @@ export default function InstrumentRenderer({
 }) {
   const baseType = instanceId.split('#')[0];
   const needleVal = simulation?.needles?.[instanceId] ?? 0;
+  const meterInfo = simulation?.meterStatuses?.[instanceId];
+  const meterCalibre = meterInfo?.calibre;
+  const meterOverloaded = Boolean(simulation?.overloads?.[instanceId] || meterInfo?.status === 'overload');
 
   const commonProps = {
     instrumentId: instanceId,
@@ -70,20 +76,20 @@ export default function InstrumentRenderer({
         />
       );
     case 'platine_transistor':
-      return (
-        <PlatineTransistor
-          {...commonProps}
-          jumpers={jumpers}
-          highlightedJumper={highlightedJumper}
-          onToggleJumper={onToggleJumper}
-        />
-      );
+      return <PlatineTransistor {...commonProps} baseCurrentUa={baseCurrentUa} />;
     case 'alim_ps1_psu':
-      return <AlimPS1PSU {...commonProps} powerOn={powerOn} />;
+      return <AlimPS1PSU {...commonProps} sourceVoltage={sourceVoltage} powerOn={powerOn} />;
     case 'alim_voltcraft':
       return <AlimVoltcraftPS302A {...commonProps} voltage={sourceVoltage} powerOn={powerOn} />;
     case 'gbf_gfg8015g':
-      return <GbfGFG8015G {...commonProps} powerOn={powerOn} />;
+      return (
+        <GbfGFG8015G
+          {...commonProps}
+          powerOn={powerOn}
+          gbfAmplitudeMv={gbfAmplitudeMv}
+          montageId={montageId}
+        />
+      );
     case 'oscillo_caltek':
       return (
         <OscilloscopeCaltek
@@ -95,13 +101,43 @@ export default function InstrumentRenderer({
         />
       );
     case 'multimeter_phywe_a':
-      return <MultimeterPhywe {...commonProps} isVoltmeter={false} needleValue={needleVal} />;
+      return (
+        <MultimeterPhywe
+          {...commonProps}
+          isVoltmeter={false}
+          needleValue={needleVal}
+          calibre={meterCalibre}
+          overloaded={meterOverloaded}
+        />
+      );
     case 'multimeter_phywe_v':
-      return <MultimeterPhywe {...commonProps} isVoltmeter={true} needleValue={needleVal} />;
+      return (
+        <MultimeterPhywe
+          {...commonProps}
+          isVoltmeter={true}
+          needleValue={needleVal}
+          calibre={meterCalibre}
+          overloaded={meterOverloaded}
+        />
+      );
     case 'voltmeter':
-      return <VoltmeterGanzPDV {...commonProps} needleValue={needleVal} />;
+      return (
+        <VoltmeterGanzPDV
+          {...commonProps}
+          needleValue={needleVal}
+          calibre={meterCalibre}
+          overloaded={meterOverloaded}
+        />
+      );
     case 'galvano_jinling':
-      return <GalvanometerJinling {...commonProps} needleValue={needleVal} />;
+      return (
+        <GalvanometerJinling
+          {...commonProps}
+          needleValue={needleVal}
+          calibre={meterCalibre}
+          overloaded={meterOverloaded}
+        />
+      );
     case 'decade_psy_r4':
       return (
         <DecadeBoxPSY

@@ -119,7 +119,7 @@ test('TP2 Mono vs Graetz RC Filtering + COM1/COM equivalence + CH1 null on Graet
     w.to === 'oscillo_caltek:COM' ? { ...w, to: 'oscillo_caltek:COM1' } : w
   );
   const monoJumpers = { 'module_mcm3:J14': true, 'module_mcm3:J20': true, 'module_mcm3:J24': true, 'module_mcm3:J28': true, 'module_mcm3:J29': true, 'module_mcm3:C3': true };
-  const graetzJumpers = { 'module_mcm3:J14': true, 'module_mcm3:J15': true, 'module_mcm3:J16': true, 'module_mcm3:J17': true, 'module_mcm3:J24': true, 'module_mcm3:J28': true, 'module_mcm3:J29': true, 'module_mcm3:C3': true };
+  const graetzJumpers = { 'module_mcm3:J14': true, 'module_mcm3:J15': true, 'module_mcm3:J16': true, 'module_mcm3:J17': true, 'module_mcm3:J24': true, 'module_mcm3:J27': true, 'module_mcm3:J28': true, 'module_mcm3:J29': true, 'module_mcm3:C3': true };
   const vMono = validateMontage({ montage: mono, variant: 'C3', wires: monoViaCom1, jumpers: monoJumpers });
   assert.equal(vMono.status, 'valid');
   const vGraetz = validateMontage({ montage: graetz, variant: 'C3', wires: graetz.getAutoWires('C3'), jumpers: graetzJumpers });
@@ -132,7 +132,7 @@ test('TP2 Mono vs Graetz RC Filtering + COM1/COM equivalence + CH1 null on Graet
   assert.ok(sGraetz.oscilloscopeData.deltaV < sMono.oscilloscopeData.deltaV);
   assert.ok(sGraetz.oscilloscopeData.vMoy > sMono.oscilloscopeData.vMoy);
   assert.equal(sGraetz.oscilloscopeData.ch1, null);
-  assert.equal(sMono.oscilloscopeData.ch1.length, 160);
+  assert.equal(sMono.oscilloscopeData.ch1.length, 200);
 });
 
 test('TP2 Zener 6V2 X-Y reaches breakdown at 20 Vpp & allows swapped GBF polarity', () => {

@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import TerminalSocket from './TerminalSocket.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
@@ -34,7 +35,6 @@ function createPS1FaceplateTexture() {
   ctx.lineWidth = 4;
   for (const b of boxes) {
     ctx.strokeRect(b.x, 66, b.w, 330);
-    // Section badge circle
     ctx.beginPath();
     ctx.arc(b.x + 24, 92, 16, 0, Math.PI * 2);
     ctx.stroke();
@@ -44,19 +44,53 @@ function createPS1FaceplateTexture() {
     ctx.fillText(b.id, b.x + 24, 98);
 
     ctx.font = 'bold 21px Inter, Arial, sans-serif';
-    ctx.fillText(b.title, b.x + b.w / 2, 198);
+    ctx.fillText(b.title, b.x + b.w / 2, 196);
     ctx.font = '600 18px Inter, Arial, sans-serif';
     ctx.fillStyle = '#475569';
-    ctx.fillText(b.sub, b.x + b.w / 2, 226);
+    ctx.fillText(b.sub, b.x + b.w / 2, 222);
 
+    // Polarity labels cleanly above the lowered y=0.052 sockets
     ctx.fillStyle = '#0f172a';
     ctx.font = 'bold 22px monospace';
     ctx.textAlign = 'left';
-    ctx.fillText(b.left, b.x + 18, 286);
+    ctx.fillText(b.left, b.x + 18, 256);
     ctx.textAlign = 'right';
-    ctx.fillText(b.right, b.x + b.w - 18, 286);
+    ctx.fillText(b.right, b.x + b.w - 18, 256);
     ctx.textAlign = 'left';
   }
+
+  // S5 Variable Voltage Radial Tick Arc (1.3V .. 24V) around knob at x=-0.142, y=0.112
+  // Faceplate center (0, 0.084), size (0.366, 0.146) -> canvas center (512, 210)
+  // knob cx = 512 + (-0.142 / 0.366) * 1024 = 114.7, cy = 210 - ((0.112 - 0.084) / 0.146) * 420 = 129.5
+  const kcx = 115;
+  const kcy = 130;
+  const kr = 46;
+  const startA = Math.PI * 0.75;
+  const endA = Math.PI * 2.25;
+  ctx.strokeStyle = '#334155';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(kcx, kcy, kr, startA, endA);
+  ctx.stroke();
+  for (let i = 0; i <= 8; i++) {
+    const frac = i / 8;
+    const ang = startA + frac * (endA - startA);
+    const major = i % 2 === 0;
+    const len = major ? 9 : 5;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = major ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(kcx + Math.cos(ang) * kr, kcy + Math.sin(ang) * kr);
+    ctx.lineTo(kcx + Math.cos(ang) * (kr + len), kcy + Math.sin(ang) * (kr + len));
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 12px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('1.3', kcx - 38, kcy + 48);
+  ctx.fillText('12', kcx, kcy - 58);
+  ctx.fillText('24V', kcx + 42, kcy + 48);
+  ctx.textAlign = 'left';
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -66,6 +100,7 @@ function createPS1FaceplateTexture() {
 
 export default function AlimPS1PSU({
   instrumentId = 'alim_ps1_psu',
+  sourceVoltage = 12,
   selectedTerminal,
   highlightedTerminals = [],
   onSelectTerminal,
@@ -75,13 +110,36 @@ export default function AlimPS1PSU({
   onZoomInstrument,
 }) {
   const spec = INSTRUMENT_CATALOG.alim_ps1_psu;
+  const knobRef = useRef();
+  const { invalidate } = useThree();
   const panelTex = useMemo(() => createPS1FaceplateTexture(), []);
+
+  // Map 1.3..24V -> -135°..+135° around Z (local Y because knob group is rotated Math.PI/2 around X)
+  const frac = Math.max(0, Math.min(1, (Number(sourceVoltage) - 1.3) / (24 - 1.3)));
+  const targetAngle = (1 - 2 * frac) * 2.35;
+
+  useEffect(() => {
+    if (knobRef.current && knobRef.current.userData.init == null) {
+      knobRef.current.rotation.y = targetAngle;
+      knobRef.current.userData.init = true;
+    }
+    invalidate();
+  }, [sourceVoltage, powerOn, targetAngle, invalidate]);
 
   useEffect(() => {
     return () => {
       if (panelTex) panelTex.dispose();
     };
   }, [panelTex]);
+
+  useFrame((state, delta) => {
+    if (!knobRef.current) return;
+    const diff = targetAngle - knobRef.current.rotation.y;
+    if (Math.abs(diff) > 0.002) {
+      knobRef.current.rotation.y += diff * Math.min(1, Math.min(delta, 0.05) * 10);
+      state.invalidate();
+    }
+  });
 
   return (
     <group
@@ -105,20 +163,27 @@ export default function AlimPS1PSU({
         </mesh>
       )}
 
-      {/* S5 Variable Voltage Rotary Knob (far left) */}
+      {/* S5 Variable Voltage Rotary Knob (far left) — animated with sourceVoltage */}
       <group position={[-0.142, 0.112, 0.108]} rotation={[Math.PI / 2, 0, 0]}>
-        <mesh>
-          <cylinderGeometry args={[0.013, 0.015, 0.016, 16]} />
-          <meshLambertMaterial color="#18181b" />
-        </mesh>
-        <mesh position={[0, 0.0085, 0]}>
-          <cylinderGeometry args={[0.009, 0.009, 0.002, 14]} />
-          <meshLambertMaterial color="#94a3b8" />
-        </mesh>
+        <group ref={knobRef}>
+          <mesh>
+            <cylinderGeometry args={[0.013, 0.015, 0.016, 16]} />
+            <meshLambertMaterial color="#18181b" />
+          </mesh>
+          <mesh position={[0, 0.0085, 0]}>
+            <cylinderGeometry args={[0.009, 0.009, 0.002, 14]} />
+            <meshLambertMaterial color="#94a3b8" />
+          </mesh>
+          {/* White indicator stripe */}
+          <mesh position={[0, 0.0098, -0.006]}>
+            <boxGeometry args={[0.0024, 0.0014, 0.009]} />
+            <meshLambertMaterial color="#f8fafc" />
+          </mesh>
+        </group>
       </group>
 
-      {/* 5 Section Status LEDs */}
-      {[-0.115, -0.066, 0.0, 0.068, 0.132].map((lx, idx) => (
+      {/* 6 Box-Aligned Section Status LEDs (S5, S1, S2, S3, S4-12V, S4+12V) */}
+      {[-0.115, -0.074, -0.006, 0.06, 0.116, 0.152].map((lx, idx) => (
         <mesh key={idx} position={[lx, 0.122, 0.102]} rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.0038, 0.0038, 0.003, 10]} />
           <meshLambertMaterial

@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import TerminalSocket from './TerminalSocket.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
+const ARC_SWEEP = 0.56 * Math.PI;
+
 function createVoltcraftPanelTexture() {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -39,31 +41,103 @@ function createVoltcraftPanelTexture() {
   ctx.strokeRect(24, 92, 720, 172);
   ctx.strokeRect(24, 280, 720, 180);
 
-  // Analog PM-60 Meter Face (left upper)
+  // Analog PM-60 Meter Face (left upper) with radial 0-30V & 0-2A scales
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(42, 106, 300, 144);
   ctx.strokeStyle = '#64748b';
+  ctx.lineWidth = 2.5;
   ctx.strokeRect(42, 106, 300, 144);
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.arc(192, 245, 115, -Math.PI * 0.78, -Math.PI * 0.22);
-  ctx.stroke();
-  ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 18px Inter, Arial, sans-serif';
-  ctx.fillText('0     10     20     30V', 98, 152);
-  ctx.font = 'bold 14px Inter, Arial, sans-serif';
-  ctx.fillStyle = '#475569';
-  ctx.fillText('PM-60              CLASS 2.5', 60, 238);
 
-  // Toggle & LED labels
+  const mcx = 192;
+  const mcy = 242;
+  const rV = 104;
+  const rA = 80;
+  const startA = -Math.PI * 0.78;
+  const endA = -Math.PI * 0.22;
+
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(mcx, mcy, rV, startA, endA);
+  ctx.stroke();
+
+  ctx.strokeStyle = '#b91c1c';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(mcx, mcy, rA, startA, endA);
+  ctx.stroke();
+
+  // Radial 0..30V ticks & labels
+  for (let v = 0; v <= 30; v += 2) {
+    const frac = v / 30;
+    const ang = startA + frac * (endA - startA);
+    const major = v % 10 === 0;
+    const mid = v % 5 === 0;
+    const len = major ? 12 : mid ? 8 : 5;
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = major ? 2.5 : 1.4;
+    ctx.beginPath();
+    ctx.moveTo(mcx + Math.cos(ang) * rV, mcy + Math.sin(ang) * rV);
+    ctx.lineTo(mcx + Math.cos(ang) * (rV + len), mcy + Math.sin(ang) * (rV + len));
+    ctx.stroke();
+
+    if (major) {
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 14px Inter, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        v === 30 ? '30V' : String(v),
+        mcx + Math.cos(ang) * (rV + 22),
+        mcy + Math.sin(ang) * (rV + 22)
+      );
+    }
+  }
+
+  // Radial 0..2A ticks & labels
+  for (let i = 0; i <= 20; i++) {
+    const frac = i / 20;
+    const ang = startA + frac * (endA - startA);
+    const major = i % 5 === 0;
+    const len = major ? 9 : 5;
+    ctx.strokeStyle = '#b91c1c';
+    ctx.lineWidth = major ? 2 : 1.2;
+    ctx.beginPath();
+    ctx.moveTo(mcx + Math.cos(ang) * rA, mcy + Math.sin(ang) * rA);
+    ctx.lineTo(mcx + Math.cos(ang) * (rA - len), mcy + Math.sin(ang) * (rA - len));
+    ctx.stroke();
+
+    if (i % 10 === 0) {
+      ctx.fillStyle = '#b91c1c';
+      ctx.font = 'bold 12px Inter, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(
+        i === 20 ? '2A' : String(i / 10),
+        mcx + Math.cos(ang) * (rA - 19),
+        mcy + Math.sin(ang) * (rA - 19)
+      );
+    }
+  }
+
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = 'bold 13px Inter, Arial, sans-serif';
+  ctx.fillStyle = '#475569';
+  ctx.fillText('PM-60                 CLASS 2.5', 56, 240);
+
+  // Toggle & LED labels (LEDs placed to the right of CONST V / TEMP / CONST A)
   ctx.fillStyle = '#3b7ea1';
   ctx.font = 'bold 18px Inter, Arial, sans-serif';
-  ctx.fillText('VOLT', 416, 134);
-  ctx.fillText('AMP', 420, 234);
-  ctx.fillText('CONST V', 610, 138);
-  ctx.fillText('TEMP', 610, 184);
-  ctx.fillText('CONST A', 610, 230);
+  ctx.textAlign = 'center';
+  ctx.fillText('VOLT', 432, 134);
+  ctx.fillText('AMP', 432, 234);
+
+  ctx.textAlign = 'right';
+  ctx.fillText('CONST V', 666, 138);
+  ctx.fillText('TEMP', 666, 184);
+  ctx.fillText('CONST A', 666, 230);
+  ctx.textAlign = 'left';
 
   // Lower header bars: VOLT | AMPERE | OUTPUT
   ctx.fillStyle = '#5a92b8';
@@ -73,13 +147,26 @@ function createVoltcraftPanelTexture() {
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 20px Inter, Arial, sans-serif';
   ctx.fillText('VOLT', 135, 303);
-  ctx.fillText('AMPERE', 344, 303);
-  ctx.fillText('OUTPUT', 562, 303);
+  ctx.fillText('AMPERE', 328, 303);
+  ctx.fillText('OUTPUT', 556, 303);
 
+  // COARSE / FINE labels above knobs & polarity markings above sockets
   ctx.fillStyle = '#3b7ea1';
-  ctx.font = 'bold 17px Inter, Arial, sans-serif';
-  ctx.fillText('COARSE       FINE', 62, 444);
-  ctx.fillText('0-30V / 2A', 548, 336);
+  ctx.font = 'bold 16px Inter, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('COARSE', 102, 336);
+  ctx.fillText('FINE', 226, 336);
+  ctx.fillText('LIMIT', 366, 336);
+  ctx.fillText('0-30V / 2A', 586, 334);
+
+  // Socket polarity markings (- , ⏚ , +) aligned over x = 0.026, 0.056, 0.086
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 22px Inter, Arial, sans-serif';
+  ctx.fillText('−', 478, 362);
+  ctx.fillText('⏚', 587, 362);
+  ctx.fillStyle = '#dc2626';
+  ctx.fillText('+', 696, 362);
+  ctx.textAlign = 'left';
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -100,12 +187,31 @@ export default function AlimVoltcraftPS302A({
 }) {
   const spec = INSTRUMENT_CATALOG.alim_voltcraft;
   const needleRef = useRef();
+  const coarseRef = useRef();
+  const fineRef = useRef();
   const { invalidate } = useThree();
   const panelTex = useMemo(() => createVoltcraftPanelTexture(), []);
 
+  const vClamped = Math.max(0, Math.min(30, Number(voltage) || 0));
+  const targetCoarse = (1 - 2 * (vClamped / 30)) * 2.35;
+  const targetFine = (1 - 2 * (vClamped % 1)) * 2.1;
+
   useEffect(() => {
+    if (needleRef.current && needleRef.current.userData.init == null) {
+      const frac = powerOn ? Math.max(0, Math.min(1, vClamped / 30)) : 0;
+      needleRef.current.rotation.z = (0.5 - frac) * ARC_SWEEP;
+      needleRef.current.userData.init = true;
+    }
+    if (coarseRef.current && coarseRef.current.userData.init == null) {
+      coarseRef.current.rotation.y = targetCoarse;
+      coarseRef.current.userData.init = true;
+    }
+    if (fineRef.current && fineRef.current.userData.init == null) {
+      fineRef.current.rotation.y = targetFine;
+      fineRef.current.userData.init = true;
+    }
     invalidate();
-  }, [voltage, powerOn, invalidate]);
+  }, [voltage, powerOn, vClamped, targetCoarse, targetFine, invalidate]);
 
   useEffect(() => {
     return () => {
@@ -114,14 +220,32 @@ export default function AlimVoltcraftPS302A({
   }, [panelTex]);
 
   useFrame((state, delta) => {
-    if (!needleRef.current) return;
-    const frac = powerOn ? Math.max(0, Math.min(1, voltage / 30)) : 0;
-    const targetZ = (0.5 - frac) * 1.72;
-    const diff = targetZ - needleRef.current.rotation.z;
-    if (Math.abs(diff) > 0.002) {
-      state.invalidate();
-      needleRef.current.rotation.z += diff * Math.min(1, Math.min(delta, 0.05) * 9);
+    const dt = Math.min(delta, 0.05);
+    let dirty = false;
+    if (needleRef.current) {
+      const frac = powerOn ? Math.max(0, Math.min(1, vClamped / 30)) : 0;
+      const targetZ = (0.5 - frac) * ARC_SWEEP;
+      const diff = targetZ - needleRef.current.rotation.z;
+      if (Math.abs(diff) > 0.002) {
+        needleRef.current.rotation.z += diff * Math.min(1, dt * 9);
+        dirty = true;
+      }
     }
+    if (coarseRef.current) {
+      const cDiff = targetCoarse - coarseRef.current.rotation.y;
+      if (Math.abs(cDiff) > 0.002) {
+        coarseRef.current.rotation.y += cDiff * Math.min(1, dt * 10);
+        dirty = true;
+      }
+    }
+    if (fineRef.current) {
+      const fDiff = targetFine - fineRef.current.rotation.y;
+      if (Math.abs(fDiff) > 0.002) {
+        fineRef.current.rotation.y += fDiff * Math.min(1, dt * 10);
+        dirty = true;
+      }
+    }
+    if (dirty) state.invalidate();
   });
 
   return (
@@ -146,21 +270,37 @@ export default function AlimVoltcraftPS302A({
         </mesh>
       )}
 
-      {/* Animated Thin Red Needle on PM-60 Meter */}
-      <group ref={needleRef} position={[-0.053, 0.0686, 0.122]} rotation={[0, 0, 0.86]}>
-        <mesh position={[0, 0.0145, 0]}>
-          <boxGeometry args={[0.0014, 0.029, 0.001]} />
+      {/* Animated Thin Red Needle on PM-60 Meter with black pivot cap */}
+      <group ref={needleRef} position={[-0.053, 0.0695, 0.122]}>
+        <mesh position={[0, 0.0155, 0]}>
+          <boxGeometry args={[0.0014, 0.031, 0.001]} />
           <meshLambertMaterial color="#dc2626" />
         </mesh>
       </group>
+      <mesh position={[-0.053, 0.0695, 0.1225]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.0036, 0.0036, 0.002, 12]} />
+        <meshLambertMaterial color="#18181b" />
+      </mesh>
 
-      {/* 3 Vertical Status LEDs (CONST V green, TEMP amber, CONST A red) */}
+      {/* VOLT / AMP Toggle Switch */}
+      <group position={[0.013, 0.088, 0.123]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.0045, 0.005, 0.005, 12]} />
+          <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
+        </mesh>
+        <mesh position={[0, 0.003, 0.005]} rotation={[0.45, 0, 0]}>
+          <cylinderGeometry args={[0.0018, 0.0022, 0.011, 10]} />
+          <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.25} />
+        </mesh>
+      </group>
+
+      {/* 3 Vertical Status LEDs to the RIGHT of CONST V / TEMP / CONST A */}
       {[
-        { y: 0.104, col: '#22c55e', lit: powerOn },
-        { y: 0.091, col: '#f59e0b', lit: false },
-        { y: 0.078, col: '#ef4444', lit: false },
+        { y: 0.101, col: '#22c55e', lit: powerOn },
+        { y: 0.088, col: '#f59e0b', lit: false },
+        { y: 0.075, col: '#ef4444', lit: false },
       ].map((led, idx) => (
-        <mesh key={idx} position={[0.052, led.y, 0.122]} rotation={[Math.PI / 2, 0, 0]}>
+        <mesh key={idx} position={[0.09, led.y, 0.122]} rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.0032, 0.0032, 0.003, 10]} />
           <meshLambertMaterial
             color={led.lit ? led.col : '#334155'}
@@ -170,13 +310,45 @@ export default function AlimVoltcraftPS302A({
         </mesh>
       ))}
 
-      {/* 3 Fluted Light-Grey Control Knobs (COARSE, FINE, AMPERE) */}
-      {[-0.078, -0.044, -0.01].map((kx, idx) => (
-        <mesh key={idx} position={[kx, 0.038, 0.128]} rotation={[Math.PI / 2, 0, 0]}>
+      {/* COARSE Knob (animated with voltage) */}
+      <group position={[-0.078, 0.036, 0.128]} rotation={[Math.PI / 2, 0, 0]}>
+        <group ref={coarseRef}>
+          <mesh>
+            <cylinderGeometry args={[0.011, 0.012, 0.014, 14]} />
+            <meshLambertMaterial color="#9ca3af" />
+          </mesh>
+          <mesh position={[0, 0.0074, -0.005]}>
+            <boxGeometry args={[0.0022, 0.0012, 0.008]} />
+            <meshLambertMaterial color="#0f172a" />
+          </mesh>
+        </group>
+      </group>
+
+      {/* FINE Knob (animated with fractional voltage) */}
+      <group position={[-0.044, 0.036, 0.128]} rotation={[Math.PI / 2, 0, 0]}>
+        <group ref={fineRef}>
+          <mesh>
+            <cylinderGeometry args={[0.011, 0.012, 0.014, 14]} />
+            <meshLambertMaterial color="#9ca3af" />
+          </mesh>
+          <mesh position={[0, 0.0074, -0.005]}>
+            <boxGeometry args={[0.0022, 0.0012, 0.008]} />
+            <meshLambertMaterial color="#0f172a" />
+          </mesh>
+        </group>
+      </group>
+
+      {/* AMPERE Limit Knob */}
+      <group position={[-0.006, 0.036, 0.128]} rotation={[Math.PI / 2, 0, 0]}>
+        <mesh>
           <cylinderGeometry args={[0.011, 0.012, 0.014, 14]} />
           <meshLambertMaterial color="#9ca3af" />
         </mesh>
-      ))}
+        <mesh position={[0, 0.0074, -0.005]}>
+          <boxGeometry args={[0.0022, 0.0012, 0.008]} />
+          <meshLambertMaterial color="#0f172a" />
+        </mesh>
+      </group>
 
       {/* Interactive Front-Facing Blue / Yellow / Red 4mm Sockets */}
       {spec.terminals.map((term) => (

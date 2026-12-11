@@ -20,13 +20,21 @@ const CONFETTI_PIECES = [
   { left: '90%', delay: '0.12s', color: '#10b981' },
 ];
 
+function getVoltageUnit(montage) {
+  if (!montage) return 'V';
+  if (montage.id === 'tp2_zener_xy') return 'Vpp';
+  if (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') return 'V~';
+  return 'V';
+}
+
 /**
  * Pure-CSS Screen-Edge Celebration & Fault Feedback Overlay.
- * Positioned at top-16 (below floating TopBar) with scroll cap and practiceMode support.
+ * Enforces Mode Examen by genericizing warning/fault specifics and hiding 1-click wire removal.
  */
 export default function VerificationOverlay({
   result,
   montage,
+  sourceVoltage,
   wires,
   powerOn,
   practiceMode = false,
@@ -38,6 +46,8 @@ export default function VerificationOverlay({
 
   const { status, errors = [], warnings = [], checklist = [], culpritWireIds = [] } = result;
   const targetV = montage?.targetVoltage ?? 12;
+  const shownV = sourceVoltage > 0 ? sourceVoltage : targetV;
+  const unit = getVoltageUnit(montage);
 
   const edgeShadow =
     status === 'valid'
@@ -73,8 +83,8 @@ export default function VerificationOverlay({
         </div>
       )}
 
-      {/* Floating feedback card cleanly BELOW TopBar (top-16) */}
-      <div className="absolute top-16 left-1/2 -translate-x-1/2 w-[92%] max-w-lg max-h-[calc(100dvh-10rem)] overflow-y-auto pointer-events-auto">
+      {/* Floating feedback card cleanly BELOW TopBar (mobile-safe top-24 sm:top-16) */}
+      <div className="absolute top-24 sm:top-16 left-1/2 -translate-x-1/2 w-[92%] max-w-lg max-h-[calc(100dvh-11rem)] overflow-y-auto pointer-events-auto">
         {status === 'valid' && (
           <div className="rounded-2xl bg-emerald-950/95 border-2 border-emerald-400 p-3.5 shadow-2xl text-emerald-50">
             <div className="flex items-start justify-between gap-3">
@@ -86,8 +96,10 @@ export default function VerificationOverlay({
                   </h3>
                   <p className="text-xs text-emerald-100/90 mt-0.5">
                     {powerOn
-                      ? `Le circuit est sous tension : observe les aiguilles et les mesures à droite (cible : ${targetV} V).`
-                      : `Ton câblage est correct ! Tu peux maintenant mettre sous tension (cible : ${targetV} V).`}
+                      ? practiceMode
+                        ? `Le circuit est sous tension (${shownV} ${unit}) : lis les aiguilles en zoomant sur les appareils.`
+                        : `Le circuit est sous tension (${shownV} ${unit}) : observe les aiguilles et les mesures à droite.`
+                      : `Ton câblage est correct ! Tu peux maintenant mettre sous tension (${shownV} ${unit}).`}
                   </p>
                 </div>
               </div>
@@ -111,7 +123,7 @@ export default function VerificationOverlay({
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition"
                 >
                   <Power className="w-3.5 h-3.5" />
-                  Mise sous tension ({targetV} V)
+                  Mise sous tension ({shownV} {unit})
                 </button>
               </div>
             )}
@@ -127,11 +139,17 @@ export default function VerificationOverlay({
                   <h3 className="text-sm font-extrabold text-amber-200">
                     Montage presque parfait ({warnings.length} point{warnings.length > 1 ? 's' : ''} à corriger)
                   </h3>
-                  {warnings.map((w) => (
-                    <p key={w.code} className="text-xs text-amber-100/95 leading-snug">
-                      <strong className="text-amber-300">{w.title} :</strong> {w.message}
+                  {practiceMode ? (
+                    <p className="text-xs text-amber-100/95 leading-snug">
+                      Mode Examen : vérifie la polarité de tes appareils, tes pontets ou le code couleur de tes cordons.
                     </p>
-                  ))}
+                  ) : (
+                    warnings.map((w) => (
+                      <p key={w.code} className="text-xs text-amber-100/95 leading-snug">
+                        <strong className="text-amber-300">{w.title} :</strong> {w.message}
+                      </p>
+                    ))
+                  )}
                 </div>
               </div>
               <button
@@ -143,6 +161,21 @@ export default function VerificationOverlay({
                 <X className="w-4 h-4" />
               </button>
             </div>
+            {!powerOn && (
+              <div className="mt-2.5 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onTurnPowerOn();
+                    onDismiss();
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition"
+                >
+                  <Power className="w-3.5 h-3.5" />
+                  Mettre sous tension ({shownV} {unit})
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -155,11 +188,17 @@ export default function VerificationOverlay({
                   <h3 className="text-sm font-extrabold text-red-200">
                     Attention — Défaut critique détecté !
                   </h3>
-                  {errors.map((err) => (
-                    <p key={err.code} className="text-xs text-red-100/95 leading-snug">
-                      <strong className="text-red-300">{err.title}</strong> — {err.message}
+                  {practiceMode ? (
+                    <p className="text-xs text-red-100/95 leading-snug">
+                      Mode Examen : {errors.length} erreur{errors.length > 1 ? 's' : ''} de sécurité (court-circuit, pontet interdit ou conflit de branchement). Inspecte ton montage avant de réalimenter.
                     </p>
-                  ))}
+                  ) : (
+                    errors.map((err) => (
+                      <p key={err.code} className="text-xs text-red-100/95 leading-snug">
+                        <strong className="text-red-300">{err.title}</strong> — {err.message}
+                      </p>
+                    ))
+                  )}
                 </div>
               </div>
               <button
@@ -172,7 +211,7 @@ export default function VerificationOverlay({
               </button>
             </div>
 
-            {culpritWires.length > 0 && (
+            {!practiceMode && culpritWires.length > 0 && (
               <div className="rounded-xl bg-red-900/60 border border-red-500/50 p-2 space-y-1.5">
                 <div className="text-[11px] font-bold text-red-200">
                   Câble(s) en cause (en rouge sur la paillasse) — clique pour retirer :
@@ -209,25 +248,28 @@ export default function VerificationOverlay({
                   {practiceMode ? (
                     <p className="text-xs text-slate-300 mt-1">
                       Mode Examen actif : vérifie tes pontets et tes liaisons d&apos;après le Schéma Examen.
+                      {warnings.length > 0 ? ` (${warnings.length} avertissement${warnings.length > 1 ? 's' : ''} détecté${warnings.length > 1 ? 's' : ''})` : ''}
                     </p>
                   ) : (
-                    <ul className="mt-1.5 space-y-1 text-xs text-slate-200">
-                      {missingItems.map((item) => (
-                        <li key={item.id} className="flex items-start gap-1.5">
-                          <span className="text-emerald-400 font-bold">•</span>
-                          <span>{item.label}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {warnings.length > 0 && (
-                    <div className="mt-2 space-y-1">
-                      {warnings.map((w) => (
-                        <div key={w.code} className="rounded bg-amber-950/80 border border-amber-500/40 px-2 py-1 text-[11px] text-amber-200">
-                          <strong>{w.title}:</strong> {w.message}
+                    <>
+                      <ul className="mt-1.5 space-y-1 text-xs text-slate-200">
+                        {missingItems.map((item) => (
+                          <li key={item.id} className="flex items-start gap-1.5">
+                            <span className="text-emerald-400 font-bold">•</span>
+                            <span>{item.label}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      {warnings.length > 0 && (
+                        <div className="mt-2 space-y-1">
+                          {warnings.map((w) => (
+                            <div key={w.code} className="rounded bg-amber-950/80 border border-amber-500/40 px-2 py-1 text-[11px] text-amber-200">
+                              <strong>{w.title}:</strong> {w.message}
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>

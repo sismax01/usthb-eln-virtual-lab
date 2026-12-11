@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /**
  * High-resolution (1024px) procedural CanvasTexture generators for crisp,
- * razor-sharp USTHB lab meter dials & plaques with anisotropy=8.
+ * razor-sharp USTHB lab meter dials & plaques with anisotropy=16.
  * Memoized by key so textures are generated once and never leak GPU memory.
  */
 const textureCache = new Map();
@@ -115,7 +115,6 @@ export function getAmmeterDialTexture() {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, w, h);
 
-    // Top 3 terminal boxes matching real MCP MS301 photo: COM | 10A | A
     const boxes = [
       { label: 'COM', x: 155, border: '#0f172a', text: '#0f172a' },
       { label: '10A', x: 512, border: '#dc2626', text: '#dc2626' },
@@ -188,37 +187,66 @@ export function getAmmeterDialTexture() {
   });
 }
 
+/**
+ * Real GANZ PDV Voltmeter dual scale (1024x820 matching 0.15x0.12 plane aspect = 1.25):
+ * - Outer arc: 0..150 (N = 150 for calibres 7.5, 75, 150, 450 V)
+ * - Anti-parallax silver mirror arc
+ * - Inner arc: 0..30 (N = 30 for calibres 3, 30 V)
+ * - Subtle red >100% overload zone extension
+ * - 5000 Ω/V • DC/AC
+ */
 export function getVoltmeterDialTexture() {
-  return getCachedTexture('voltmeter-ganz-dial-hd', 1024, 680, (ctx, w, h) => {
+  return getCachedTexture('voltmeter-ganz-dial-hd-dual-v2', 1024, 820, (ctx, w, h) => {
     ctx.fillStyle = '#f8faf9';
     ctx.fillRect(0, 0, w, h);
 
     const cx = w / 2;
-    const cy = h * 1.02;
-    const rOuter = 490;
-    const rMirror = 424;
-    const rInner = 372;
+    const cy = h * 0.96;
+    const rOuter = 540;
+    const rMirror = 472;
+    const rInner = 412;
     const startA = -Math.PI * 0.78;
     const endA = -Math.PI * 0.22;
 
+    // Anti-parallax silver mirror strip
     ctx.strokeStyle = '#9ca3af';
-    ctx.lineWidth = 34;
+    ctx.lineWidth = 30;
     ctx.beginPath();
     ctx.arc(cx, cy, rMirror, startA, endA);
     ctx.stroke();
 
+    // Outer 0..150 arc
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 6;
     ctx.beginPath();
     ctx.arc(cx, cy, rOuter, startA, endA);
     ctx.stroke();
 
-    ctx.strokeStyle = '#1f2937';
+    // Subtle red >100% overload arc extension
+    const overEndA = endA + 0.036 * Math.PI;
+    ctx.strokeStyle = '#dc2626';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rOuter, endA, overEndA);
+    ctx.stroke();
+    for (let k = 1; k <= 3; k++) {
+      const ang = endA + (k / 3) * (overEndA - endA);
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * rOuter, cy + Math.sin(ang) * rOuter);
+      ctx.lineTo(cx + Math.cos(ang) * (rOuter + 24), cy + Math.sin(ang) * (rOuter + 24));
+      ctx.stroke();
+    }
+
+    // Inner 0..30 arc
+    ctx.strokeStyle = '#1d4ed8';
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.arc(cx, cy, rInner, startA, endA);
     ctx.stroke();
 
+    // Outer scale ticks: 0..150 (75 subdivisions, major every 15 -> 0, 30, 60, 90, 120, 150)
     for (let i = 0; i <= 75; i++) {
       const frac = i / 75;
       const ang = startA + frac * (endA - startA);
@@ -233,29 +261,56 @@ export function getVoltmeterDialTexture() {
       ctx.stroke();
 
       if (major) {
+        const val = i * 2;
         ctx.fillStyle = '#0f172a';
-        ctx.font = 'bold 48px Inter, Arial, sans-serif';
+        ctx.font = 'bold 44px Inter, Arial, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(
+          String(val),
+          cx + Math.cos(ang) * (rOuter + 74),
+          cy + Math.sin(ang) * (rOuter + 74)
+        );
+      }
+    }
+
+    // Inner scale ticks: 0..30 (30 subdivisions, major every 5 -> 0, 5, 10, 15, 20, 25, 30)
+    for (let i = 0; i <= 30; i++) {
+      const frac = i / 30;
+      const ang = startA + frac * (endA - startA);
+      const major = i % 5 === 0;
+      const len = major ? 28 : 14;
+      ctx.strokeStyle = '#1d4ed8';
+      ctx.lineWidth = major ? 5 : 2.5;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * rInner, cy + Math.sin(ang) * rInner);
+      ctx.lineTo(cx + Math.cos(ang) * (rInner - len), cy + Math.sin(ang) * (rInner - len));
+      ctx.stroke();
+
+      if (major) {
+        ctx.fillStyle = '#1d4ed8';
+        ctx.font = 'bold 34px Inter, Arial, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(
           String(i),
-          cx + Math.cos(ang) * (rOuter + 76),
-          cy + Math.sin(ang) * (rOuter + 76)
+          cx + Math.cos(ang) * (rInner - 54),
+          cy + Math.sin(ang) * (rInner - 54)
         );
       }
     }
 
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 128px Inter, Arial, sans-serif';
+    ctx.font = 'bold 124px Inter, Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('V', cx, h * 0.72);
 
-    ctx.font = 'bold 44px Inter, Arial, sans-serif';
+    ctx.font = 'bold 42px Inter, Arial, sans-serif';
     ctx.fillStyle = '#1e293b';
     ctx.textAlign = 'left';
-    ctx.fillText('GANZ PDV', 40, 72);
+    ctx.fillText('GANZ PDV', 40, 68);
     ctx.textAlign = 'right';
-    ctx.fillText('5000 Ω/V • DC/AC', w - 40, 72);
+    ctx.fillText('5000 Ω/V • DC/AC', w - 40, 68);
   });
 }
 
@@ -347,14 +402,12 @@ export function getSismaxWallTexture() {
   return getCachedTexture('sismax-wall-gold-hd', 1024, 280, (ctx, w, h) => {
     ctx.clearRect(0, 0, w, h);
 
-    // Subtle brushed gold gradient
     const grad = ctx.createLinearGradient(0, 30, 0, h - 60);
     grad.addColorStop(0, '#fef08a');
     grad.addColorStop(0.35, '#eab308');
     grad.addColorStop(0.7, '#ca8a04');
     grad.addColorStop(1, '#facc15');
 
-    // Soft drop shadow for 3D embossed wall lettering look
     ctx.save();
     ctx.shadowColor = 'rgba(15, 23, 42, 0.35)';
     ctx.shadowBlur = 14;
@@ -368,7 +421,6 @@ export function getSismaxWallTexture() {
     ctx.fillText('SISMAX', w / 2, h * 0.44);
     ctx.restore();
 
-    // Crisp metallic gold stroke highlight
     ctx.strokeStyle = '#a16207';
     ctx.lineWidth = 3;
     ctx.font = '900 162px Inter, Arial, sans-serif';
@@ -376,7 +428,6 @@ export function getSismaxWallTexture() {
     ctx.textBaseline = 'middle';
     ctx.strokeText('SISMAX', w / 2, h * 0.44);
 
-    // Clean subtitle bar underneath
     ctx.fillStyle = '#b45309';
     ctx.font = 'bold 30px Inter, Arial, sans-serif';
     ctx.fillText('USTHB  •  L2 AUTOMATIQUE  •  TP ÉLECTRONIQUE', w / 2, h * 0.84);
