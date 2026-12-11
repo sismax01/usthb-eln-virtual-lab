@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import LabScene from './models/LabScene.jsx';
+import { describeCurrentFlow } from './models/BoardCurrentFlow.jsx';
 import TopBar from './ui/TopBar.jsx';
 import BottomToolDock, { WIRE_COLORS } from './ui/BottomToolDock.jsx';
 import ControlSidebar from './ui/ControlSidebar.jsx';
@@ -969,7 +970,7 @@ export default function App() {
           focusedBase === 'module_mcm3' ||
           focusedBase === 'platine_transistor') &&
           !verificationResult && (
-            <div className="fixed bottom-[68px] left-3 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/95 border border-emerald-500/40 shadow-lg text-xs text-slate-100">
+            <div className="absolute top-[60px] left-3 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/95 border border-emerald-500/40 shadow-lg text-xs text-slate-100">
               <span className="font-semibold text-emerald-300">
                 Zoom {focusedBase === 'module_mcm1' ? 'MCM1' : focusedBase === 'module_mcm3' ? 'MCM3' : 'Platine BJT'}
               </span>
@@ -983,18 +984,36 @@ export default function App() {
             </div>
           )}
 
-        {showCurrentFlow && !(activeTab === 'trainer' && practiceMode) && !verificationResult && (
-          <div className="pointer-events-none fixed bottom-[68px] left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-1 rounded-full bg-slate-950/95 border border-amber-400/40 shadow-lg text-[11px] text-slate-200 whitespace-nowrap">
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-400" /> +12V / IB</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-400" /> 24V~ AC</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400" /> DC / IC</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-sky-400" /> Retour GND</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full border border-red-400" /> Pontet ouvert</span>
-            {!activePowerOn && (
-              <span className="text-amber-300 font-semibold">· Alim OFF (aperçu)</span>
-            )}
-          </div>
-        )}
+        {showCurrentFlow && !(activeTab === 'trainer' && practiceMode) && !verificationResult && (() => {
+          const info = describeCurrentFlow({
+            montageId: activeTab === 'trainer' ? montageId : '',
+            jumpers: activeJumpers,
+            powerOn: activePowerOn,
+            activeInstrumentIds,
+          });
+          const borderCls =
+            info.status === 'blocked'
+              ? 'border-red-500/60 text-red-200'
+              : info.status === 'flowing'
+                ? 'border-emerald-400/50 text-emerald-100'
+                : 'border-amber-400/45 text-amber-100';
+          const badgeCls =
+            info.status === 'blocked'
+              ? 'bg-red-500/20 text-red-300'
+              : info.status === 'flowing'
+                ? 'bg-emerald-500/20 text-emerald-300'
+                : 'bg-amber-500/20 text-amber-300';
+          return (
+            <div
+              className={`pointer-events-none absolute bottom-[68px] left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-950/95 border shadow-lg text-[11px] leading-snug max-w-[calc(100%-24px)] sm:max-w-[700px] ${borderCls}`}
+            >
+              <span className={`px-1.5 py-0.5 rounded-md font-bold shrink-0 ${badgeCls}`}>
+                {info.status === 'blocked' ? '⛔ Bloqué' : '⚡ Courant'}
+              </span>
+              <span className="font-medium">{info.text}</span>
+            </div>
+          );
+        })()}
 
         <BottomToolDock
           interactionMode={interactionMode}

@@ -2,7 +2,6 @@ import React from 'react';
 import {
   Boxes,
   ChevronDown,
-  Cpu,
   Eye,
   LayoutGrid,
   PanelRightClose,
@@ -34,7 +33,7 @@ export default function TopBar({
           className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/25 transition"
           title="Choisir un TP"
         >
-          <Cpu className="w-3.5 h-3.5 text-emerald-400" />
+          <img src="/logo.png" alt="USTHB TP ELN" className="w-4 h-4 object-contain shrink-0" />
           <span className="text-xs font-extrabold tracking-wide">USTHB · TP ELN</span>
         </button>
 

@@ -82,16 +82,28 @@ function createMCM3Texture() {
   };
 
   const silk = (text, lx, lz, size = 19, color = '#ffffff', align = 'center') => {
-    const mult = size >= 18 ? 1.36 : 1.24;
-    const scaledSize = Math.round(size * mult);
+    const isDimmed = typeof color === 'string' && color.startsWith('rgba(');
+    const crispColor = isDimmed ? 'rgba(255,255,255,0.84)' : '#ffffff';
+    // Keep tight clusters (J1-J6 / +Vcc / J21/C1..J25/C5) crisp at 24-26px, boost all other labels to 28-36px
+    const isTightCluster =
+      typeof text === 'string' &&
+      (text.includes('/C') || text === '+Vcc' || text === '-Vcc' || text === '24V~' || /^J[1-6]$/.test(text));
+    const mult = isTightCluster ? 1.44 : size >= 18 ? 1.54 : 1.62;
+    const rawSize = Math.round(size * mult);
+    const scaledSize = isDimmed
+      ? Math.max(22, rawSize)
+      : isTightCluster
+        ? Math.min(26, Math.max(23, rawSize))
+        : Math.max(28, rawSize);
     ctx.save();
     ctx.font = `900 ${scaledSize}px Arial, Helvetica, sans-serif`;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 8.5;
-    ctx.strokeStyle = '#0b4622';
+    ctx.lineWidth = 10;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#073b1c';
     ctx.strokeText(text, px(lx), py(lz));
-    ctx.fillStyle = color;
+    ctx.fillStyle = crispColor;
     ctx.fillText(text, px(lx), py(lz));
     ctx.restore();
   };
@@ -280,7 +292,7 @@ function createMCM3Texture() {
   silk('J23/C3', 0.114, -0.090, 17, '#fef08a');
   silk('J26/C4', 0.114, 0.074, 17, '#fef08a');
   silk('J25/C5', 0.146, -0.090, 17, '#fef08a');
-  silk('J27', 0.130, 0.074, 18, '#fef08a');
+  silk('J27', 0.146, 0.074, 18, '#ffffff');
   silk('J24', 0.130, -0.030, 18, '#fef08a');
   silk('L', 0.130, -0.062, 18);
   silk('J28', 0.188, -0.030, 18, '#fef08a');
@@ -496,7 +508,7 @@ function ModuleMCM3({
       {/* High-DPI EV Emerald Green PCB top plane (0.608 × 0.358 m) */}
       <mesh position={[0, 0.0206, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <planeGeometry args={[0.608, 0.358]} />
-        <meshLambertMaterial map={pcbTex} />
+        <meshLambertMaterial map={pcbTex} emissive="#ffffff" emissiveMap={pcbTex} emissiveIntensity={0.26} />
       </mesh>
 
       {/* 4 Brushed Aluminum Mounting Thumbscrews */}
@@ -627,6 +639,7 @@ function ModuleMCM3({
       {showCurrentFlow && (
         <BoardCurrentFlow
           boardType="mcm3"
+          instrumentId={instrumentId}
           y={0.0252}
           jumpers={jumpers}
           powerOn={powerOn}

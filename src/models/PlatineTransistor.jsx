@@ -391,6 +391,7 @@ function PlatineTransistor({
       {showCurrentFlow && (
         <BoardCurrentFlow
           boardType="platine"
+          instrumentId={instrumentId}
           y={0.0422}
           powerOn={powerOn}
           montageId={montageId}

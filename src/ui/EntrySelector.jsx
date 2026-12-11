@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, ArrowRight, Boxes, Cpu, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Boxes, Sparkles, X } from 'lucide-react';
 import { MONTAGE_GROUPS, MONTAGES_LIST } from '../montages/montagesRegistry.js';
 import { INSTRUMENT_LIST } from '../montages/instrumentCatalog.js';
 
@@ -52,7 +52,7 @@ export default function EntrySelector({
         <div className="flex items-center justify-between px-5 sm:px-6 py-4 bg-gradient-to-r from-slate-950 via-slate-900 to-emerald-950/40 border-b border-slate-800">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center shrink-0">
-              <Cpu className="w-5 h-5 text-emerald-400" />
+              <img src="/logo.png" alt="USTHB TP ELN" className="w-7 h-7 object-contain shrink-0" />
             </div>
             <div className="min-w-0">
               <h1 className="text-sm sm:text-lg font-extrabold text-white tracking-tight truncate">

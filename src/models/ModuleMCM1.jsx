@@ -103,16 +103,19 @@ function createMCM1Texture() {
 
   // Crisp white silkscreen text with solder-mask halo (never obscures traces!)
   const silk = (text, lx, lz, size = 22, color = '#ffffff', align = 'center') => {
-    const mult = size >= 18 ? 1.36 : 1.24;
-    const scaledSize = Math.round(size * mult);
+    const isDimmed = typeof color === 'string' && color.startsWith('rgba(');
+    const crispColor = isDimmed ? 'rgba(255,255,255,0.84)' : '#ffffff';
+    const mult = size >= 18 ? 1.50 : 1.38;
+    const scaledSize = Math.max(isDimmed ? 21 : 27, Math.round(size * mult));
     ctx.save();
     ctx.font = `900 ${scaledSize}px Arial, Helvetica, sans-serif`;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 8.5;
-    ctx.strokeStyle = '#0b4622';
+    ctx.lineWidth = 10;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#073b1c';
     ctx.strokeText(text, px(lx), py(lz));
-    ctx.fillStyle = color;
+    ctx.fillStyle = crispColor;
     ctx.fillText(text, px(lx), py(lz));
     ctx.restore();
   };
@@ -311,7 +314,7 @@ function createMCM1Texture() {
 
   silk('J38', 0.058, 0.030, 20, '#fef08a');
   silk('J39', 0.058, 0.098, 20, '#fef08a');
-  silk('J40', 0.146, 0.044, 20, '#fef08a');
+  silk('J40', 0.174, 0.024, 20, '#ffffff');
   silk('J41', 0.214, 0.048, 20, '#fef08a');
   silk('J42', 0.129, 0.084, 20, '#fef08a');
   silk('J43', 0.236, 0.128, 20, '#fef08a');
@@ -489,7 +492,7 @@ function ModuleMCM1({
       {/* High-DPI EV Emerald Green PCB top plane (0.584 × 0.344 m) */}
       <mesh position={[0, 0.0206, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <planeGeometry args={[0.584, 0.344]} />
-        <meshLambertMaterial map={pcbTex} />
+        <meshLambertMaterial map={pcbTex} emissive="#ffffff" emissiveMap={pcbTex} emissiveIntensity={0.26} />
       </mesh>
 
       {/* 4 Symmetric Brushed Aluminum Mounting Thumbscrews */}
@@ -615,6 +618,7 @@ function ModuleMCM1({
       {showCurrentFlow && (
         <BoardCurrentFlow
           boardType="mcm1"
+          instrumentId={instrumentId}
           y={0.0252}
           jumpers={jumpers}
           powerOn={powerOn}
