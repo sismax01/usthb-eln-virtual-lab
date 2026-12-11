@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import TerminalSocket from './TerminalSocket.jsx';
+import BoardCurrentFlow from './BoardCurrentFlow.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
 const NO_RAYCAST = () => null;
@@ -98,7 +99,7 @@ function createPlatineTexture() {
     ctx.translate(cx, (y1 + y2) / 2);
     if (rotateLabel) ctx.rotate(-Math.PI / 2);
     ctx.fillStyle = '#0f172a';
-    ctx.font = rotateLabel ? 'bold 34px sans-serif' : 'bold 38px sans-serif';
+    ctx.font = rotateLabel ? '900 36px Arial, Helvetica, sans-serif' : '900 40px Arial, Helvetica, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 0, 0);
@@ -116,7 +117,7 @@ function createPlatineTexture() {
     ctx.lineWidth = 7;
     ctx.strokeRect(x1, cy - bh / 2, x2 - x1, bh);
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 38px sans-serif';
+    ctx.font = '900 40px Arial, Helvetica, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, (x1 + x2) / 2, cy);
@@ -136,7 +137,7 @@ function createPlatineTexture() {
     ctx.lineTo(px(mx + 0.005), cy + 28);
     ctx.stroke();
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 38px sans-serif';
+    ctx.font = '900 40px Arial, Helvetica, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(label, px(mx), cy + 52);
   };
@@ -155,7 +156,7 @@ function createPlatineTexture() {
     ctx.lineTo(cx + 30, py(mz + 0.004));
     ctx.stroke();
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 38px sans-serif';
+    ctx.font = '900 40px Arial, Helvetica, sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, cx + 36, py(mz));
@@ -284,6 +285,9 @@ function PlatineTransistor({
   onSelectTerminal,
   onHoverTerminal,
   showLabels = false,
+  powerOn = false,
+  showCurrentFlow = false,
+  montageId = '',
   onZoomInstrument,
 }) {
   const spec = INSTRUMENT_CATALOG.platine_transistor;
@@ -383,6 +387,15 @@ function PlatineTransistor({
           </mesh>
         </group>
       </group>
+
+      {showCurrentFlow && (
+        <BoardCurrentFlow
+          boardType="platine"
+          y={0.0422}
+          powerOn={powerOn}
+          montageId={montageId}
+        />
+      )}
 
       {/* All 20 Interactive 4mm Banana Sockets (≥ 37.6mm spacing, 0 overlapping hitboxes) */}
       {spec.terminals.map((t) => (

@@ -23,6 +23,7 @@ export default function InstrumentRenderer({
   onSelectTerminal,
   onHoverTerminal,
   showLabels,
+  showCurrentFlow = false,
   jumpers = {},
   onToggleJumper,
   powerOn = false,
@@ -64,6 +65,8 @@ export default function InstrumentRenderer({
           highlightedJumper={highlightedJumper}
           onToggleJumper={onToggleJumper}
           powerOn={powerOn}
+          showCurrentFlow={showCurrentFlow}
+          montageId={montageId}
         />
       );
     case 'module_mcm3':
@@ -73,10 +76,21 @@ export default function InstrumentRenderer({
           jumpers={jumpers}
           highlightedJumper={highlightedJumper}
           onToggleJumper={onToggleJumper}
+          powerOn={powerOn}
+          showCurrentFlow={showCurrentFlow}
+          montageId={montageId}
         />
       );
     case 'platine_transistor':
-      return <PlatineTransistor {...commonProps} baseCurrentUa={baseCurrentUa} />;
+      return (
+        <PlatineTransistor
+          {...commonProps}
+          baseCurrentUa={baseCurrentUa}
+          powerOn={powerOn}
+          showCurrentFlow={showCurrentFlow}
+          montageId={montageId}
+        />
+      );
     case 'alim_ps1_psu':
       return <AlimPS1PSU {...commonProps} sourceVoltage={sourceVoltage} powerOn={powerOn} />;
     case 'alim_voltcraft':

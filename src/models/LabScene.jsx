@@ -123,6 +123,7 @@ export default function LabScene({
   interactionMode,
   activeWireColor,
   showLabels,
+  showCurrentFlow = false,
   activeInstrumentIds,
   instrumentPositions,
   onMoveInstrument,
@@ -282,6 +283,7 @@ export default function LabScene({
               onSelectTerminal={onSelectTerminal}
               onHoverTerminal={handleHoverTerminal}
               showLabels={showLabels}
+              showCurrentFlow={showCurrentFlow}
               jumpers={jumpers}
               onToggleJumper={onToggleJumper}
               powerOn={powerOn}

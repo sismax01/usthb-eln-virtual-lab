@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Html } from '@react-three/drei';
 import TerminalSocket from './TerminalSocket.jsx';
 import { BadgeSprite } from './spriteBadge.jsx';
+import BoardCurrentFlow from './BoardCurrentFlow.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
 const NO_RAYCAST = () => null;
@@ -81,13 +82,14 @@ function createMCM3Texture() {
   };
 
   const silk = (text, lx, lz, size = 19, color = '#ffffff', align = 'center') => {
-    const scaledSize = Math.round(size * 1.22);
+    const mult = size >= 18 ? 1.36 : 1.24;
+    const scaledSize = Math.round(size * mult);
     ctx.save();
-    ctx.font = `bold ${scaledSize}px sans-serif`;
+    ctx.font = `900 ${scaledSize}px Arial, Helvetica, sans-serif`;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 6.5;
-    ctx.strokeStyle = '#1b7a3e';
+    ctx.lineWidth = 8.5;
+    ctx.strokeStyle = '#0b4622';
     ctx.strokeText(text, px(lx), py(lz));
     ctx.fillStyle = color;
     ctx.fillText(text, px(lx), py(lz));
@@ -426,10 +428,10 @@ const MCM3Jumper = React.memo(function MCM3Jumper({ id, silkLabel, label, positi
         <BadgeSprite
           text={`${displayId}${inserted ? '●' : '○'}`}
           position={[0, 0.016, 0]}
-          height={0.008}
-          bg={inserted ? 'rgba(15, 23, 42, 0.92)' : 'rgba(15, 23, 42, 0.82)'}
-          fg={inserted ? '#f8fafc' : '#94a3b8'}
-          border={inserted ? '#38bdf8' : '#475569'}
+          height={0.0094}
+          bg={inserted ? 'rgba(15, 23, 42, 0.94)' : 'rgba(15, 23, 42, 0.88)'}
+          fg={inserted ? '#f8fafc' : '#e2e8f0'}
+          border={inserted ? '#38bdf8' : '#64748b'}
           depthTest={true}
         />
       )}
@@ -463,6 +465,9 @@ function ModuleMCM3({
   onSelectTerminal,
   onHoverTerminal,
   showLabels = false,
+  powerOn = false,
+  showCurrentFlow = false,
+  montageId = '',
   onZoomInstrument,
 }) {
   const spec = INSTRUMENT_CATALOG.module_mcm3;
@@ -618,6 +623,16 @@ function ModuleMCM3({
           />
         );
       })}
+
+      {showCurrentFlow && (
+        <BoardCurrentFlow
+          boardType="mcm3"
+          y={0.0252}
+          jumpers={jumpers}
+          powerOn={powerOn}
+          montageId={montageId}
+        />
+      )}
 
       {/* All 13 Interactive Sockets */}
       {spec.terminals.map((t) => (

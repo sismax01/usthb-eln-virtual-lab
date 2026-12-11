@@ -167,7 +167,7 @@ function TerminalSocket({
         <BadgeSprite
           text={shortLabel || terminalId}
           position={badgePos}
-          height={isPcb ? 0.0085 : 0.0115}
+          height={isPcb ? 0.0098 : 0.012}
           depthTest={true}
         />
       )}

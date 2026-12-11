@@ -155,6 +155,7 @@ export default function App() {
   const [activeWireColor, setActiveWireColor] = useState(WIRE_COLORS[0].hex);
   const [userPickedColor, setUserPickedColor] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
+  const [showCurrentFlow, setShowCurrentFlow] = useState(false);
 
   const [trainerPositions, setTrainerPositions] = useState(() =>
     MONTAGES_BY_ID.tp1_loi_ohm.getDefaultPositions('default')
@@ -777,6 +778,7 @@ export default function App() {
       setTrainerWires([]);
       setJumpers({});
       setPowerOn(false);
+      setShowCurrentFlow(false);
       setTheveninOpenCircuit(false);
       setSelectedTerminal(null);
       setHoveredWireId(null);
@@ -891,6 +893,7 @@ export default function App() {
           interactionMode={interactionMode}
           activeWireColor={activeWireColor}
           showLabels={showLabels}
+          showCurrentFlow={activeTab === 'trainer' && practiceMode ? false : showCurrentFlow}
           activeInstrumentIds={activeInstrumentIds}
           instrumentPositions={activePositions}
           onMoveInstrument={handleMoveInstrument}
@@ -980,6 +983,19 @@ export default function App() {
             </div>
           )}
 
+        {showCurrentFlow && !(activeTab === 'trainer' && practiceMode) && !verificationResult && (
+          <div className="pointer-events-none fixed bottom-[68px] left-1/2 -translate-x-1/2 z-20 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 px-3 py-1 rounded-full bg-slate-950/95 border border-amber-400/40 shadow-lg text-[11px] text-slate-200 whitespace-nowrap">
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-yellow-400" /> +12V / IB</span>
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-orange-400" /> 24V~ AC</span>
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-400" /> DC / IC</span>
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-sky-400" /> Retour GND</span>
+            <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full border border-red-400" /> Pontet ouvert</span>
+            {!activePowerOn && (
+              <span className="text-amber-300 font-semibold">· Alim OFF (aperçu)</span>
+            )}
+          </div>
+        )}
+
         <BottomToolDock
           interactionMode={interactionMode}
           onChangeInteractionMode={handleChangeInteractionMode}
@@ -989,6 +1005,9 @@ export default function App() {
           onChangeCameraFocus={setCameraFocus}
           showLabels={showLabels}
           onToggleLabels={() => setShowLabels((s) => !s)}
+          showCurrentFlow={activeTab === 'trainer' && practiceMode ? false : showCurrentFlow}
+          onToggleCurrentFlow={() => setShowCurrentFlow((s) => !s)}
+          practiceMode={activeTab === 'trainer' && practiceMode}
           onClearWires={handleClearWires}
           onResetPositions={handleResetPositions}
           onVerifyMontage={activeTab === 'trainer' ? handleVerifyMontage : null}
