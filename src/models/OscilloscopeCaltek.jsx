@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+
+const NO_RAYCAST = () => null;
 import TerminalSocket from './TerminalSocket.jsx';
 import { OSCILLOSCOPE_SPEC } from '../montages/instrumentCatalog.js';
 
@@ -296,7 +298,7 @@ function createCaltekPanelTexture() {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 12;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -323,7 +325,7 @@ export default function OscilloscopeCaltek({
     c.height = 410;
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
-    t.anisotropy = 8;
+    t.anisotropy = 4;
     return { crtCanvas: c, crtTex: t };
   }, []);
 
@@ -367,20 +369,20 @@ export default function OscilloscopeCaltek({
       </mesh>
 
       {/* Warm Beige/Tan Front ABS Bezel (CALTEK CA8020) */}
-      <mesh position={[0, 0.09, 0.125]}>
+      <mesh position={[0, 0.09, 0.125]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.34, 0.178, 0.024]} />
         <meshLambertMaterial color="#d6cfc2" />
       </mesh>
 
       {/* Recessed Dark CRT Hood (left half) */}
-      <mesh position={[-0.082, 0.095, 0.135]}>
+      <mesh position={[-0.082, 0.095, 0.135]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.148, 0.124, 0.012]} />
         <meshLambertMaterial color="#1f2937" />
       </mesh>
 
       {/* Live Dynamic CRT Phosphor Screen */}
       {crtTex && (
-        <mesh position={[-0.082, 0.095, 0.1415]}>
+        <mesh position={[-0.082, 0.095, 0.1415]} raycast={NO_RAYCAST}>
           <planeGeometry args={[0.134, 0.108]} />
           <meshLambertMaterial
             map={crtTex}
@@ -393,14 +395,14 @@ export default function OscilloscopeCaltek({
 
       {/* Right Control Faceplate */}
       {panelTex && (
-        <mesh position={[0.078, 0.092, 0.1376]}>
+        <mesh position={[0.078, 0.092, 0.1376]} raycast={NO_RAYCAST}>
           <planeGeometry args={[0.165, 0.146]} />
           <meshLambertMaterial map={panelTex} />
         </mesh>
       )}
 
       {/* Red POWER LED bottom-left of controls */}
-      <mesh position={[0.002, 0.044, 0.139]} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh position={[0.002, 0.044, 0.139]} rotation={[Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <cylinderGeometry args={[0.0032, 0.0032, 0.003, 10]} />
         <meshLambertMaterial
           color={powerOn ? '#ef4444' : '#450a0a'}
@@ -413,16 +415,16 @@ export default function OscilloscopeCaltek({
       {knobs.map((k, i) => (
         <group key={i} position={k.pos} rotation={[Math.PI / 2, 0, 0]}>
           <group rotation={[0, k.rot, 0]}>
-            <mesh>
+            <mesh raycast={NO_RAYCAST}>
               <cylinderGeometry args={[k.r, k.r * 1.08, 0.015, 16]} />
               <meshLambertMaterial color="#e7e5e4" />
             </mesh>
-            <mesh position={[0, 0.009, 0]}>
+            <mesh position={[0, 0.009, 0]} raycast={NO_RAYCAST}>
               <cylinderGeometry args={[k.r * 0.55, k.r * 0.6, 0.006, 14]} />
               <meshLambertMaterial color="#78716c" />
             </mesh>
             {/* Pointer bar */}
-            <mesh position={[0, 0.0085, -k.r * 0.72]}>
+            <mesh position={[0, 0.0085, -k.r * 0.72]} raycast={NO_RAYCAST}>
               <boxGeometry args={[0.0028, 0.0022, k.r * 0.55]} />
               <meshLambertMaterial color="#0f172a" />
             </mesh>
@@ -432,15 +434,15 @@ export default function OscilloscopeCaltek({
 
       {/* Grounded U-Shaped Plastic Tilt Bail with Side Arms */}
       <group position={[0, 0.178, 0]}>
-        <mesh position={[0, 0.008, 0]}>
+        <mesh position={[0, 0.008, 0]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.24, 0.009, 0.016]} />
           <meshLambertMaterial color="#a8a29e" />
         </mesh>
-        <mesh position={[-0.115, -0.002, 0]}>
+        <mesh position={[-0.115, -0.002, 0]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.01, 0.016, 0.016]} />
           <meshLambertMaterial color="#78716c" />
         </mesh>
-        <mesh position={[0.115, -0.002, 0]}>
+        <mesh position={[0.115, -0.002, 0]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.01, 0.016, 0.016]} />
           <meshLambertMaterial color="#78716c" />
         </mesh>
@@ -448,7 +450,7 @@ export default function OscilloscopeCaltek({
 
       {/* Realistic Dual BNC-to-Banana Adapter Blocks (CH1 left, CH2 right) */}
       {[0.027, 0.119].map((ax, i) => (
-        <mesh key={i} position={[ax, 0.036, 0.141]}>
+        <mesh key={i} position={[ax, 0.036, 0.141]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.046, 0.018, 0.011]} />
           <meshLambertMaterial color="#1f2937" />
         </mesh>

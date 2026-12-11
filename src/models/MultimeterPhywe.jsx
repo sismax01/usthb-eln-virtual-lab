@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+
+const NO_RAYCAST = () => null;
 import TerminalSocket from './TerminalSocket.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
@@ -121,7 +123,7 @@ function createPhyweDialTexture(isVoltmeter) {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 12;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -184,7 +186,7 @@ function createPhyweSelectorTexture(isVoltmeter) {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 12;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -290,14 +292,14 @@ export default function MultimeterPhywe({
       </mesh>
 
       {/* Raised Clear Acrylic Meter Bezel (upper half) */}
-      <mesh position={[0, 0.078, -0.022]}>
+      <mesh position={[0, 0.078, -0.022]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.128, 0.008, 0.088]} />
         <meshLambertMaterial color="#f8fafc" />
       </mesh>
 
       {/* Dial Face */}
       {dialTex && (
-        <mesh position={[0, 0.0825, -0.022]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0, 0.0825, -0.022]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
           <planeGeometry args={[0.118, 0.080]} />
           <meshLambertMaterial map={dialTex} />
         </mesh>
@@ -305,35 +307,35 @@ export default function MultimeterPhywe({
 
       {/* Animated Black Knife-Edge Needle */}
       <group ref={needleRef} position={[0, 0.0845, 0.0144]}>
-        <mesh position={[0, 0, -0.026]}>
+        <mesh position={[0, 0, -0.026]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.0016, 0.001, 0.052]} />
           <meshLambertMaterial color={overloaded ? '#dc2626' : '#0f172a'} />
         </mesh>
       </group>
 
       {/* Protective Acrylic Window */}
-      <mesh position={[0, 0.0865, -0.022]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.0865, -0.022]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <planeGeometry args={[0.12, 0.082]} />
         <meshLambertMaterial color="#ffffff" transparent opacity={0.14} />
       </mesh>
 
       {/* Subtle Red Overload Indicator LED on top-right bezel */}
       {overloaded && (
-        <mesh position={[0.052, 0.083, -0.056]}>
+        <mesh position={[0.052, 0.083, -0.056]} raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.0036, 0.0036, 0.0025, 10]} />
           <meshLambertMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.1} />
         </mesh>
       )}
 
       {/* Zero-Adjust Screw */}
-      <mesh position={[0, 0.076, 0.026]}>
+      <mesh position={[0, 0.076, 0.026]} raycast={NO_RAYCAST}>
         <cylinderGeometry args={[0.0045, 0.0045, 0.003, 12]} />
         <meshLambertMaterial color="#334155" />
       </mesh>
 
       {/* Rotary Calibre Silkscreen Plate */}
       {selectorTex && (
-        <mesh position={[0, 0.0754, 0.062]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0, 0.0754, 0.062]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
           <planeGeometry args={[0.112, 0.092]} />
           <meshLambertMaterial map={selectorTex} />
         </mesh>
@@ -341,15 +343,15 @@ export default function MultimeterPhywe({
 
       {/* Large Recessed White Rotary Range Selector with Animated Raised Bar Pointer */}
       <group ref={knobRef} position={[0, 0.078, 0.064]}>
-        <mesh>
+        <mesh raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.024, 0.025, 0.007, 20]} />
           <meshLambertMaterial color="#f1f5f9" />
         </mesh>
-        <mesh position={[0, 0.005, 0]}>
+        <mesh position={[0, 0.005, 0]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.007, 0.006, 0.044]} />
           <meshLambertMaterial color="#e2e8f0" />
         </mesh>
-        <mesh position={[0, 0.0085, -0.017]}>
+        <mesh position={[0, 0.0085, -0.017]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.0045, 0.002, 0.009]} />
           <meshLambertMaterial color="#dc2626" />
         </mesh>

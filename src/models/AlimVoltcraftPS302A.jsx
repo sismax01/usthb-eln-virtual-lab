@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+
+const NO_RAYCAST = () => null;
 import TerminalSocket from './TerminalSocket.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
@@ -170,7 +172,7 @@ function createVoltcraftPanelTexture() {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 12;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -264,7 +266,7 @@ export default function AlimVoltcraftPS302A({
 
       {/* Recessed Front Faceplate */}
       {panelTex && (
-        <mesh position={[0, 0.07, 0.1206]}>
+        <mesh position={[0, 0.07, 0.1206]} raycast={NO_RAYCAST}>
           <planeGeometry args={[0.212, 0.132]} />
           <meshLambertMaterial map={panelTex} />
         </mesh>
@@ -272,23 +274,23 @@ export default function AlimVoltcraftPS302A({
 
       {/* Animated Thin Red Needle on PM-60 Meter with black pivot cap */}
       <group ref={needleRef} position={[-0.053, 0.0695, 0.122]}>
-        <mesh position={[0, 0.0155, 0]}>
+        <mesh position={[0, 0.0155, 0]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.0014, 0.031, 0.001]} />
           <meshLambertMaterial color="#dc2626" />
         </mesh>
       </group>
-      <mesh position={[-0.053, 0.0695, 0.1225]} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh position={[-0.053, 0.0695, 0.1225]} rotation={[Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <cylinderGeometry args={[0.0036, 0.0036, 0.002, 12]} />
         <meshLambertMaterial color="#18181b" />
       </mesh>
 
       {/* VOLT / AMP Toggle Switch */}
       <group position={[0.013, 0.088, 0.123]}>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.0045, 0.005, 0.005, 12]} />
           <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.3} />
         </mesh>
-        <mesh position={[0, 0.003, 0.005]} rotation={[0.45, 0, 0]}>
+        <mesh position={[0, 0.003, 0.005]} rotation={[0.45, 0, 0]} raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.0018, 0.0022, 0.011, 10]} />
           <meshStandardMaterial color="#e2e8f0" metalness={0.8} roughness={0.25} />
         </mesh>
@@ -300,7 +302,7 @@ export default function AlimVoltcraftPS302A({
         { y: 0.088, col: '#f59e0b', lit: false },
         { y: 0.075, col: '#ef4444', lit: false },
       ].map((led, idx) => (
-        <mesh key={idx} position={[0.09, led.y, 0.122]} rotation={[Math.PI / 2, 0, 0]}>
+        <mesh key={idx} position={[0.09, led.y, 0.122]} rotation={[Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.0032, 0.0032, 0.003, 10]} />
           <meshLambertMaterial
             color={led.lit ? led.col : '#334155'}
@@ -313,11 +315,11 @@ export default function AlimVoltcraftPS302A({
       {/* COARSE Knob (animated with voltage) */}
       <group position={[-0.078, 0.036, 0.128]} rotation={[Math.PI / 2, 0, 0]}>
         <group ref={coarseRef}>
-          <mesh>
+          <mesh raycast={NO_RAYCAST}>
             <cylinderGeometry args={[0.011, 0.012, 0.014, 14]} />
             <meshLambertMaterial color="#9ca3af" />
           </mesh>
-          <mesh position={[0, 0.0074, -0.005]}>
+          <mesh position={[0, 0.0074, -0.005]} raycast={NO_RAYCAST}>
             <boxGeometry args={[0.0022, 0.0012, 0.008]} />
             <meshLambertMaterial color="#0f172a" />
           </mesh>
@@ -327,11 +329,11 @@ export default function AlimVoltcraftPS302A({
       {/* FINE Knob (animated with fractional voltage) */}
       <group position={[-0.044, 0.036, 0.128]} rotation={[Math.PI / 2, 0, 0]}>
         <group ref={fineRef}>
-          <mesh>
+          <mesh raycast={NO_RAYCAST}>
             <cylinderGeometry args={[0.011, 0.012, 0.014, 14]} />
             <meshLambertMaterial color="#9ca3af" />
           </mesh>
-          <mesh position={[0, 0.0074, -0.005]}>
+          <mesh position={[0, 0.0074, -0.005]} raycast={NO_RAYCAST}>
             <boxGeometry args={[0.0022, 0.0012, 0.008]} />
             <meshLambertMaterial color="#0f172a" />
           </mesh>
@@ -340,11 +342,11 @@ export default function AlimVoltcraftPS302A({
 
       {/* AMPERE Limit Knob */}
       <group position={[-0.006, 0.036, 0.128]} rotation={[Math.PI / 2, 0, 0]}>
-        <mesh>
+        <mesh raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.011, 0.012, 0.014, 14]} />
           <meshLambertMaterial color="#9ca3af" />
         </mesh>
-        <mesh position={[0, 0.0074, -0.005]}>
+        <mesh position={[0, 0.0074, -0.005]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.0022, 0.0012, 0.008]} />
           <meshLambertMaterial color="#0f172a" />
         </mesh>

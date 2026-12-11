@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+
+const NO_RAYCAST = () => null;
 import TerminalSocket from './TerminalSocket.jsx';
 import { getVoltmeterDialTexture } from './dialTextures.js';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
@@ -62,7 +64,7 @@ function createGanzSelectorTexture() {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 12;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -160,13 +162,13 @@ export default function VoltmeterGanzPDV({
         <meshLambertMaterial color="#8e9398" />
       </mesh>
 
-      <mesh position={[-0.032, 0.068, 0]}>
+      <mesh position={[-0.032, 0.068, 0]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.178, 0.016, 0.196]} />
         <meshLambertMaterial color="#cfd3d6" />
       </mesh>
 
       {/* Right-side calibre silkscreen plate */}
-      <mesh position={[0.088, 0.0645, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0.088, 0.0645, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <planeGeometry args={[0.062, 0.184]} />
         {selectorTex ? (
           <meshLambertMaterial map={selectorTex} />
@@ -175,18 +177,18 @@ export default function VoltmeterGanzPDV({
         )}
       </mesh>
 
-      <mesh position={[-0.032, 0.0765, -0.012]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[-0.032, 0.0765, -0.012]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <planeGeometry args={[0.15, 0.12]} />
         <meshLambertMaterial map={dialTex} />
       </mesh>
 
       {/* Needle pivot aligned to canvas cy = 0.96 * h -> z = -0.012 + 0.46 * 0.12 = 0.0432 */}
       <group ref={needleRef} position={[-0.032, 0.079, 0.0432]}>
-        <mesh position={[0, 0, -0.042]}>
+        <mesh position={[0, 0, -0.042]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.0018, 0.0012, 0.084]} />
           <meshLambertMaterial color={overloaded ? '#dc2626' : '#111827'} />
         </mesh>
-        <mesh position={[0, 0.0004, -0.078]}>
+        <mesh position={[0, 0.0004, -0.078]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.0022, 0.0014, 0.012]} />
           <meshLambertMaterial color="#dc2626" />
         </mesh>
@@ -194,38 +196,38 @@ export default function VoltmeterGanzPDV({
 
       {/* Subtle Red Overload Indicator LED */}
       {overloaded && (
-        <mesh position={[0.036, 0.078, -0.062]}>
+        <mesh position={[0.036, 0.078, -0.062]} raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.004, 0.004, 0.003, 10]} />
           <meshLambertMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.1} />
         </mesh>
       )}
 
       {/* Lightweight glass window */}
-      <mesh position={[-0.032, 0.0815, -0.012]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[-0.032, 0.0815, -0.012]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <planeGeometry args={[0.152, 0.122]} />
         <meshLambertMaterial color="#ffffff" transparent opacity={0.14} />
       </mesh>
 
-      <mesh position={[-0.032, 0.077, 0.072]}>
+      <mesh position={[-0.032, 0.077, 0.072]} raycast={NO_RAYCAST}>
         <cylinderGeometry args={[0.007, 0.007, 0.004, 12]} />
         <meshStandardMaterial color="#cbd5e1" metalness={0.7} roughness={0.25} />
       </mesh>
 
       {/* Animated Rotary Calibre Selector Knob */}
       <group ref={knobRef} position={[0.088, 0.076, 0.048]}>
-        <mesh>
+        <mesh raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.016, 0.018, 0.022, 16]} />
           <meshLambertMaterial color="#18181b" />
         </mesh>
-        <mesh position={[0, 0.0115, 0]}>
+        <mesh position={[0, 0.0115, 0]} raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.012, 0.012, 0.003, 14]} />
           <meshLambertMaterial color="#9ca3af" />
         </mesh>
-        <mesh position={[0, 0.002, -0.015]}>
+        <mesh position={[0, 0.002, -0.015]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.005, 0.016, 0.012]} />
           <meshLambertMaterial color="#18181b" />
         </mesh>
-        <mesh position={[0, 0.0132, -0.01]}>
+        <mesh position={[0, 0.0132, -0.01]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.0035, 0.002, 0.01]} />
           <meshLambertMaterial color="#ef4444" />
         </mesh>

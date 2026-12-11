@@ -6,6 +6,13 @@ import { BadgeSprite } from './spriteBadge.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
 const NO_RAYCAST = () => null;
+const GEO_JMP_HIT = new THREE.BoxGeometry(0.016, 0.016, 0.012);
+const GEO_JMP_PIN = new THREE.CylinderGeometry(0.0009, 0.0009, 0.008, 8);
+const GEO_JMP_CAP = new THREE.BoxGeometry(0.0125, 0.0075, 0.0062);
+const GEO_JMP_TOP = new THREE.BoxGeometry(0.010, 0.0009, 0.0022);
+const GEO_JMP_RING = new THREE.RingGeometry(0.0052, 0.0072, 16);
+const MAT_JMP_HIT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+const MAT_JMP_GOLD = new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.85, roughness: 0.25 });
 
 /**
  * Generates crisp 2560×1536 Elettronica Veneta MCM1 PCB silkscreen matching mcm1_real_clean.jpg:
@@ -32,7 +39,7 @@ function createMCM1Texture() {
   ctx.lineWidth = 4;
   ctx.strokeRect(22, 22, W - 44, H - 44);
 
-  const trace = (pts, dashed = false, lw = 5.5, color = '#ffffff') => {
+  const trace = (pts, dashed = false, lw = 7.2, color = '#ffffff') => {
     ctx.save();
     ctx.strokeStyle = color;
     ctx.lineWidth = lw;
@@ -48,7 +55,7 @@ function createMCM1Texture() {
     ctx.restore();
   };
 
-  const dot = (lx, lz, r = 6.5) => {
+  const dot = (lx, lz, r = 7.8) => {
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(px(lx), py(lz), r, 0, Math.PI * 2);
@@ -64,10 +71,10 @@ function createMCM1Texture() {
     ctx.arc(cx, cy, 24, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3.6;
+    ctx.lineWidth = 4.4;
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold 30px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(sym, cx, cy + 1);
@@ -79,7 +86,7 @@ function createMCM1Texture() {
     const cy = py(lz);
     ctx.save();
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3.8;
+    ctx.lineWidth = 4.8;
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(cx, cy + 16);
@@ -95,11 +102,12 @@ function createMCM1Texture() {
 
   // Crisp white silkscreen text with solder-mask halo (never obscures traces!)
   const silk = (text, lx, lz, size = 22, color = '#ffffff', align = 'center') => {
+    const scaledSize = Math.round(size * 1.22);
     ctx.save();
-    ctx.font = `bold ${size}px sans-serif`;
+    ctx.font = `bold ${scaledSize}px sans-serif`;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 7;
     ctx.strokeStyle = '#1b7a3e';
     ctx.strokeText(text, px(lx), py(lz));
     ctx.fillStyle = color;
@@ -316,7 +324,7 @@ function createMCM1Texture() {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 16;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -343,7 +351,7 @@ function Resistor3D({ position, rotation = [0, 0, Math.PI / 2], bands = ['#92400
 }
 
 /** Realistic charcoal-black jumper with 0°/90° orientation and non-overlapping hitbox */
-function JumperPin({ id, label, position, orientation = 'H', inserted, highlighted, onToggle, showLabels }) {
+const JumperPin = React.memo(function JumperPin({ id, label, position, orientation = 'H', inserted, highlighted, onToggle, showLabels }) {
   const [hovered, setHovered] = useState(false);
   const hoveredRef = useRef(false);
   useEffect(() => () => {
@@ -376,26 +384,18 @@ function JumperPin({ id, label, position, orientation = 'H', inserted, highlight
             setHovered(false);
             document.body.style.cursor = 'auto';
           }}
-        >
-          <boxGeometry args={[0.016, 0.016, 0.012]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
+          geometry={GEO_JMP_HIT}
+          material={MAT_JMP_HIT}
+        />
 
         {/* Two gold header pins */}
-        <mesh position={[-0.0032, 0.004, 0]} raycast={NO_RAYCAST}>
-          <cylinderGeometry args={[0.0009, 0.0009, 0.008, 8]} />
-          <meshStandardMaterial color="#eab308" metalness={0.85} roughness={0.25} />
-        </mesh>
-        <mesh position={[0.0032, 0.004, 0]} raycast={NO_RAYCAST}>
-          <cylinderGeometry args={[0.0009, 0.0009, 0.008, 8]} />
-          <meshStandardMaterial color="#eab308" metalness={0.85} roughness={0.25} />
-        </mesh>
+        <mesh position={[-0.0032, 0.004, 0]} geometry={GEO_JMP_PIN} material={MAT_JMP_GOLD} raycast={NO_RAYCAST} />
+        <mesh position={[0.0032, 0.004, 0]} geometry={GEO_JMP_PIN} material={MAT_JMP_GOLD} raycast={NO_RAYCAST} />
 
         {/* Charcoal-black shunt cap when inserted (authentic EV jumper) */}
         {inserted ? (
           <group position={[0, 0.0068, 0]}>
-            <mesh raycast={NO_RAYCAST}>
-              <boxGeometry args={[0.0125, 0.0075, 0.0062]} />
+            <mesh geometry={GEO_JMP_CAP} raycast={NO_RAYCAST}>
               <meshStandardMaterial
                 color={highlighted ? '#22d3ee' : hovered ? '#38bdf8' : '#1e293b'}
                 emissive={highlighted ? '#22d3ee' : hovered ? '#0ea5e9' : '#000000'}
@@ -404,14 +404,12 @@ function JumperPin({ id, label, position, orientation = 'H', inserted, highlight
                 metalness={0.12}
               />
             </mesh>
-            <mesh position={[0, 0.004, 0]} raycast={NO_RAYCAST}>
-              <boxGeometry args={[0.010, 0.0009, 0.0022]} />
+            <mesh position={[0, 0.004, 0]} geometry={GEO_JMP_TOP} raycast={NO_RAYCAST}>
               <meshBasicMaterial color={highlighted ? '#f8fafc' : '#e2e8f0'} />
             </mesh>
           </group>
         ) : (
-          <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
-            <ringGeometry args={[0.0052, 0.0072, 16]} />
+          <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={GEO_JMP_RING} raycast={NO_RAYCAST}>
             <meshBasicMaterial color={highlighted ? '#22d3ee' : hovered ? '#facc15' : '#94a3b8'} side={2} />
           </mesh>
         )}
@@ -446,9 +444,9 @@ function JumperPin({ id, label, position, orientation = 'H', inserted, highlight
       )}
     </group>
   );
-}
+});
 
-export default function ModuleMCM1({
+function ModuleMCM1({
   instrumentId = 'module_mcm1',
   jumpers = {},
   highlightedJumper = null,
@@ -632,3 +630,5 @@ export default function ModuleMCM1({
     </group>
   );
 }
+
+export default React.memo(ModuleMCM1);

@@ -138,7 +138,7 @@ export const INSTRUMENT_CATALOG = {
       // === TOP RAIL: 4 RED SOCKETS (min 37.6mm clearance across all 20 sockets) ===
       { id: 'RV_TOP', label: 'Platine BJT (RV+ / +EB)', shortLabel: 'RV+', socketColor: '#dc2626', polarity: 'pos', localPos: [-0.148, 0.042, -0.104], labelOffset: [0, 0.024, -0.012] },
       { id: 'R1_TOP', label: 'Platine BJT (Haut R1 / +Vcc)', shortLabel: 'R1+', socketColor: '#dc2626', polarity: 'pos', localPos: [-0.094, 0.042, -0.104], labelOffset: [0, 0.024, -0.012] },
-      { id: 'RC1_TOP', label: 'Platine BJT (+EC / Rail RC)', shortLabel: '+EC', socketColor: '#dc2626', polarity: 'pos', localPos: [0.018, 0.042, -0.104], labelOffset: [0, 0.024, -0.012] },
+      { id: 'RC1_TOP', label: 'Platine BJT (+EC / Rail RC)', shortLabel: '+EC', socketColor: '#dc2626', polarity: 'pos', localPos: [0.018, 0.042, -0.104], labelOffset: [-0.018, 0.024, 0.006] },
       { id: 'VCC', label: 'Platine BJT (+Vcc / +12V)', shortLabel: '+Vcc', socketColor: '#dc2626', polarity: 'pos', localPos: [0.184, 0.042, -0.104], labelOffset: [0, 0.024, -0.012] },
 
       // === POTENTIOMETER BOTTOM (1 BLACK SOCKET) ===

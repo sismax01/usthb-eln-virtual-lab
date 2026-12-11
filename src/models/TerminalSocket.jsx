@@ -1,8 +1,20 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Html } from '@react-three/drei';
+import * as THREE from 'three';
 import { BadgeSprite } from './spriteBadge.jsx';
 
 const NO_RAYCAST = () => null;
+const GEO_HITBOX_PCB = new THREE.SphereGeometry(0.011, 10, 10);
+const GEO_HITBOX_BANANA = new THREE.SphereGeometry(0.014, 10, 10);
+const GEO_EYELET = new THREE.CylinderGeometry(0.0052, 0.0058, 0.0045, 14);
+const GEO_EYELET_HOLE = new THREE.CylinderGeometry(0.0024, 0.0024, 0.001, 10);
+const GEO_BANANA = new THREE.CylinderGeometry(0.0094, 0.0102, 0.015, 14);
+const GEO_BANANA_PIN = new THREE.CylinderGeometry(0.0044, 0.0044, 0.002, 10);
+const GEO_RING_PCB = new THREE.RingGeometry(0.007, 0.011, 18);
+const GEO_RING_BANANA = new THREE.RingGeometry(0.012, 0.0165, 18);
+const MAT_INVISIBLE = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+const MAT_HOLE_BLACK = new THREE.MeshBasicMaterial({ color: '#09090b' });
+const MAT_GOLD_PIN = new THREE.MeshStandardMaterial({ color: '#d4af37', metalness: 0.85, roughness: 0.25 });
 
 /**
  * Interactive Banana / PCB Eyelet Socket.
@@ -10,7 +22,7 @@ const NO_RAYCAST = () => null;
  * - Pure WebGL <BadgeSprite> with depthTest when showLabels is ON (0 DOM reflows, no oblique stacking).
  * - Non-intercepting pointer-events-none <Html> tooltip ONLY on hovered / selected / step-hinted socket.
  */
-export default function TerminalSocket({
+function TerminalSocket({
   instrumentId,
   terminalId,
   label,
@@ -98,16 +110,18 @@ export default function TerminalSocket({
       {/* Socket geometry in local orientation */}
       <group rotation={rotation}>
         {/* Precision non-overlapping invisible hitbox (22mm Ø pcb2mm, 28mm Ø 4mm banana) */}
-        <mesh onClick={handleClick} onPointerOver={handleOver} onPointerOut={handleOut}>
-          <sphereGeometry args={[isPcb ? 0.011 : 0.014, 10, 10]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
+        <mesh
+          geometry={isPcb ? GEO_HITBOX_PCB : GEO_HITBOX_BANANA}
+          material={MAT_INVISIBLE}
+          onClick={handleClick}
+          onPointerOver={handleOver}
+          onPointerOut={handleOut}
+        />
 
         {isPcb ? (
           <>
             {/* Sleek flush 2mm metallic PCB eyelet */}
-            <mesh raycast={NO_RAYCAST}>
-              <cylinderGeometry args={[0.0052, 0.0058, 0.0045, 14]} />
+            <mesh geometry={GEO_EYELET} raycast={NO_RAYCAST}>
               <meshStandardMaterial
                 color={isSelected ? '#facc15' : isStepHint ? '#22d3ee' : socketColor === '#d4af37' ? '#e2e8f0' : socketColor}
                 emissive={activeEmissive}
@@ -116,33 +130,30 @@ export default function TerminalSocket({
                 roughness={0.25}
               />
             </mesh>
-            <mesh position={[0, 0.0024, 0]} raycast={NO_RAYCAST}>
-              <cylinderGeometry args={[0.0024, 0.0024, 0.001, 10]} />
-              <meshBasicMaterial color="#09090b" />
-            </mesh>
+            <mesh position={[0, 0.0024, 0]} geometry={GEO_EYELET_HOLE} material={MAT_HOLE_BLACK} raycast={NO_RAYCAST} />
           </>
         ) : (
           <>
             {/* Standard 4mm insulated banana socket */}
-            <mesh raycast={NO_RAYCAST}>
-              <cylinderGeometry args={[0.0094, 0.0102, 0.015, 14]} />
+            <mesh geometry={GEO_BANANA} raycast={NO_RAYCAST}>
               <meshLambertMaterial
                 color={isSelected ? '#facc15' : isStepHint ? '#22d3ee' : socketColor}
                 emissive={activeEmissive}
                 emissiveIntensity={emissiveIntensity}
               />
             </mesh>
-            <mesh position={[0, 0.008, 0]} raycast={NO_RAYCAST}>
-              <cylinderGeometry args={[0.0044, 0.0044, 0.002, 10]} />
-              <meshStandardMaterial color="#d4af37" metalness={0.85} roughness={0.25} />
-            </mesh>
+            <mesh position={[0, 0.008, 0]} geometry={GEO_BANANA_PIN} material={MAT_GOLD_PIN} raycast={NO_RAYCAST} />
           </>
         )}
 
         {/* Crisp highlight halo ring on hover / select / checklist step hint */}
         {showActiveHtml && (
-          <mesh position={[0, isPcb ? 0.003 : 0.009, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
-            <ringGeometry args={[isPcb ? 0.007 : 0.012, isPcb ? 0.011 : 0.0165, 18]} />
+          <mesh
+            position={[0, isPcb ? 0.003 : 0.009, 0]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            geometry={isPcb ? GEO_RING_PCB : GEO_RING_BANANA}
+            raycast={NO_RAYCAST}
+          >
             <meshBasicMaterial
               color={isSelected ? '#facc15' : isStepHint ? '#22d3ee' : isCandidate ? '#22c55e' : '#38bdf8'}
               side={2}
@@ -187,3 +198,5 @@ export default function TerminalSocket({
     </group>
   );
 }
+
+export default React.memo(TerminalSocket);

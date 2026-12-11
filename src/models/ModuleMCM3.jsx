@@ -6,6 +6,13 @@ import { BadgeSprite } from './spriteBadge.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
 const NO_RAYCAST = () => null;
+const GEO_JMP_HIT = new THREE.BoxGeometry(0.016, 0.016, 0.012);
+const GEO_JMP_PIN = new THREE.CylinderGeometry(0.00085, 0.00085, 0.008, 8);
+const GEO_JMP_CAP = new THREE.BoxGeometry(0.012, 0.0075, 0.006);
+const GEO_JMP_TOP = new THREE.BoxGeometry(0.0095, 0.0009, 0.002);
+const GEO_JMP_RING = new THREE.RingGeometry(0.005, 0.007, 16);
+const MAT_JMP_HIT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
+const MAT_JMP_GOLD = new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.85, roughness: 0.25 });
 
 /**
  * Generates crisp 2560×1536 Elettronica Veneta MCM3 PCB silkscreen matching mcm3_real.jpg:
@@ -31,7 +38,7 @@ function createMCM3Texture() {
   ctx.lineWidth = 4;
   ctx.strokeRect(22, 22, W - 44, H - 44);
 
-  const trace = (pts, dashed = false, lw = 5.0, color = '#ffffff') => {
+  const trace = (pts, dashed = false, lw = 6.8, color = '#ffffff') => {
     ctx.save();
     ctx.strokeStyle = color;
     ctx.lineWidth = lw;
@@ -47,7 +54,7 @@ function createMCM3Texture() {
     ctx.restore();
   };
 
-  const dot = (lx, lz, r = 6) => {
+  const dot = (lx, lz, r = 7.5) => {
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
     ctx.arc(px(lx), py(lz), r, 0, Math.PI * 2);
@@ -63,10 +70,10 @@ function createMCM3Texture() {
     ctx.arc(cx, cy, 22, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 3.4;
+    ctx.lineWidth = 4.4;
     ctx.stroke();
     ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 24px sans-serif';
+    ctx.font = 'bold 28px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(sym, cx, cy + 1);
@@ -74,11 +81,12 @@ function createMCM3Texture() {
   };
 
   const silk = (text, lx, lz, size = 19, color = '#ffffff', align = 'center') => {
+    const scaledSize = Math.round(size * 1.22);
     ctx.save();
-    ctx.font = `bold ${size}px sans-serif`;
+    ctx.font = `bold ${scaledSize}px sans-serif`;
     ctx.textAlign = align;
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 5.5;
+    ctx.lineWidth = 6.5;
     ctx.strokeStyle = '#1b7a3e';
     ctx.strokeText(text, px(lx), py(lz));
     ctx.fillStyle = color;
@@ -183,7 +191,7 @@ function createMCM3Texture() {
   silk('J10', -0.140, -0.044, 18, '#fef08a');
   silk('J11', -0.140, 0.034, 18, '#fef08a');
   silk('J12', -0.109, -0.038, 18, '#fef08a');
-  silk('J13', -0.056, -0.046, 18, '#fef08a');
+  silk('J13', -0.068, -0.046, 18, '#fef08a');
 
   silk('R1 2.2k', -0.246, -0.061, 17);
   silk('D1', -0.170, -0.004, 18);
@@ -292,7 +300,7 @@ function createMCM3Texture() {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 16;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -351,7 +359,7 @@ function CapElectrolytic3D({ position, radius = 0.0065, height = 0.014 }) {
   );
 }
 
-function MCM3Jumper({ id, silkLabel, label, position, orientation = 'H', inserted, highlighted, onToggle, showLabels }) {
+const MCM3Jumper = React.memo(function MCM3Jumper({ id, silkLabel, label, position, orientation = 'H', inserted, highlighted, onToggle, showLabels }) {
   const [hovered, setHovered] = useState(false);
   const hoveredRef = useRef(false);
   useEffect(() => () => {
@@ -385,24 +393,16 @@ function MCM3Jumper({ id, silkLabel, label, position, orientation = 'H', inserte
             setHovered(false);
             document.body.style.cursor = 'auto';
           }}
-        >
-          <boxGeometry args={[0.016, 0.016, 0.012]} />
-          <meshBasicMaterial transparent opacity={0} depthWrite={false} />
-        </mesh>
+          geometry={GEO_JMP_HIT}
+          material={MAT_JMP_HIT}
+        />
 
-        <mesh position={[-0.003, 0.004, 0]} raycast={NO_RAYCAST}>
-          <cylinderGeometry args={[0.00085, 0.00085, 0.008, 8]} />
-          <meshStandardMaterial color="#eab308" metalness={0.85} roughness={0.25} />
-        </mesh>
-        <mesh position={[0.003, 0.004, 0]} raycast={NO_RAYCAST}>
-          <cylinderGeometry args={[0.00085, 0.00085, 0.008, 8]} />
-          <meshStandardMaterial color="#eab308" metalness={0.85} roughness={0.25} />
-        </mesh>
+        <mesh position={[-0.003, 0.004, 0]} geometry={GEO_JMP_PIN} material={MAT_JMP_GOLD} raycast={NO_RAYCAST} />
+        <mesh position={[0.003, 0.004, 0]} geometry={GEO_JMP_PIN} material={MAT_JMP_GOLD} raycast={NO_RAYCAST} />
 
         {inserted ? (
           <group position={[0, 0.0068, 0]}>
-            <mesh raycast={NO_RAYCAST}>
-              <boxGeometry args={[0.012, 0.0075, 0.006]} />
+            <mesh geometry={GEO_JMP_CAP} raycast={NO_RAYCAST}>
               <meshStandardMaterial
                 color={highlighted ? '#22d3ee' : hovered ? '#38bdf8' : '#1e293b'}
                 emissive={highlighted ? '#22d3ee' : hovered ? '#0ea5e9' : '#000000'}
@@ -411,14 +411,12 @@ function MCM3Jumper({ id, silkLabel, label, position, orientation = 'H', inserte
                 metalness={0.12}
               />
             </mesh>
-            <mesh position={[0, 0.004, 0]} raycast={NO_RAYCAST}>
-              <boxGeometry args={[0.0095, 0.0009, 0.002]} />
+            <mesh position={[0, 0.004, 0]} geometry={GEO_JMP_TOP} raycast={NO_RAYCAST}>
               <meshBasicMaterial color={highlighted ? '#f8fafc' : '#e2e8f0'} />
             </mesh>
           </group>
         ) : (
-          <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
-            <ringGeometry args={[0.005, 0.007, 16]} />
+          <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={GEO_JMP_RING} raycast={NO_RAYCAST}>
             <meshBasicMaterial color={highlighted ? '#22d3ee' : hovered ? '#facc15' : '#94a3b8'} side={2} />
           </mesh>
         )}
@@ -453,9 +451,9 @@ function MCM3Jumper({ id, silkLabel, label, position, orientation = 'H', inserte
       )}
     </group>
   );
-}
+});
 
-export default function ModuleMCM3({
+function ModuleMCM3({
   instrumentId = 'module_mcm3',
   jumpers = {},
   highlightedJumper = null,
@@ -569,7 +567,7 @@ export default function ModuleMCM3({
       <CapElectrolytic3D position={[0.082, 0, 0.010]} radius={0.0068} height={0.014} />
       <CapElectrolytic3D position={[0.114, 0, -0.036]} radius={0.0076} height={0.016} />
       <CapElectrolytic3D position={[0.114, 0, 0.010]} radius={0.0082} height={0.017} />
-      <CapElectrolytic3D position={[0.146, 0, -0.006]} radius={0.0098} height={0.020} />
+      <CapElectrolytic3D position={[0.146, 0, -0.006]} radius={0.0084} height={0.020} />
 
       {/* Inductor L on top rail between C3 and C5 */}
       <mesh position={[0.130, 0.026, -0.074]} rotation={[0, 0, Math.PI / 2]} raycast={NO_RAYCAST}>
@@ -643,3 +641,5 @@ export default function ModuleMCM3({
     </group>
   );
 }
+
+export default React.memo(ModuleMCM3);

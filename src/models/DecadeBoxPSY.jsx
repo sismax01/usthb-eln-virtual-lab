@@ -46,7 +46,7 @@ function createPSYTopTexture(isR4) {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 12;
+  tex.anisotropy = 4;
   return tex;
 }
 

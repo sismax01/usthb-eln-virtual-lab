@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
@@ -48,8 +48,16 @@ function CameraRig({
         desiredTarget.current.set(mx - 0.11, 0.12, mz);
       } else if (isBoard) {
         const boardScale = aspect < 1.35 ? 1.18 : 1.0;
-        desiredPos.current.set(mx, 0.70 * boardScale, mz + 0.18 * boardScale);
-        desiredTarget.current.set(mx, 0.02, mz + 0.02);
+        if (baseFocused === 'module_mcm1') {
+          desiredPos.current.set(mx, 0.45 * boardScale, mz + 0.13 * boardScale);
+          desiredTarget.current.set(mx, 0.02, mz + 0.045);
+        } else if (baseFocused === 'module_mcm3') {
+          desiredPos.current.set(mx, 0.46 * boardScale, mz + 0.08 * boardScale);
+          desiredTarget.current.set(mx, 0.02, mz - 0.015);
+        } else {
+          desiredPos.current.set(mx, 0.39 * boardScale, mz + 0.09 * boardScale);
+          desiredTarget.current.set(mx, 0.02, mz + 0.005);
+        }
       } else {
         // Analog meter zoom: shift target slightly left so 3D dial sits completely clear to the right of top-left MeterZoomHUD
         desiredPos.current.set(mx - 0.08, 0.54, mz + 0.16);
@@ -143,6 +151,15 @@ export default function LabScene({
   const isTransitioningRef = useRef(false);
   const [isDraggingInstrument, setIsDraggingInstrument] = useState(false);
   const [hoveredTerminal, setHoveredTerminal] = useState(null);
+  const selectedTerminalRef = useRef(selectedTerminal);
+  selectedTerminalRef.current = selectedTerminal;
+  useEffect(() => {
+    if (!selectedTerminal) setHoveredTerminal(null);
+  }, [selectedTerminal]);
+  const handleHoverTerminal = useCallback((val) => {
+    if (!selectedTerminalRef.current) return;
+    setHoveredTerminal(val);
+  }, []);
 
   const obstacles = useMemo(() => {
     return activeInstrumentIds
@@ -230,7 +247,7 @@ export default function LabScene({
         screenSpacePanning={true}
         enableDamping={true}
         dampingFactor={0.12}
-        minDistance={0.35}
+        minDistance={0.18}
         maxDistance={3.4}
         maxPolarAngle={Math.PI / 2 - 0.04}
         onStart={() => {
@@ -260,7 +277,7 @@ export default function LabScene({
               highlightedTerminals={highlightedTerminals}
               highlightedJumper={highlightedJumper}
               onSelectTerminal={onSelectTerminal}
-              onHoverTerminal={setHoveredTerminal}
+              onHoverTerminal={handleHoverTerminal}
               showLabels={showLabels}
               jumpers={jumpers}
               onToggleJumper={onToggleJumper}

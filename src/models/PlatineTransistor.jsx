@@ -67,14 +67,14 @@ function createPlatineTexture() {
   ctx.lineTo(tabR, 24);
   ctx.stroke();
 
-  ctx.fillStyle = '#334155';
-  ctx.font = 'bold 54px sans-serif';
+  ctx.fillStyle = '#1e293b';
+  ctx.font = 'bold 64px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('Etude du transistor', W / 2, 68);
   ctx.restore();
 
-  const line = (x1, z1, x2, z2, lw = 5) => {
+  const line = (x1, z1, x2, z2, lw = 7) => {
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = lw;
     ctx.lineCap = 'round';
@@ -88,17 +88,17 @@ function createPlatineTexture() {
     const cx = px(lx);
     const y1 = py(zTop);
     const y2 = py(zBot);
-    const bw = 46;
+    const bw = 54;
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(cx - bw / 2, y1, bw, y2 - y1);
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 7;
     ctx.strokeRect(cx - bw / 2, y1, bw, y2 - y1);
     ctx.save();
     ctx.translate(cx, (y1 + y2) / 2);
     if (rotateLabel) ctx.rotate(-Math.PI / 2);
     ctx.fillStyle = '#0f172a';
-    ctx.font = rotateLabel ? 'bold 26px sans-serif' : 'bold 30px sans-serif';
+    ctx.font = rotateLabel ? 'bold 34px sans-serif' : 'bold 38px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, 0, 0);
@@ -109,14 +109,14 @@ function createPlatineTexture() {
     const x1 = px(xL);
     const x2 = px(xR);
     const cy = py(lz);
-    const bh = 42;
+    const bh = 50;
     ctx.fillStyle = '#f8fafc';
     ctx.fillRect(x1, cy - bh / 2, x2 - x1, bh);
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 5;
+    ctx.lineWidth = 7;
     ctx.strokeRect(x1, cy - bh / 2, x2 - x1, bh);
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 30px sans-serif';
+    ctx.font = 'bold 38px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, (x1 + x2) / 2, cy);
@@ -128,15 +128,15 @@ function createPlatineTexture() {
     line(mx + 0.005, lz, xR, lz);
     const cy = py(lz);
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(px(mx - 0.005), cy - 26);
-    ctx.lineTo(px(mx - 0.005), cy + 26);
-    ctx.moveTo(px(mx + 0.005), cy - 26);
-    ctx.lineTo(px(mx + 0.005), cy + 26);
+    ctx.moveTo(px(mx - 0.005), cy - 28);
+    ctx.lineTo(px(mx - 0.005), cy + 28);
+    ctx.moveTo(px(mx + 0.005), cy - 28);
+    ctx.lineTo(px(mx + 0.005), cy + 28);
     ctx.stroke();
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 30px sans-serif';
+    ctx.font = 'bold 38px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(label, px(mx), cy + 52);
   };
@@ -147,15 +147,15 @@ function createPlatineTexture() {
     line(lx, mz + 0.004, lx, zBot);
     const cx = px(lx);
     ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 6;
+    ctx.lineWidth = 8;
     ctx.beginPath();
-    ctx.moveTo(cx - 28, py(mz - 0.004));
-    ctx.lineTo(cx + 28, py(mz - 0.004));
-    ctx.moveTo(cx - 28, py(mz + 0.004));
-    ctx.lineTo(cx + 28, py(mz + 0.004));
+    ctx.moveTo(cx - 30, py(mz - 0.004));
+    ctx.lineTo(cx + 30, py(mz - 0.004));
+    ctx.moveTo(cx - 30, py(mz + 0.004));
+    ctx.lineTo(cx + 30, py(mz + 0.004));
     ctx.stroke();
     ctx.fillStyle = '#0f172a';
-    ctx.font = 'bold 30px sans-serif';
+    ctx.font = 'bold 38px sans-serif';
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, cx + 36, py(mz));
@@ -179,7 +179,7 @@ function createPlatineTexture() {
 
   // Open-top vertical zigzag connected at bottom to RV_OUT (-0.148, -0.040)
   ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 5;
+  ctx.lineWidth = 7;
   ctx.beginPath();
   const zStart = -0.084;
   const zEnd = -0.056;
@@ -221,7 +221,7 @@ function createPlatineTexture() {
   const tz = py(0.012);
   const tr = 52;
   ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 5.5;
+  ctx.lineWidth = 7.5;
   ctx.beginPath();
   ctx.arc(tx, tz, tr, 0, Math.PI * 2);
   ctx.stroke();
@@ -272,11 +272,11 @@ function createPlatineTexture() {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 16;
+  tex.anisotropy = 8;
   return tex;
 }
 
-export default function PlatineTransistor({
+function PlatineTransistor({
   instrumentId = 'platine_transistor',
   baseCurrentUa = 45,
   selectedTerminal,
@@ -406,3 +406,5 @@ export default function PlatineTransistor({
     </group>
   );
 }
+
+export default React.memo(PlatineTransistor);

@@ -367,7 +367,7 @@ function buildCleanTabletopCurve({
 /**
  * 3D Color-Coded Zero-Clipping A*-Routed Banana / DIN Cable.
  */
-export default function BananaCable({
+function BananaCable({
   id,
   label = '',
   fromPos,
@@ -668,3 +668,5 @@ export function PreviewCable({
     </group>
   );
 }
+
+export default React.memo(BananaCable);

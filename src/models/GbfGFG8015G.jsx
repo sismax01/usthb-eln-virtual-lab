@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+
+const NO_RAYCAST = () => null;
 import TerminalSocket from './TerminalSocket.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
@@ -88,7 +90,7 @@ function createGFGPanelTexture() {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 12;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -170,21 +172,21 @@ export default function GbfGFG8015G({
       }}
     >
       {/* Warm Taupe Benchtop Chassis */}
-      <mesh position={[0, 0.05, 0]}>
+      <mesh position={[0, 0.05, 0]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.24, 0.10, 0.24]} />
         <meshLambertMaterial color="#7a7165" />
       </mesh>
 
       {/* Recessed Front Aluminum Faceplate */}
       {panelTex && (
-        <mesh position={[0, 0.05, 0.1206]}>
+        <mesh position={[0, 0.05, 0.1206]} raycast={NO_RAYCAST}>
           <planeGeometry args={[0.23, 0.092]} />
           <meshLambertMaterial map={panelTex} />
         </mesh>
       )}
 
       {/* Power LED + Teal-Green PWR Latching Button */}
-      <mesh position={[-0.104, 0.068, 0.122]} rotation={[Math.PI / 2, 0, 0]}>
+      <mesh position={[-0.104, 0.068, 0.122]} rotation={[Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <cylinderGeometry args={[0.0028, 0.0028, 0.003, 10]} />
         <meshLambertMaterial
           color={powerOn ? '#ef4444' : '#450a0a'}
@@ -192,7 +194,7 @@ export default function GbfGFG8015G({
           emissiveIntensity={powerOn ? 0.9 : 0}
         />
       </mesh>
-      <mesh position={[-0.09, 0.068, powerOn ? 0.1222 : 0.1242]}>
+      <mesh position={[-0.09, 0.068, powerOn ? 0.1222 : 0.1242]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.011, 0.008, 0.007]} />
         <meshLambertMaterial color={powerOn ? '#0f766e' : '#0d9488'} />
       </mesh>
@@ -214,15 +216,15 @@ export default function GbfGFG8015G({
       {/* Large Main Frequency Tuning Vernier Dial */}
       <group position={[-0.078, 0.036, 0.129]} rotation={[Math.PI / 2, 0, 0]}>
         <group ref={freqRef}>
-          <mesh>
+          <mesh raycast={NO_RAYCAST}>
             <cylinderGeometry args={[0.019, 0.021, 0.016, 18]} />
             <meshLambertMaterial color="#d6d3d1" />
           </mesh>
-          <mesh position={[0, 0.0085, 0]}>
+          <mesh position={[0, 0.0085, 0]} raycast={NO_RAYCAST}>
             <cylinderGeometry args={[0.014, 0.014, 0.002, 16]} />
             <meshLambertMaterial color="#3f3630" />
           </mesh>
-          <mesh position={[0, 0.0098, -0.009]}>
+          <mesh position={[0, 0.0098, -0.009]} raycast={NO_RAYCAST}>
             <boxGeometry args={[0.0026, 0.0014, 0.01]} />
             <meshLambertMaterial color="#f8fafc" />
           </mesh>
@@ -232,11 +234,11 @@ export default function GbfGFG8015G({
       {/* 2 Static Cream Knobs (DUTY, OFFSET) */}
       {[-0.034, -0.004].map((kx, i) => (
         <group key={i} position={[kx, 0.036, 0.127]} rotation={[Math.PI / 2, 0, 0]}>
-          <mesh>
+          <mesh raycast={NO_RAYCAST}>
             <cylinderGeometry args={[0.009, 0.01, 0.012, 14]} />
             <meshLambertMaterial color="#e7e5e4" />
           </mesh>
-          <mesh position={[0, 0.0064, -0.004]}>
+          <mesh position={[0, 0.0064, -0.004]} raycast={NO_RAYCAST}>
             <boxGeometry args={[0.002, 0.0012, 0.006]} />
             <meshLambertMaterial color="#1f2937" />
           </mesh>
@@ -246,11 +248,11 @@ export default function GbfGFG8015G({
       {/* AMPL Knob (animated with gbfAmplitudeMv) */}
       <group position={[0.026, 0.036, 0.127]} rotation={[Math.PI / 2, 0, 0]}>
         <group ref={amplRef}>
-          <mesh>
+          <mesh raycast={NO_RAYCAST}>
             <cylinderGeometry args={[0.009, 0.01, 0.012, 14]} />
             <meshLambertMaterial color="#e7e5e4" />
           </mesh>
-          <mesh position={[0, 0.0064, -0.004]}>
+          <mesh position={[0, 0.0064, -0.004]} raycast={NO_RAYCAST}>
             <boxGeometry args={[0.0022, 0.0012, 0.007]} />
             <meshLambertMaterial color="#dc2626" />
           </mesh>
@@ -258,7 +260,7 @@ export default function GbfGFG8015G({
       </group>
 
       {/* Realistic BNC-to-Dual-Banana Adapter on OUTPUT 50Ω */}
-      <mesh position={[0.082, 0.042, 0.126]}>
+      <mesh position={[0.082, 0.042, 0.126]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.048, 0.018, 0.012]} />
         <meshLambertMaterial color="#1f2937" />
       </mesh>

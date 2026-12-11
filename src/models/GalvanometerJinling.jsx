@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+
+const NO_RAYCAST = () => null;
 import TerminalSocket from './TerminalSocket.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
@@ -124,7 +126,7 @@ function createJinlingDialTexture() {
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 12;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -190,13 +192,13 @@ export default function GalvanometerJinling({
       </mesh>
 
       {/* Proud Clear Acrylic Meter Bezel (upper 60%) */}
-      <mesh position={[0, 0.089, -0.025]}>
+      <mesh position={[0, 0.089, -0.025]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.146, 0.008, 0.11]} />
         <meshLambertMaterial color="#ffffff" />
       </mesh>
 
       {dialTex && (
-        <mesh position={[0, 0.0935, -0.025]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh position={[0, 0.0935, -0.025]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
           <planeGeometry args={[0.136, 0.096]} />
           <meshLambertMaterial map={dialTex} />
         </mesh>
@@ -204,7 +206,7 @@ export default function GalvanometerJinling({
 
       {/* Center-Zero Animated Needle (black normally, red on overload) */}
       <group ref={needleRef} position={[0, 0.0955, 0.0158]}>
-        <mesh position={[0, 0, -0.031]}>
+        <mesh position={[0, 0, -0.031]} raycast={NO_RAYCAST}>
           <boxGeometry args={[0.0015, 0.001, 0.062]} />
           <meshLambertMaterial color={overloaded ? '#dc2626' : '#0f172a'} />
         </mesh>
@@ -212,26 +214,26 @@ export default function GalvanometerJinling({
 
       {/* Overload Red LED on bezel */}
       {overloaded && (
-        <mesh position={[0.058, 0.094, -0.068]}>
+        <mesh position={[0.058, 0.094, -0.068]} raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.0038, 0.0038, 0.0025, 10]} />
           <meshLambertMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={1.1} />
         </mesh>
       )}
 
       {/* Acrylic Glass */}
-      <mesh position={[0, 0.0975, -0.025]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[0, 0.0975, -0.025]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <planeGeometry args={[0.138, 0.098]} />
         <meshLambertMaterial color="#ffffff" transparent opacity={0.14} />
       </mesh>
 
       {/* Black Horizontal Header Bar Above Bottom Terminals */}
-      <mesh position={[0, 0.086, 0.045]}>
+      <mesh position={[0, 0.086, 0.045]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.146, 0.002, 0.014]} />
         <meshLambertMaterial color="#18181b" />
       </mesh>
 
       {/* Active Red Jack Indicator Ring (±150 µA vs ±25 mA) */}
-      <mesh position={[activeJackX, 0.0862, 0.072]} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh position={[activeJackX, 0.0862, 0.072]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
         <ringGeometry args={[0.0095, 0.013, 20]} />
         <meshBasicMaterial color={overloaded ? '#ef4444' : '#10b981'} />
       </mesh>

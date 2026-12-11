@@ -61,11 +61,11 @@ function buildShowcaseLayout(ids = INSTRUMENT_LIST.map((item) => item.id)) {
   const positions = {};
   const minX = -0.88;
   const maxX = 0.88;
-  const minZ = -0.39;
-  const maxZ = 0.45;
+  const minZ = -0.335;
+  const maxZ = 0.445;
   const maxRowWidth = maxX - minX;
-  const gapX = 0.018;
-  const baseGapZ = 0.022;
+  const gapX = 0.012;
+  const baseGapZ = 0.016;
 
   // Sort tallest/deepest instruments to the back row so front rows stay compact and unobstructed
   const items = ids
@@ -962,6 +962,24 @@ export default function App() {
           />
         )}
 
+        {(focusedBase === 'module_mcm1' ||
+          focusedBase === 'module_mcm3' ||
+          focusedBase === 'platine_transistor') &&
+          !verificationResult && (
+            <div className="fixed top-16 left-3 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/95 border border-emerald-500/40 shadow-lg text-xs text-slate-100">
+              <span className="font-semibold text-emerald-300">
+                Zoom {focusedBase === 'module_mcm1' ? 'MCM1' : focusedBase === 'module_mcm3' ? 'MCM3' : 'Platine BJT'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setFocusedMeterId(null)}
+                className="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition"
+              >
+                Quitter (Échap) ✕
+              </button>
+            </div>
+          )}
+
         <BottomToolDock
           interactionMode={interactionMode}
           onChangeInteractionMode={handleChangeInteractionMode}
@@ -1090,6 +1108,7 @@ export default function App() {
           onOpenSandbox={handleOpenSandbox}
           onClose={() => setShowEntrySelector(false)}
           canClose={hasPickedOnce}
+          practiceMode={practiceMode}
         />
       )}
     </div>
