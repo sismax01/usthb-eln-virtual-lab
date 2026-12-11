@@ -1,7 +1,8 @@
-const NO_RAYCAST = () => null;
 import React, { useEffect, useRef, useState } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+
+const NO_RAYCAST = () => null;
 
 const BENCH_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 const RAYCASTER = new THREE.Raycaster();

@@ -27,6 +27,36 @@ const ANALOG_METER_BASES = ['voltmeter', 'multimeter_phywe_v', 'multimeter_phywe
  * Dynamic footprint-aware row packing for Sandbox Showcase & Reset Positions.
  * Guarantees zero AABB overlaps and stays within bench bounds [-0.84..0.84, -0.31..0.42].
  */
+class SceneErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || 'Erreur WebGL / 3D' };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="flex h-full w-full items-center justify-center bg-slate-950 p-6 text-slate-100">
+          <div className="max-w-md rounded-2xl border border-rose-500/40 bg-slate-900 p-5 text-center shadow-2xl space-y-3">
+            <h2 className="text-base font-bold text-rose-300">Erreur d&apos;affichage 3D</h2>
+            <p className="text-xs text-slate-300">{this.state.message}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500"
+            >
+              Recharger le laboratoire
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function buildShowcaseLayout(ids = INSTRUMENT_LIST.map((item) => item.id)) {
   const positions = {};
   const minX = -0.88;
@@ -823,6 +853,7 @@ export default function App() {
           onToggleSidebar={() => setSidebarOpen((o) => !o)}
         />
 
+        <SceneErrorBoundary>
         <LabScene
           cameraMode={cameraMode}
           cameraFocus={cameraFocus}
@@ -860,6 +891,7 @@ export default function App() {
           onChangeDecadeR3={setDecadeR3}
           simulation={activeSimulation}
         />
+        </SceneErrorBoundary>
 
         {activeTab === 'trainer' && (
           <VerificationOverlay
