@@ -20,11 +20,19 @@ const FOCUS_X = {
   right: 0.42,
 };
 
+const _navFwd = new THREE.Vector3();
+const _navRight = new THREE.Vector3();
+const _navDelta = new THREE.Vector3();
+const _navToCam = new THREE.Vector3();
+
 function CameraRig({
   cameraMode,
   cameraFocus = 'center',
+  cameraResetNonce = 0,
   focusedMeterId = null,
   focusedMeterPos = null,
+  navVelocityRef = null,
+  wakeNavRef = null,
   controlsRef,
   isTransitioningRef,
 }) {
@@ -33,7 +41,19 @@ function CameraRig({
   const desiredTarget = useRef(new THREE.Vector3(0, 0.05, 0.02));
 
   useEffect(() => {
+    if (!wakeNavRef) return undefined;
+    wakeNavRef.current = () => {
+      isTransitioningRef.current = false;
+      invalidate();
+    };
+    return () => {
+      if (wakeNavRef) wakeNavRef.current = null;
+    };
+  }, [wakeNavRef, isTransitioningRef, invalidate]);
+
+  useEffect(() => {
     const aspect = size.height > 0 ? size.width / size.height : 1.6;
+    const isNarrow = size.width < 640;
     if (focusedMeterPos) {
       const [mx, , mz] = focusedMeterPos;
       const baseFocused = focusedMeterId ? focusedMeterId.split('#')[0] : null;
@@ -43,9 +63,10 @@ function CameraRig({
         baseFocused === 'module_mcm3' ||
         baseFocused === 'platine_transistor';
       if (isScope) {
-        // Dedicated front-facing zoom for vertical CALTEK CRT, shifted right of side-docked ScopeZoomHUD
-        desiredPos.current.set(mx - 0.14, 0.24, mz + 0.48);
-        desiredTarget.current.set(mx - 0.11, 0.12, mz);
+        const dx = isNarrow ? 0 : -0.14;
+        const tx = isNarrow ? 0 : -0.11;
+        desiredPos.current.set(mx + dx, isNarrow ? 0.28 : 0.24, mz + (isNarrow ? 0.62 : 0.48));
+        desiredTarget.current.set(mx + tx, 0.12, mz);
       } else if (isBoard) {
         const fovRad = ((camera.fov || 40) * Math.PI) / 180;
         const tanV = Math.tan(fovRad / 2);
@@ -56,15 +77,16 @@ function CameraRig({
             : baseFocused === 'module_mcm3'
             ? [0.62, 0.37]
             : [0.44, 0.30];
-        const distW = (boardW * 0.5 * 1.08) / tanH;
+        const distW = (boardW * 0.5 * (isNarrow ? 1.14 : 1.08)) / tanH;
         const distH = (boardD * 0.5 * 1.26) / tanV;
         const dist = Math.max(distW, distH);
         desiredPos.current.set(mx, 0.02 + dist * 0.985, mz + dist * 0.17);
         desiredTarget.current.set(mx, 0.02, mz);
       } else {
-        // Analog meter zoom: shift target slightly left so 3D dial sits completely clear to the right of top-left MeterZoomHUD
-        desiredPos.current.set(mx - 0.08, 0.54, mz + 0.16);
-        desiredTarget.current.set(mx - 0.10, 0.02, mz + 0.02);
+        const dx = isNarrow ? 0 : -0.08;
+        const tx = isNarrow ? 0 : -0.10;
+        desiredPos.current.set(mx + dx, isNarrow ? 0.60 : 0.54, mz + (isNarrow ? 0.22 : 0.16));
+        desiredTarget.current.set(mx + tx, 0.02, mz + 0.02);
       }
     } else {
       const fx = FOCUS_X[cameraFocus] ?? 0;
@@ -80,11 +102,56 @@ function CameraRig({
     }
     isTransitioningRef.current = true;
     invalidate();
-  }, [cameraMode, cameraFocus, focusedMeterId, focusedMeterPos, size.width, size.height, isTransitioningRef, invalidate]);
+  }, [cameraMode, cameraFocus, cameraResetNonce, focusedMeterId, focusedMeterPos, size.width, size.height, isTransitioningRef, invalidate]);
 
-  useFrame((_, delta) => {
+  useFrame((_, rawDelta) => {
+    const dt = Math.min(rawDelta, 0.05);
+
+    const vel = navVelocityRef?.current;
+    if (vel && (vel.vx !== 0 || vel.vz !== 0 || vel.vZoom !== 0) && controlsRef.current) {
+      isTransitioningRef.current = false;
+      const target = controlsRef.current.target;
+
+      if (vel.vx !== 0 || vel.vz !== 0) {
+        _navRight.setFromMatrixColumn(camera.matrixWorld, 0);
+        _navRight.y = 0;
+        if (_navRight.lengthSq() < 1e-6) _navRight.set(1, 0, 0);
+        else _navRight.normalize();
+        _navFwd.set(_navRight.z, 0, -_navRight.x);
+
+        const panSpeed = 0.85 * dt;
+        _navDelta
+          .set(0, 0, 0)
+          .addScaledVector(_navRight, vel.vx * panSpeed)
+          .addScaledVector(_navFwd, -vel.vz * panSpeed);
+
+        const nextTx = Math.max(-0.85, Math.min(0.85, target.x + _navDelta.x));
+        const nextTz = Math.max(-0.36, Math.min(0.44, target.z + _navDelta.z));
+        const dx = nextTx - target.x;
+        const dz = nextTz - target.z;
+        target.x = nextTx;
+        target.z = nextTz;
+        camera.position.x += dx;
+        camera.position.z += dz;
+      }
+
+      if (vel.vZoom !== 0) {
+        _navToCam.subVectors(camera.position, target);
+        const curDist = _navToCam.length();
+        const nextDist = Math.max(0.24, Math.min(3.3, curDist * (1 + vel.vZoom * dt * 1.15)));
+        if (curDist > 1e-4) {
+          _navToCam.multiplyScalar(nextDist / curDist);
+          camera.position.copy(target).add(_navToCam);
+        }
+      }
+
+      controlsRef.current.update();
+      invalidate();
+      return;
+    }
+
     if (!isTransitioningRef.current) return;
-    const t = Math.min(1, Math.min(delta, 0.05) * 10);
+    const t = Math.min(1, dt * 10);
     camera.position.lerp(desiredPos.current, t);
     if (controlsRef.current) {
       controlsRef.current.target.lerp(desiredTarget.current, t);
@@ -118,7 +185,10 @@ function resolveExitDir(spec, termId) {
 export default function LabScene({
   cameraMode,
   cameraFocus = 'center',
+  cameraResetNonce = 0,
   focusedMeterId = null,
+  navVelocityRef = null,
+  wakeNavRef = null,
   onZoomInstrument,
   interactionMode,
   activeWireColor,
@@ -221,11 +291,14 @@ export default function LabScene({
       dpr={[1, 1.5]}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
       camera={{ position: [0.0, 0.92, 1.08], fov: 40, near: 0.05, far: 18 }}
-      className="w-full h-full bg-slate-900"
+      className="w-full h-full bg-slate-900 touch-none"
       onContextMenu={(e) => e.preventDefault()}
       onPointerMissed={() => {
         if (selectedTerminal && onSelectTerminal) {
           onSelectTerminal(null);
+        }
+        if (onHoverWire) {
+          onHoverWire(null);
         }
       }}
     >
@@ -237,15 +310,18 @@ export default function LabScene({
       <CameraRig
         cameraMode={cameraMode}
         cameraFocus={cameraFocus}
+        cameraResetNonce={cameraResetNonce}
         focusedMeterId={focusedMeterId}
         focusedMeterPos={focusedMeterPos}
+        navVelocityRef={navVelocityRef}
+        wakeNavRef={wakeNavRef}
         controlsRef={controlsRef}
         isTransitioningRef={isTransitioningRef}
       />
 
       <OrbitControls
         ref={controlsRef}
-        enabled={!isDraggingInstrument}
+        enabled={!isDraggingInstrument && interactionMode !== 'move'}
         enableRotate={interactionMode !== 'move'}
         enablePan={true}
         screenSpacePanning={true}
@@ -298,6 +374,7 @@ export default function LabScene({
               onChangeDecadeR4={onChangeDecadeR4}
               onChangeDecadeR3={onChangeDecadeR3}
               simulation={simulation}
+              wires={wires}
               onZoomInstrument={onZoomInstrument}
             />
           </DraggableInstrument>

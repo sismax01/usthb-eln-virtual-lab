@@ -385,16 +385,17 @@ export function solveMontageCircuit({
   // ==================== TP 2: MCM3 RECTIFIERS & ZENER XY ====================
   else if (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') {
     const fullWave = montage.id === 'tp2_pont_graetz';
+    const j27Closed = Boolean(jumpers['module_mcm3:J27']);
     const capUf =
-      (jumpers['module_mcm3:C1'] ? 10 : 0) +
+      (jumpers['module_mcm3:C1'] && j27Closed ? 10 : 0) +
       (jumpers['module_mcm3:C2'] ? 47 : 0) +
-      (jumpers['module_mcm3:C3'] ? 100 : 0) +
+      (jumpers['module_mcm3:C3'] && j27Closed ? 100 : 0) +
       (jumpers['module_mcm3:C4'] ? 220 : 0) +
       (jumpers['module_mcm3:C5'] ? 470 : 0);
     const gLoad =
       (jumpers['module_mcm3:J29'] ? 1 / 1000 : 0) +
-      (jumpers['module_mcm3:J30'] ? 1 / 4700 : 0) +
-      (jumpers['module_mcm3:J31'] ? 1 / 10000 : 0);
+      (jumpers['module_mcm3:J30'] ? 1 / 10000 : 0) +
+      (jumpers['module_mcm3:J31'] ? 1 / 2200 : 0);
     const rLoad = gLoad > 0 ? 1 / gLoad : 1000;
     const effectiveSecDiv = secDiv || 0.005;
     const rect = simulateRectifier({ rmsV: sourceVoltage, fullWave, capUf, rLoad, secDiv: effectiveSecDiv });

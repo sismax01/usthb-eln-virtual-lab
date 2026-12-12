@@ -500,6 +500,7 @@ function BananaCable({
         onClick={handleLeftClick}
         onContextMenu={handleContextMenu}
         onPointerOver={(e) => {
+          if (e?.pointerType === 'touch') return;
           e.stopPropagation();
           hoveredRef.current = true;
           setHovered(true);
@@ -507,6 +508,7 @@ function BananaCable({
           document.body.style.cursor = interactionMode === 'unplug' ? 'pointer' : 'context-menu';
         }}
         onPointerOut={(e) => {
+          if (e?.pointerType === 'touch') return;
           e.stopPropagation();
           hoveredRef.current = false;
           setHovered(false);

@@ -229,6 +229,7 @@ export const MONTAGES_LIST = [
       'module_mcm3:J28',
       'module_mcm3:J29',
       ...(v && v !== 'sans_filtre' ? [`module_mcm3:${v}`] : []),
+      ...(v === 'C1' || v === 'C3' ? ['module_mcm3:J27'] : []),
     ],
     getForbiddenJumpers: (v) => [
       'module_mcm3:J15',

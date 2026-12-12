@@ -38,10 +38,12 @@ export default function InstrumentRenderer({
   scopeSettings,
   ch2Invert = false,
   simulation,
+  wires = [],
   onZoomInstrument,
 }) {
   const baseType = instanceId.split('#')[0];
   const needleVal = simulation?.needles?.[instanceId] ?? 0;
+  const simulationActive = Boolean(simulation?.active);
   const meterInfo = simulation?.meterStatuses?.[instanceId];
   const meterCalibre = meterInfo?.calibre;
   const meterOverloaded = Boolean(simulation?.overloads?.[instanceId] || meterInfo?.status === 'overload');
@@ -65,6 +67,8 @@ export default function InstrumentRenderer({
           highlightedJumper={highlightedJumper}
           onToggleJumper={onToggleJumper}
           powerOn={powerOn}
+          simulationActive={simulationActive}
+          wires={wires}
           showCurrentFlow={showCurrentFlow}
           montageId={montageId}
         />
@@ -77,6 +81,8 @@ export default function InstrumentRenderer({
           highlightedJumper={highlightedJumper}
           onToggleJumper={onToggleJumper}
           powerOn={powerOn}
+          simulationActive={simulationActive}
+          wires={wires}
           showCurrentFlow={showCurrentFlow}
           montageId={montageId}
         />
@@ -87,6 +93,8 @@ export default function InstrumentRenderer({
           {...commonProps}
           baseCurrentUa={baseCurrentUa}
           powerOn={powerOn}
+          simulationActive={simulationActive}
+          wires={wires}
           showCurrentFlow={showCurrentFlow}
           montageId={montageId}
         />

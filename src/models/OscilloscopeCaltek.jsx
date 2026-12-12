@@ -237,7 +237,7 @@ export function drawCaltekCRT(ctx, w, h, oscilloscopeData, settings = {}, ch2Inv
     ctx.fillText(`CH1:${fmtDiv(ch1Vdiv)} ${ch1Coupling}`, padX + 8, padY + 18);
   }
   if (oscilloscopeData.ch2?.length) {
-    const showInv = ch2Invert && oscilloscopeData.mode !== 'XY';
+    const showInv = Boolean(ch2Invert && !isXY);
     ctx.fillStyle = '#7dd3fc';
     ctx.fillText(
       `CH2:${fmtDiv(ch2Vdiv)} ${ch2Coupling}${showInv ? ' [INV]' : ''}`,

@@ -1,19 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { Html } from '@react-three/drei';
 import TerminalSocket from './TerminalSocket.jsx';
-import { BadgeSprite } from './spriteBadge.jsx';
+import JumperPin from './JumperPin.jsx';
 import BoardCurrentFlow from './BoardCurrentFlow.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
 const NO_RAYCAST = () => null;
-const GEO_JMP_HIT = new THREE.BoxGeometry(0.016, 0.016, 0.012);
-const GEO_JMP_PIN = new THREE.CylinderGeometry(0.0009, 0.0009, 0.008, 8);
-const GEO_JMP_CAP = new THREE.BoxGeometry(0.0125, 0.0075, 0.0062);
-const GEO_JMP_TOP = new THREE.BoxGeometry(0.010, 0.0009, 0.0022);
-const GEO_JMP_RING = new THREE.RingGeometry(0.0052, 0.0072, 16);
-const MAT_JMP_HIT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
-const MAT_JMP_GOLD = new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.85, roughness: 0.25 });
 
 /**
  * Generates crisp 2560×1536 Elettronica Veneta MCM1 PCB silkscreen matching mcm1_real_clean.jpg:
@@ -142,7 +134,7 @@ function createMCM1Texture() {
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 3.5;
   ctx.strokeRect(px(0.226), py(-0.166), px(0.282) - px(0.226), py(-0.112) - py(-0.166));
-  silk('POWER', 0.254, -0.160, 18, '#ffffff');
+  silk('POWER', 0.254, -0.159, 17, '#ffffff');
   silk('+12V  ⊥', 0.254, -0.117, 17, '#e2e8f0');
 
   // Thin white dashed block divider lines (exact EV layout)
@@ -355,102 +347,6 @@ function Resistor3D({ position, rotation = [0, 0, Math.PI / 2], bands = ['#92400
   );
 }
 
-/** Realistic charcoal-black jumper with 0°/90° orientation and non-overlapping hitbox */
-const JumperPin = React.memo(function JumperPin({ id, label, position, orientation = 'H', inserted, highlighted, onToggle, showLabels }) {
-  const [hovered, setHovered] = useState(false);
-  const hoveredRef = useRef(false);
-  useEffect(() => () => {
-    if (hoveredRef.current) {
-      hoveredRef.current = false;
-      document.body.style.cursor = 'auto';
-    }
-  }, []);
-  const rotY = orientation === 'V' ? Math.PI / 2 : 0;
-
-  return (
-    <group position={position}>
-      <group rotation={[0, rotY, 0]}>
-        <mesh
-          position={[0, 0.005, 0]}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (e.shiftKey || e.delta > 4) return;
-            if (onToggle) onToggle();
-          }}
-          onPointerOver={(e) => {
-            e.stopPropagation();
-            hoveredRef.current = true;
-            setHovered(true);
-            document.body.style.cursor = 'pointer';
-          }}
-          onPointerOut={(e) => {
-            e.stopPropagation();
-            hoveredRef.current = false;
-            setHovered(false);
-            document.body.style.cursor = 'auto';
-          }}
-          geometry={GEO_JMP_HIT}
-          material={MAT_JMP_HIT}
-        />
-
-        {/* Two gold header pins */}
-        <mesh position={[-0.0032, 0.004, 0]} geometry={GEO_JMP_PIN} material={MAT_JMP_GOLD} raycast={NO_RAYCAST} />
-        <mesh position={[0.0032, 0.004, 0]} geometry={GEO_JMP_PIN} material={MAT_JMP_GOLD} raycast={NO_RAYCAST} />
-
-        {/* Charcoal-black shunt cap when inserted (authentic EV jumper) */}
-        {inserted ? (
-          <group position={[0, 0.0068, 0]}>
-            <mesh geometry={GEO_JMP_CAP} raycast={NO_RAYCAST}>
-              <meshStandardMaterial
-                color={highlighted ? '#22d3ee' : hovered ? '#38bdf8' : '#1e293b'}
-                emissive={highlighted ? '#22d3ee' : hovered ? '#0ea5e9' : '#000000'}
-                emissiveIntensity={highlighted ? 0.85 : hovered ? 0.45 : 0}
-                roughness={0.55}
-                metalness={0.12}
-              />
-            </mesh>
-            <mesh position={[0, 0.004, 0]} geometry={GEO_JMP_TOP} raycast={NO_RAYCAST}>
-              <meshBasicMaterial color={highlighted ? '#f8fafc' : '#e2e8f0'} />
-            </mesh>
-          </group>
-        ) : (
-          <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={GEO_JMP_RING} raycast={NO_RAYCAST}>
-            <meshBasicMaterial color={highlighted ? '#22d3ee' : hovered ? '#facc15' : '#94a3b8'} side={2} />
-          </mesh>
-        )}
-      </group>
-
-      {showLabels && !hovered && !highlighted && (
-        <BadgeSprite
-          text={`${id}${inserted ? '●' : '○'}`}
-          position={[0, 0.016, 0]}
-          height={0.0094}
-          bg={inserted ? 'rgba(15, 23, 42, 0.94)' : 'rgba(15, 23, 42, 0.88)'}
-          fg={inserted ? '#f8fafc' : '#e2e8f0'}
-          border={inserted ? '#38bdf8' : '#64748b'}
-          depthTest={true}
-        />
-      )}
-
-      {(hovered || highlighted) && (
-        <Html position={[0, 0.022, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
-          <div
-            className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold whitespace-nowrap border pointer-events-none select-none shadow-sm leading-none ${
-              highlighted
-                ? 'bg-cyan-400 text-slate-950 border-cyan-100 ring-2 ring-cyan-300/70'
-                : inserted
-                ? 'bg-slate-800 text-sky-300 border-sky-400'
-                : 'bg-slate-900 text-slate-300 border-slate-500'
-            }`}
-          >
-            {id} {inserted ? '● FERMÉ' : '○ OUVERT'}
-          </div>
-        </Html>
-      )}
-    </group>
-  );
-});
-
 function ModuleMCM1({
   instrumentId = 'module_mcm1',
   jumpers = {},
@@ -462,6 +358,8 @@ function ModuleMCM1({
   onHoverTerminal,
   showLabels = false,
   powerOn = false,
+  simulationActive = false,
+  wires = [],
   showCurrentFlow = false,
   montageId = '',
   onZoomInstrument,
@@ -526,9 +424,9 @@ function ModuleMCM1({
         <meshLambertMaterial color="#18181b" />
       </mesh>
 
-      {/* Top-right Black DIN POWER Socket Housing */}
-      <mesh position={[0.254, 0.028, -0.140]} raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.032, 0.016, 0.028]} />
+      {/* Top-right Black DIN POWER Socket Housing (sized to clear white POWER & +12V silkscreen) */}
+      <mesh position={[0.254, 0.0275, -0.136]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.030, 0.015, 0.020]} />
         <meshLambertMaterial color="#111827" />
       </mesh>
 
@@ -622,6 +520,8 @@ function ModuleMCM1({
           y={0.0252}
           jumpers={jumpers}
           powerOn={powerOn}
+          simulationActive={simulationActive}
+          wires={wires}
           montageId={montageId}
         />
       )}
@@ -643,6 +543,7 @@ function ModuleMCM1({
           onSelectTerminal={onSelectTerminal}
           onHoverTerminal={onHoverTerminal}
           showLabels={showLabels}
+          hideBadge={true}
         />
       ))}
     </group>

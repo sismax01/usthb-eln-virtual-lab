@@ -12,7 +12,7 @@ const INTERSECT = new THREE.Vector3();
 /**
  * Wraps any 3D lab instrument to allow smooth dragging across the white paillasse tabletop
  * when interactionMode === 'move' (or while holding Shift).
- * Binds pointermove, pointerup & Escape to `window` and cleans up drag state on unmount.
+ * Touch-safe: tracks activePointerId, uses passive:false + preventDefault(), and ignores touch hover.
  */
 export default function DraggableInstrument({
   id,
@@ -29,6 +29,7 @@ export default function DraggableInstrument({
   const dragOffset = useRef(new THREE.Vector3());
   const isDraggingRef = useRef(false);
   const hoveredRef = useRef(false);
+  const activePointerIdRef = useRef(null);
 
   const canDrag = interactionMode === 'move';
 
@@ -37,8 +38,10 @@ export default function DraggableInstrument({
     if (!dragging) return undefined;
 
     const handleWindowPointerMove = (e) => {
+      if (activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) return;
+      if (e.cancelable) e.preventDefault();
       const rect = gl.domElement.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return null;
+      if (rect.width <= 0 || rect.height <= 0) return;
       NDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       NDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       RAYCASTER.setFromCamera(NDC, camera);
@@ -54,7 +57,11 @@ export default function DraggableInstrument({
       }
     };
 
-    const endDrag = () => {
+    const endDrag = (e) => {
+      if (e && e.pointerId !== undefined && activePointerIdRef.current !== null && e.pointerId !== activePointerIdRef.current) {
+        return;
+      }
+      activePointerIdRef.current = null;
       isDraggingRef.current = false;
       setDragging(false);
       if (onDragStateChange) onDragStateChange(false);
@@ -65,7 +72,7 @@ export default function DraggableInstrument({
       if (e.key === 'Escape') endDrag();
     };
 
-    window.addEventListener('pointermove', handleWindowPointerMove);
+    window.addEventListener('pointermove', handleWindowPointerMove, { passive: false });
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
     window.addEventListener('keydown', handleKeyDown);
@@ -76,6 +83,7 @@ export default function DraggableInstrument({
       window.removeEventListener('pointercancel', endDrag);
       window.removeEventListener('keydown', handleKeyDown);
       if (isDraggingRef.current) {
+        activePointerIdRef.current = null;
         isDraggingRef.current = false;
         if (onDragStateChange) onDragStateChange(false);
         document.body.style.cursor = 'auto';
@@ -85,10 +93,11 @@ export default function DraggableInstrument({
 
   const handlePointerDown = (e) => {
     if (!canDrag && !e.shiftKey) return;
-    if (e.button !== 0) return;
+    if (e.pointerType !== 'touch' && e.button !== 0) return;
     e.stopPropagation();
 
     if (e.ray.intersectPlane(BENCH_PLANE, INTERSECT)) {
+      activePointerIdRef.current = e.pointerId ?? null;
       dragOffset.current.set(position[0] - INTERSECT.x, 0, position[2] - INTERSECT.z);
       isDraggingRef.current = true;
       setDragging(true);
@@ -102,6 +111,7 @@ export default function DraggableInstrument({
       position={position}
       onPointerDown={handlePointerDown}
       onPointerOver={(e) => {
+        if (e?.pointerType === 'touch') return;
         if (canDrag) {
           e.stopPropagation();
           hoveredRef.current = true;
@@ -109,7 +119,8 @@ export default function DraggableInstrument({
           if (!dragging) document.body.style.cursor = 'grab';
         }
       }}
-      onPointerOut={() => {
+      onPointerOut={(e) => {
+        if (e?.pointerType === 'touch') return;
         setHovered(false);
         if (hoveredRef.current) {
           hoveredRef.current = false;

@@ -11,6 +11,7 @@ import VerificationOverlay from './ui/VerificationOverlay.jsx';
 import MeterZoomHUD from './ui/MeterZoomHUD.jsx';
 import ColorCodeModal from './ui/ColorCodeModal.jsx';
 import ScopeZoomHUD from './ui/ScopeZoomHUD.jsx';
+import MobileNavPad from './ui/MobileNavPad.jsx';
 
 import { INSTRUMENT_LIST, getCatalogSpec, getTerminalPolarity } from './montages/instrumentCatalog.js';
 import { MONTAGES_BY_ID } from './montages/montagesRegistry.js';
@@ -157,6 +158,12 @@ export default function App() {
   const [userPickedColor, setUserPickedColor] = useState(false);
   const [showLabels, setShowLabels] = useState(true);
   const [showCurrentFlow, setShowCurrentFlow] = useState(false);
+  const [showNavPad, setShowNavPad] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 900 : false
+  );
+  const [cameraResetNonce, setCameraResetNonce] = useState(0);
+  const navVelocityRef = useRef({ vx: 0, vz: 0, vZoom: 0 });
+  const wakeNavRef = useRef(null);
 
   const [trainerPositions, setTrainerPositions] = useState(() =>
     MONTAGES_BY_ID.tp1_loi_ohm.getDefaultPositions('default')
@@ -363,7 +370,7 @@ export default function App() {
           }
           if (!practiceMode) {
             if (nextVar !== 'sans_filtre') next[`module_mcm3:${nextVar}`] = true;
-            if (montage.id === 'tp2_pont_graetz') {
+            if (montage.id === 'tp2_pont_graetz' || montage.id === 'tp2_mono_alternance') {
               if (nextVar === 'C1' || nextVar === 'C3') next['module_mcm3:J27'] = true;
               else delete next['module_mcm3:J27'];
             }
@@ -435,7 +442,7 @@ export default function App() {
           ]) {
             if (k !== jumperKey) next[k] = false;
           }
-          if (!practiceMode && montage.id === 'tp2_pont_graetz') {
+          if (!practiceMode && (montage.id === 'tp2_pont_graetz' || montage.id === 'tp2_mono_alternance')) {
             const cap = jumperKey.split(':')[1];
             if (cap === 'C1' || cap === 'C3') next['module_mcm3:J27'] = true;
           }
@@ -530,13 +537,15 @@ export default function App() {
     for (const j of req) nextJumpers[j] = true;
     setJumpers(nextJumpers);
     setSourceVoltage((prev) => (prev > 0 ? prev : montage.targetVoltage || 12));
+    setTheveninOpenCircuit(false);
     setManualCalibre(false);
     setCustomCalibres({});
     setPowerOn(true);
     setSelectedTerminal(null);
     setHoveredWireId(null);
     setVerificationResult(null);
-  }, [montage, variant, practiceMode]);
+    if (!isDesktop) setSidebarOpen(false);
+  }, [montage, variant, practiceMode, isDesktop]);
 
   const handleClearWires = useCallback(() => {
     setActiveWires([]);
@@ -554,6 +563,7 @@ export default function App() {
 
   const handleResetPositions = useCallback(() => {
     setCameraFocus('center');
+    setCameraResetNonce((n) => n + 1);
     if (activeTab === 'trainer') {
       setTrainerPositions(montage.getDefaultPositions(variant));
     } else {
@@ -859,35 +869,50 @@ export default function App() {
   const activePowerOn = activeTab === 'trainer' ? powerOn : sandboxPowerOn;
   const focusedMeterStatus = focusedMeterId ? activeSimulation.meterStatuses?.[focusedMeterId] : null;
   const focusedBase = focusedMeterId ? focusedMeterId.split('#')[0] : null;
+  const currentFlowInfo = useMemo(() => {
+    if (!showCurrentFlow || (activeTab === 'trainer' && practiceMode)) return null;
+    return describeCurrentFlow({
+      montageId: activeTab === 'trainer' ? montageId : '',
+      jumpers: activeJumpers,
+      powerOn: activePowerOn,
+      simulationActive: Boolean(activeSimulation?.active),
+      activeInstrumentIds,
+    });
+  }, [showCurrentFlow, activeTab, practiceMode, montageId, activeJumpers, activePowerOn, activeSimulation?.active, activeInstrumentIds]);
 
   return (
-    <div className="relative flex w-screen h-dvh overflow-hidden bg-slate-950">
+    <div className="flex flex-col w-screen h-dvh overflow-hidden bg-slate-950">
+      <TopBar
+        activeTab={activeTab}
+        onChangeTab={(t) => {
+          setActiveTab(t);
+          setSelectedTerminal(null);
+          setFocusedMeterId(null);
+          setShowColorCodeModal(false);
+          setHighlightedTerminals([]);
+          setHighlightedJumper(null);
+        }}
+        montage={montage}
+        variant={variant}
+        onChangeVariant={handleChangeVariant}
+        onOpenSelector={() => setShowEntrySelector(true)}
+        cameraMode={cameraMode}
+        onChangeCameraMode={setCameraMode}
+        sidebarOpen={sidebarOpen}
+        onToggleSidebar={() => setSidebarOpen((o) => !o)}
+      />
+
+      <div className="relative flex flex-1 min-h-0 overflow-hidden">
       <main className="relative flex-1 min-w-0 h-full overflow-hidden">
-        <TopBar
-          activeTab={activeTab}
-          onChangeTab={(t) => {
-            setActiveTab(t);
-            setSelectedTerminal(null);
-            setFocusedMeterId(null);
-            setShowColorCodeModal(false);
-            setHighlightedTerminals([]);
-            setHighlightedJumper(null);
-          }}
-          montage={montage}
-          variant={variant}
-          onChangeVariant={handleChangeVariant}
-          onOpenSelector={() => setShowEntrySelector(true)}
-          cameraMode={cameraMode}
-          onChangeCameraMode={setCameraMode}
-          sidebarOpen={sidebarOpen}
-          onToggleSidebar={() => setSidebarOpen((o) => !o)}
-        />
 
         <SceneErrorBoundary>
         <LabScene
           cameraMode={cameraMode}
           cameraFocus={cameraFocus}
+          cameraResetNonce={cameraResetNonce}
           focusedMeterId={focusedMeterId}
+          navVelocityRef={navVelocityRef}
+          wakeNavRef={wakeNavRef}
           onZoomInstrument={(id) =>
             setFocusedMeterId((prev) => (prev === id ? null : id))
           }
@@ -970,7 +995,7 @@ export default function App() {
           focusedBase === 'module_mcm3' ||
           focusedBase === 'platine_transistor') &&
           !verificationResult && (
-            <div className="absolute top-[60px] left-3 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/95 border border-emerald-500/40 shadow-lg text-xs text-slate-100">
+            <div className="absolute top-2.5 left-3 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/95 border border-emerald-500/40 shadow-lg text-xs text-slate-100">
               <span className="font-semibold text-emerald-300">
                 Zoom {focusedBase === 'module_mcm1' ? 'MCM1' : focusedBase === 'module_mcm3' ? 'MCM3' : 'Platine BJT'}
               </span>
@@ -984,36 +1009,42 @@ export default function App() {
             </div>
           )}
 
-        {showCurrentFlow && !(activeTab === 'trainer' && practiceMode) && !verificationResult && (() => {
-          const info = describeCurrentFlow({
-            montageId: activeTab === 'trainer' ? montageId : '',
-            jumpers: activeJumpers,
-            powerOn: activePowerOn,
-            activeInstrumentIds,
-          });
-          const borderCls =
-            info.status === 'blocked'
-              ? 'border-red-500/60 text-red-200'
-              : info.status === 'flowing'
-                ? 'border-emerald-400/50 text-emerald-100'
-                : 'border-amber-400/45 text-amber-100';
-          const badgeCls =
-            info.status === 'blocked'
-              ? 'bg-red-500/20 text-red-300'
-              : info.status === 'flowing'
-                ? 'bg-emerald-500/20 text-emerald-300'
-                : 'bg-amber-500/20 text-amber-300';
-          return (
-            <div
-              className={`pointer-events-none absolute bottom-[68px] left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-950/95 border shadow-lg text-[11px] leading-snug max-w-[calc(100%-24px)] sm:max-w-[700px] ${borderCls}`}
+        {currentFlowInfo && !verificationResult && (
+          <div
+            className={`pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-950/95 border shadow-lg text-[11px] leading-snug max-w-[calc(100%-20px)] sm:max-w-[700px] ${
+              currentFlowInfo.status === 'blocked'
+                ? 'border-red-500/60 text-red-200'
+                : currentFlowInfo.status === 'flowing'
+                  ? 'border-emerald-400/50 text-emerald-100'
+                  : 'border-amber-400/45 text-amber-100'
+            }`}
+          >
+            <span
+              className={`px-1.5 py-0.5 rounded-md font-bold shrink-0 ${
+                currentFlowInfo.status === 'blocked'
+                  ? 'bg-red-500/20 text-red-300'
+                  : currentFlowInfo.status === 'flowing'
+                    ? 'bg-emerald-500/20 text-emerald-300'
+                    : 'bg-amber-500/20 text-amber-300'
+              }`}
             >
-              <span className={`px-1.5 py-0.5 rounded-md font-bold shrink-0 ${badgeCls}`}>
-                {info.status === 'blocked' ? '⛔ Bloqué' : '⚡ Courant'}
-              </span>
-              <span className="font-medium">{info.text}</span>
-            </div>
-          );
-        })()}
+              {currentFlowInfo.status === 'blocked' ? '⛔ Bloqué' : '⚡ Courant'}
+            </span>
+            <span className="font-medium">{currentFlowInfo.text}</span>
+          </div>
+        )}
+
+        {showNavPad && !verificationResult && !focusedMeterId && (
+          <MobileNavPad
+            navVelocityRef={navVelocityRef}
+            onWakeNav={() => wakeNavRef.current && wakeNavRef.current()}
+            onResetCenter={() => {
+              setCameraFocus('center');
+              setCameraResetNonce((n) => n + 1);
+            }}
+            hasSelectedTerminal={Boolean(selectedTerminal)}
+          />
+        )}
 
         <BottomToolDock
           interactionMode={interactionMode}
@@ -1026,6 +1057,8 @@ export default function App() {
           onToggleLabels={() => setShowLabels((s) => !s)}
           showCurrentFlow={activeTab === 'trainer' && practiceMode ? false : showCurrentFlow}
           onToggleCurrentFlow={() => setShowCurrentFlow((s) => !s)}
+          showNavPad={showNavPad}
+          onToggleNavPad={() => setShowNavPad((v) => !v)}
           practiceMode={activeTab === 'trainer' && practiceMode}
           onClearWires={handleClearWires}
           onResetPositions={handleResetPositions}
@@ -1102,7 +1135,7 @@ export default function App() {
               onChangeBaseCurrentUa={setBaseCurrentUa}
               gbfAmplitudeMv={gbfAmplitudeMv}
               onChangeGbfAmplitudeMv={setGbfAmplitudeMv}
-              onOpenColorCode={() => setShowColorCodeModal(true)}
+              onOpenColorCode={() => { setShowColorCodeModal(true); if (!isDesktop) setSidebarOpen(false); }}
               manualCalibre={manualCalibre}
               onToggleManualCalibre={handleToggleManualCalibre}
               focusedMeterId={focusedMeterId}
@@ -1130,6 +1163,8 @@ export default function App() {
           )}
         </div>
       )}
+
+      </div>
 
       <ColorCodeModal
         open={showColorCodeModal}

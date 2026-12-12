@@ -53,8 +53,8 @@ export default function ScopeZoomHUD({
   const ch2Coupling = scopeSettings.ch2Coupling || 'DC';
 
   return (
-    <div className="pointer-events-none absolute top-16 sm:top-14 left-3 z-20 w-[calc(100%-1.5rem)] max-w-[390px]">
-      <div className="pointer-events-auto max-h-[calc(100dvh-10rem)] overflow-y-auto rounded-2xl bg-slate-950/95 border border-emerald-500/50 shadow-2xl p-3 text-slate-100 space-y-2.5">
+    <div className="pointer-events-none absolute top-2 sm:top-3 left-2.5 sm:left-3 z-20 w-[calc(100%-1.25rem)] max-w-[390px]">
+      <div className="pointer-events-auto max-h-[calc(100dvh-8.5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/95 border border-emerald-500/50 shadow-2xl p-3 text-slate-100 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Activity className="w-4 h-4 text-emerald-400 shrink-0" />

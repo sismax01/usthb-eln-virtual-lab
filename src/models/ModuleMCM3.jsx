@@ -1,19 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
-import { Html } from '@react-three/drei';
 import TerminalSocket from './TerminalSocket.jsx';
-import { BadgeSprite } from './spriteBadge.jsx';
+import JumperPin from './JumperPin.jsx';
 import BoardCurrentFlow from './BoardCurrentFlow.jsx';
 import { INSTRUMENT_CATALOG } from '../montages/instrumentCatalog.js';
 
 const NO_RAYCAST = () => null;
-const GEO_JMP_HIT = new THREE.BoxGeometry(0.016, 0.016, 0.012);
-const GEO_JMP_PIN = new THREE.CylinderGeometry(0.00085, 0.00085, 0.008, 8);
-const GEO_JMP_CAP = new THREE.BoxGeometry(0.012, 0.0075, 0.006);
-const GEO_JMP_TOP = new THREE.BoxGeometry(0.0095, 0.0009, 0.002);
-const GEO_JMP_RING = new THREE.RingGeometry(0.005, 0.007, 16);
-const MAT_JMP_HIT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
-const MAT_JMP_GOLD = new THREE.MeshStandardMaterial({ color: '#eab308', metalness: 0.85, roughness: 0.25 });
 
 /**
  * Generates crisp 2560×1536 Elettronica Veneta MCM3 PCB silkscreen matching mcm3_real.jpg:
@@ -308,8 +300,8 @@ function createMCM3Texture() {
   silk('J30', 0.226, -0.040, 17, '#fef08a');
   silk('J31', 0.252, -0.040, 17, '#fef08a');
   silk('R2 1k', 0.197, 0.034, 16);
-  silk('R3 4.7k', 0.227, 0.046, 16);
-  silk('R4 10k', 0.278, 0.010, 16);
+  silk('R3 10k', 0.227, 0.046, 16);
+  silk('R4 2.2k', 0.278, 0.010, 16);
   silk('RV2', 0.266, 0.074, 18);
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -373,100 +365,6 @@ function CapElectrolytic3D({ position, radius = 0.0065, height = 0.014 }) {
   );
 }
 
-const MCM3Jumper = React.memo(function MCM3Jumper({ id, silkLabel, label, position, orientation = 'H', inserted, highlighted, onToggle, showLabels }) {
-  const [hovered, setHovered] = useState(false);
-  const hoveredRef = useRef(false);
-  useEffect(() => () => {
-    if (hoveredRef.current) {
-      hoveredRef.current = false;
-      document.body.style.cursor = 'auto';
-    }
-  }, []);
-  const rotY = orientation === 'V' ? Math.PI / 2 : 0;
-  const displayId = silkLabel ? `${silkLabel}/${id}` : id;
-
-  return (
-    <group position={position}>
-      <group rotation={[0, rotY, 0]}>
-        <mesh
-          position={[0, 0.005, 0]}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (e.shiftKey || e.delta > 4) return;
-            if (onToggle) onToggle();
-          }}
-          onPointerOver={(e) => {
-            e.stopPropagation();
-            hoveredRef.current = true;
-            setHovered(true);
-            document.body.style.cursor = 'pointer';
-          }}
-          onPointerOut={(e) => {
-            e.stopPropagation();
-            hoveredRef.current = false;
-            setHovered(false);
-            document.body.style.cursor = 'auto';
-          }}
-          geometry={GEO_JMP_HIT}
-          material={MAT_JMP_HIT}
-        />
-
-        <mesh position={[-0.003, 0.004, 0]} geometry={GEO_JMP_PIN} material={MAT_JMP_GOLD} raycast={NO_RAYCAST} />
-        <mesh position={[0.003, 0.004, 0]} geometry={GEO_JMP_PIN} material={MAT_JMP_GOLD} raycast={NO_RAYCAST} />
-
-        {inserted ? (
-          <group position={[0, 0.0068, 0]}>
-            <mesh geometry={GEO_JMP_CAP} raycast={NO_RAYCAST}>
-              <meshStandardMaterial
-                color={highlighted ? '#22d3ee' : hovered ? '#38bdf8' : '#1e293b'}
-                emissive={highlighted ? '#22d3ee' : hovered ? '#0ea5e9' : '#000000'}
-                emissiveIntensity={highlighted ? 0.85 : hovered ? 0.45 : 0}
-                roughness={0.55}
-                metalness={0.12}
-              />
-            </mesh>
-            <mesh position={[0, 0.004, 0]} geometry={GEO_JMP_TOP} raycast={NO_RAYCAST}>
-              <meshBasicMaterial color={highlighted ? '#f8fafc' : '#e2e8f0'} />
-            </mesh>
-          </group>
-        ) : (
-          <mesh position={[0, 0.001, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={GEO_JMP_RING} raycast={NO_RAYCAST}>
-            <meshBasicMaterial color={highlighted ? '#22d3ee' : hovered ? '#facc15' : '#94a3b8'} side={2} />
-          </mesh>
-        )}
-      </group>
-
-      {showLabels && !hovered && !highlighted && (
-        <BadgeSprite
-          text={`${displayId}${inserted ? '●' : '○'}`}
-          position={[0, 0.016, 0]}
-          height={0.0094}
-          bg={inserted ? 'rgba(15, 23, 42, 0.94)' : 'rgba(15, 23, 42, 0.88)'}
-          fg={inserted ? '#f8fafc' : '#e2e8f0'}
-          border={inserted ? '#38bdf8' : '#64748b'}
-          depthTest={true}
-        />
-      )}
-
-      {(hovered || highlighted) && (
-        <Html position={[0, 0.022, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
-          <div
-            className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold whitespace-nowrap border pointer-events-none select-none shadow-sm leading-none ${
-              highlighted
-                ? 'bg-cyan-400 text-slate-950 border-cyan-100 ring-2 ring-cyan-300/70'
-                : inserted
-                ? 'bg-slate-800 text-sky-300 border-sky-400'
-                : 'bg-slate-900 text-slate-300 border-slate-500'
-            }`}
-          >
-            {displayId} {inserted ? '● FERMÉ' : '○ OUVERT'}
-          </div>
-        </Html>
-      )}
-    </group>
-  );
-});
-
 function ModuleMCM3({
   instrumentId = 'module_mcm3',
   jumpers = {},
@@ -478,6 +376,8 @@ function ModuleMCM3({
   onHoverTerminal,
   showLabels = false,
   powerOn = false,
+  simulationActive = false,
+  wires = [],
   showCurrentFlow = false,
   montageId = '',
   onZoomInstrument,
@@ -597,10 +497,10 @@ function ModuleMCM3({
         <PowerResistor3D position={[0, 0, 0]} bodyColor="#475569" bands={['#92400e', '#111827', '#dc2626', '#eab308']} />
       </group>
       <group position={[0.240, 0.026, 0.004]} rotation={[0, Math.PI / 2, 0]}>
-        <PowerResistor3D position={[0, 0, 0]} bodyColor="#d6b478" bands={['#eab308', '#7e22ce', '#dc2626', '#eab308']} />
+        <PowerResistor3D position={[0, 0, 0]} bodyColor="#d6b478" bands={['#92400e', '#111827', '#f97316', '#eab308']} />
       </group>
       <group position={[0.266, 0.026, -0.006]} rotation={[0, Math.PI / 2, 0]}>
-        <PowerResistor3D position={[0, 0, 0]} bodyColor="#475569" bands={['#92400e', '#111827', '#f97316', '#eab308']} />
+        <PowerResistor3D position={[0, 0, 0]} bodyColor="#475569" bands={['#dc2626', '#dc2626', '#dc2626', '#eab308']} />
       </group>
       <group position={[0.266, 0.027, 0.038]}>
         <mesh raycast={NO_RAYCAST}>
@@ -621,7 +521,7 @@ function ModuleMCM3({
       {spec.jumpers.map((j) => {
         const key = `${instrumentId}:${j.id}`;
         return (
-          <MCM3Jumper
+          <JumperPin
             key={j.id}
             id={j.id}
             silkLabel={j.silkLabel}
@@ -643,6 +543,8 @@ function ModuleMCM3({
           y={0.0252}
           jumpers={jumpers}
           powerOn={powerOn}
+          simulationActive={simulationActive}
+          wires={wires}
           montageId={montageId}
         />
       )}
@@ -664,6 +566,7 @@ function ModuleMCM3({
           onSelectTerminal={onSelectTerminal}
           onHoverTerminal={onHoverTerminal}
           showLabels={showLabels}
+          hideBadge={true}
         />
       ))}
     </group>

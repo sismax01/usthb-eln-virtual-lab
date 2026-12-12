@@ -76,11 +76,11 @@ export default function ColorCodeModal({ open, practiceMode = false, onClose }) 
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-2.5 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-3xl rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden my-auto"
+        className="w-full max-w-3xl max-h-[92dvh] flex flex-col rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between px-4 py-3 bg-slate-950 border-b border-slate-800">
@@ -100,7 +100,7 @@ export default function ColorCodeModal({ open, practiceMode = false, onClose }) 
           </button>
         </div>
 
-        <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="p-3.5 sm:p-4 grid grid-cols-1 md:grid-cols-2 gap-4 overflow-y-auto overscroll-contain">
           {/* Interactive 4-Band Decoder */}
           <div className="space-y-3">
             {/* Live SVG Resistor Preview */}

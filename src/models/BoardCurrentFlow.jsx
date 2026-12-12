@@ -1,24 +1,21 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
 const NO_RAYCAST = () => null;
 
-// Fixed upper-bound capacities so InstancedMeshes never remount GPU buffers on jumper toggles
+// Fixed upper-bound capacities so InstancedMeshes never remount GPU buffers
 const MAX_RIBBONS = 64;
 const MAX_BEADS = 128;
 
-// Shared geometries/materials for zero-allocation rendering (2 InstancedMesh draw calls total!)
-// 1. Glowing 3.8mm-wide flat 3D ribbon strips (replaces 1px WebGL lineSegments on Windows DirectX/ANGLE)
+// Shared geometries/materials (2 InstancedMesh draw calls total!)
 const RIBBON_GEO = new THREE.PlaneGeometry(1, 0.0038);
 RIBBON_GEO.rotateX(-Math.PI / 2);
 
-// 2. Bold directional current arrows (readable even at full-board zoom)
 const BEAD_GEO = new THREE.ConeGeometry(0.0052, 0.014, 6);
-// Rotate cone so its tip points along +Z by default (matches yaw = atan2(dx, dz))
 BEAD_GEO.rotateX(Math.PI / 2);
 
-const BLOCKED_RING_GEO = new THREE.RingGeometry(0.0078, 0.0124, 20);
+const BLOCKED_RING_GEO = new THREE.RingGeometry(0.0085, 0.0135, 22);
 const BLOCKED_RING_MAT = new THREE.MeshBasicMaterial({
   color: '#ef4444',
   side: THREE.DoubleSide,
@@ -44,10 +41,6 @@ function defaultPrefixForBoard(boardType) {
   return '';
 }
 
-/**
- * Resolves whether jumper `id` (e.g. 'J14', 'C5') is closed in `jumpers`.
- * Supports prefixed keys (`module_mcm3:J14`, `module_mcm3#2:C5`) and bare keys (`J14`).
- */
 function makeJumperChecker(jumpers = {}, boardType = '', instrumentId = '') {
   const prefix = instrumentId || defaultPrefixForBoard(boardType);
   return (id) => {
@@ -64,34 +57,46 @@ function makeJumperChecker(jumpers = {}, boardType = '', instrumentId = '') {
   };
 }
 
-function pushFilterCapBranches(paths, j, isFullBridge) {
-  if (j('C1')) {
-    paths.push({ pts: [[0.082, -0.074], [0.082, 0.014]], color: COLOR_DC, speed: 0.65, scale: 0.88 });
-    if (isFullBridge && j('J27')) {
-      paths.push({ pts: [[0.082, 0.014], [0.130, 0.014], [0.130, 0.058]], color: COLOR_GND, speed: 0.65, scale: 0.85 });
-    }
+function hasWireOn(wires = [], term) {
+  return wires.some((w) => w.from === term || w.to === term);
+}
+
+/**
+ * Filter capacitor branches: show AC ripple charge/discharge oscillation (ac: true)
+ * rather than fake steady DC current flowing through a capacitor!
+ * C1 & C3 require J27 closed to complete their return to the bottom rail.
+ */
+function pushFilterCapBranches(paths, j) {
+  if (j('C1') && j('J27')) {
+    paths.push({ pts: [[0.082, -0.074], [0.082, 0.014]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
+    paths.push({ pts: [[0.082, 0.014], [0.130, 0.014], [0.130, 0.058]], color: COLOR_GND, ac: true, speed: 0.55, scale: 0.7 });
   }
   if (j('C2')) {
-    paths.push({ pts: [[0.082, 0.014], [0.082, 0.058]], color: COLOR_DC, speed: 0.65, scale: 0.88 });
+    paths.push({ pts: [[0.082, 0.014], [0.082, 0.058]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
   }
-  if (j('C3')) {
-    paths.push({ pts: [[0.114, -0.074], [0.114, 0.014]], color: COLOR_DC, speed: 0.65, scale: 0.88 });
-    if (isFullBridge && j('J27')) {
-      paths.push({ pts: [[0.114, 0.014], [0.130, 0.014], [0.130, 0.058]], color: COLOR_GND, speed: 0.65, scale: 0.85 });
-    }
+  if (j('C3') && j('J27')) {
+    paths.push({ pts: [[0.114, -0.074], [0.114, 0.014]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
+    paths.push({ pts: [[0.114, 0.014], [0.130, 0.014], [0.130, 0.058]], color: COLOR_GND, ac: true, speed: 0.55, scale: 0.7 });
   }
   if (j('C4')) {
-    paths.push({ pts: [[0.114, 0.014], [0.114, 0.058]], color: COLOR_DC, speed: 0.65, scale: 0.88 });
+    paths.push({ pts: [[0.114, 0.014], [0.114, 0.058]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
   }
   if (j('C5')) {
-    paths.push({ pts: [[0.146, -0.074], [0.146, 0.058]], color: COLOR_DC, speed: 0.65, scale: 0.88 });
+    paths.push({ pts: [[0.146, -0.074], [0.146, 0.058]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
   }
 }
 
-function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = '', halfCycle = 0) {
+/**
+ * Builds active trace paths + blocked jumper rings.
+ * For Pont de Graetz, each path is tagged with `cycleMask`:
+ *   0 = always active (both half-cycles), 1 = Alternance + only, 2 = Alternance - only.
+ * This lets us switch Graetz half-cycles inside the animation tick with ZERO React re-renders!
+ */
+function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = '', wires = [], isEnergized = false) {
   const j = makeJumperChecker(jumpers, boardType, instrumentId);
-  const paths = [];   // { pts: [[x,z],...], color, ac?: bool, speed?: number, scale?: number }
-  const blocked = []; // [[x,z], ...] open jumpers blocking an energized branch
+  const paths = [];
+  const blocked = [];
+  const prefix = instrumentId || defaultPrefixForBoard(boardType);
 
   if (boardType === 'mcm1') {
     const isCircuitsII = montageId === 'tp1_superposition';
@@ -99,59 +104,67 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
     const showC3 = !isCircuitsII || j('J38') || j('J40') || j('J41');
 
     if (showC2) {
-      paths.push({ pts: [[-0.212, 0.018], [-0.212, 0.044]], color: COLOR_FEED });
-      if (j('J30')) {
-        paths.push({ pts: [[-0.212, 0.044], [-0.212, 0.122]], color: COLOR_FEED });
-        paths.push({ pts: [[-0.212, 0.122], [-0.212, 0.144], [-0.155, 0.144]], color: COLOR_GND });
-        paths.push({ pts: [[-0.200, 0.096], [-0.172, 0.096], [-0.172, 0.068], [-0.145, 0.068]], color: COLOR_FEED });
-        if (j('J32')) {
-          paths.push({ pts: [[-0.145, 0.068], [-0.118, 0.068], [-0.118, 0.018]], color: COLOR_FEED });
-        } else {
-          blocked.push([-0.145, 0.068]);
-        }
-      } else if (isCircuitsII && !j('J31')) {
-        blocked.push([-0.212, 0.044]);
+      if (!j('J30') && !j('J31') && isCircuitsII) {
+        blocked.push([-0.212, 0.044], [-0.156, 0.036]);
+      }
+      if (j('J30') && !j('J32')) {
+        blocked.push([-0.145, 0.068]);
+      }
+      if ((j('J31') || (j('J30') && j('J32'))) && !j('J34') && !j('J36')) {
+        blocked.push([-0.034, 0.034]);
       }
 
-      if (j('J31')) {
-        paths.push({ pts: [[-0.156, 0.018], [-0.156, 0.048], [-0.118, 0.048], [-0.118, 0.018]], color: COLOR_FEED });
-      } else if (isCircuitsII && !j('J30')) {
-        blocked.push([-0.156, 0.036]);
-      }
-
-      const feed45 = j('J31') || (j('J30') && j('J32'));
-      if (feed45) {
-        if (j('J33')) {
-          paths.push({ pts: [[-0.118, 0.018], [-0.118, 0.046], [-0.070, 0.046], [-0.070, 0.018]], color: COLOR_FEED });
-        } else {
-          paths.push({ pts: [[-0.118, 0.018], [-0.070, 0.018]], color: COLOR_FEED });
-        }
-        paths.push({ pts: [[-0.070, 0.018], [0.008, 0.018]], color: COLOR_FEED });
-
-        let hasLoad = false;
-        if (j('J34')) {
-          hasLoad = true;
-          paths.push({ pts: [[-0.034, 0.018], [-0.034, 0.112]], color: COLOR_FEED });
-        } else {
-          blocked.push([-0.034, 0.034]);
-        }
-        if (j('J36')) {
-          hasLoad = true;
-          paths.push({ pts: [[0.008, 0.018], [0.008, 0.112]], color: COLOR_FEED });
-        }
-        if (hasLoad) {
-          paths.push({ pts: [[0.008, 0.112], [-0.014, 0.112], [-0.014, 0.144]], color: COLOR_GND });
-          if (j('J37')) {
-            paths.push({ pts: [[0.008, 0.112], [0.016, 0.112], [0.016, 0.144]], color: COLOR_GND });
+      if (isEnergized) {
+        paths.push({ pts: [[-0.212, 0.018], [-0.212, 0.044]], color: COLOR_FEED });
+        if (j('J30')) {
+          paths.push({ pts: [[-0.212, 0.044], [-0.212, 0.122]], color: COLOR_FEED });
+          paths.push({ pts: [[-0.212, 0.122], [-0.212, 0.144], [-0.155, 0.144]], color: COLOR_GND });
+          paths.push({ pts: [[-0.200, 0.096], [-0.172, 0.096], [-0.172, 0.068], [-0.145, 0.068]], color: COLOR_FEED });
+          if (j('J32')) {
+            paths.push({ pts: [[-0.145, 0.068], [-0.118, 0.068], [-0.118, 0.018]], color: COLOR_FEED });
           }
-          paths.push({ pts: [[0.016, 0.144], [-0.155, 0.144]], color: COLOR_GND });
+        }
+        if (j('J31')) {
+          paths.push({ pts: [[-0.156, 0.018], [-0.156, 0.048], [-0.118, 0.048], [-0.118, 0.018]], color: COLOR_FEED });
+        }
+
+        const feed45 = j('J31') || (j('J30') && j('J32'));
+        const hasExt45_46 = hasWireOn(wires, `${prefix}:45`) && hasWireOn(wires, `${prefix}:46`);
+        if (feed45 && (j('J33') || hasExt45_46)) {
+          if (j('J33')) {
+            paths.push({ pts: [[-0.118, 0.018], [-0.118, 0.046], [-0.070, 0.046], [-0.070, 0.018]], color: COLOR_FEED });
+          }
+          paths.push({ pts: [[-0.070, 0.018], [0.008, 0.018]], color: COLOR_FEED });
+
+          let hasLoad = false;
+          if (j('J34')) {
+            hasLoad = true;
+            paths.push({ pts: [[-0.034, 0.018], [-0.034, 0.112]], color: COLOR_FEED });
+          }
+          if (j('J36')) {
+            hasLoad = true;
+            paths.push({ pts: [[0.008, 0.018], [0.008, 0.112]], color: COLOR_FEED });
+          }
+          if (hasLoad) {
+            paths.push({ pts: [[0.008, 0.112], [-0.014, 0.112], [-0.014, 0.144]], color: COLOR_GND });
+            if (j('J37')) {
+              paths.push({ pts: [[0.008, 0.112], [0.016, 0.112], [0.016, 0.144]], color: COLOR_GND });
+            }
+            paths.push({ pts: [[0.016, 0.144], [-0.155, 0.144]], color: COLOR_GND });
+          }
         }
       }
     }
 
     if (showC3) {
-      const isExternalLoad = montageId === 'tp1_thevenin' || montageId === 'tp1_norton';
-      if (j('J38')) {
+      if (!j('J38')) {
+        blocked.push([0.078, 0.030]);
+      } else if (!j('J40') && !j('J41')) {
+        blocked.push([0.174, 0.038]);
+      }
+
+      if (isEnergized && j('J38') && !j('J39')) {
+        const isExternalLoad = montageId === 'tp1_thevenin' || montageId === 'tp1_norton';
         paths.push({ pts: [[0.078, 0.018], [0.148, 0.018]], color: COLOR_FEED });
         paths.push({ pts: [[0.148, 0.018], [0.200, 0.018]], color: COLOR_GND });
         paths.push({ pts: [[0.078, 0.018], [0.078, 0.052], [0.120, 0.052]], color: COLOR_FEED });
@@ -160,10 +173,7 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
 
         if (j('J40')) {
           paths.push({ pts: [[0.174, 0.038], [0.174, 0.064]], color: COLOR_FEED });
-        } else if (!j('J41')) {
-          blocked.push([0.174, 0.038]);
         }
-
         if (j('J41')) {
           paths.push({
             pts: [
@@ -174,11 +184,10 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
           });
         }
 
-        if ((j('J40') || j('J41')) && (!isExternalLoad || j('J42'))) {
+        const hasExt52_53 = hasWireOn(wires, `${prefix}:52`) && hasWireOn(wires, `${prefix}:53`);
+        if ((j('J40') || j('J41')) && !isExternalLoad && (j('J42') || hasExt52_53)) {
           if (j('J42')) {
             paths.push({ pts: [[0.174, 0.064], [0.146, 0.064], [0.146, 0.104], [0.174, 0.104]], color: COLOR_FEED });
-          } else {
-            paths.push({ pts: [[0.174, 0.064], [0.174, 0.104]], color: COLOR_FEED });
           }
           if (j('J43')) {
             paths.push({ pts: [[0.174, 0.104], [0.206, 0.104], [0.206, 0.148], [0.120, 0.148]], color: COLOR_GND });
@@ -186,91 +195,82 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
             paths.push({ pts: [[0.174, 0.104], [0.174, 0.148], [0.120, 0.148]], color: COLOR_GND });
           }
         }
-      } else {
-        blocked.push([0.078, 0.030]);
       }
     }
   } else if (boardType === 'mcm3') {
     const isZener = montageId === 'tp2_zener_xy';
     if (isZener) {
-      // CCI powered directly by GBF on Borne 1 (Z_A) -> J7 -> Borne 2 -> J12 -> Z1 6V2 -> Borne 4 (Z_C)
-      if (j('J7')) {
+      if (!j('J7')) blocked.push([-0.214, -0.046]);
+      else if (!j('J12')) blocked.push([-0.124, -0.038]);
+
+      if (isEnergized && j('J7') && j('J12')) {
         paths.push({ pts: [[-0.236, -0.074], [-0.236, -0.046], [-0.194, -0.046], [-0.194, -0.074]], color: COLOR_AC, ac: true });
         paths.push({ pts: [[-0.194, -0.074], [-0.124, -0.074]], color: COLOR_AC, ac: true });
-        if (j('J12')) {
-          paths.push({ pts: [[-0.124, -0.074], [-0.124, 0.058]], color: COLOR_DC, ac: true });
-          paths.push({ pts: [[-0.124, 0.058], [-0.236, 0.058]], color: COLOR_GND, ac: true });
-        } else {
-          blocked.push([-0.124, -0.038]);
-        }
-      } else {
-        blocked.push([-0.214, -0.046]);
+        paths.push({ pts: [[-0.124, -0.074], [-0.124, 0.058]], color: COLOR_DC, ac: true });
+        paths.push({ pts: [[-0.124, 0.058], [-0.236, 0.058]], color: COLOR_GND, ac: true });
       }
     } else {
-      // CCII: Rectifiers, Filtering & Loads
       const isFullBridge = j('J14') && j('J15') && j('J16') && j('J17');
       const hasLoad = j('J29') || j('J30') || j('J31');
       const maxRx = j('J31') ? 0.266 : j('J30') ? 0.240 : 0.214;
+      const hasExt7_8 = hasWireOn(wires, `${prefix}:P7`) && hasWireOn(wires, `${prefix}:P8`);
+      const canCross7_8 = j('J28') || hasExt7_8;
 
-      if (isFullBridge) {
-        // Pont de Graetz: smoothly alternates Alternance + (AC1 -> D3/J14 -> load -> D6/J17 -> AC2)
-        // and Alternance - (AC2 -> D5/J16 -> load -> D4/J15 -> AC1)
-        if (halfCycle === 0) {
-          paths.push({ pts: [[-0.044, -0.024], [-0.014, -0.024]], color: COLOR_AC });
-          paths.push({ pts: [[-0.014, -0.024], [-0.014, -0.074]], color: COLOR_DC });
-        } else {
-          paths.push({ pts: [[-0.044, 0.014], [0.018, 0.014]], color: COLOR_AC });
-          paths.push({ pts: [[0.018, 0.014], [0.018, -0.074]], color: COLOR_DC });
-        }
+      if (montageId === 'tp2_pont_graetz' && !isFullBridge) {
+        if (!j('J14')) blocked.push([-0.014, -0.074]);
+        if (!j('J15')) blocked.push([-0.014, 0.058]);
+        if (!j('J16')) blocked.push([0.018, -0.074]);
+        if (!j('J17')) blocked.push([0.018, 0.058]);
+      } else if (!isFullBridge && !j('J14') && !j('J16') && !j('J18')) {
+        blocked.push([-0.014, -0.074]);
+      }
+      if (!hasLoad) blocked.push([0.214, -0.048]);
+      if (!isFullBridge && hasLoad && !j('J20') && !j('J15') && !j('J17')) {
+        blocked.push([0.050, 0.014]);
+      }
+      if ((j('C1') || j('C3')) && !j('J27')) {
+        blocked.push([0.130, 0.036]);
+      }
 
-        const startX = halfCycle === 0 ? -0.014 : 0.018;
-        paths.push({ pts: [[startX, -0.074], [0.114, -0.074]], color: COLOR_DC });
+      if (isEnergized && isFullBridge && hasLoad && canCross7_8) {
+        // Alternance + (cycleMask = 1): AC1 -> D3(J14) -> top rail -> load -> D6(J17) -> AC2
+        paths.push({ pts: [[-0.044, -0.024], [-0.014, -0.024]], color: COLOR_AC, cycleMask: 1 });
+        paths.push({ pts: [[-0.014, -0.024], [-0.014, -0.074], [0.018, -0.074]], color: COLOR_DC, cycleMask: 1 });
+        paths.push({ pts: [[maxRx, 0.058], [0.018, 0.058], [0.018, 0.014], [-0.044, 0.014]], color: COLOR_GND, cycleMask: 1 });
+
+        // Alternance - (cycleMask = 2): AC2 -> D5(J16) -> top rail -> load -> D4(J15) -> AC1
+        paths.push({ pts: [[-0.044, 0.014], [0.018, 0.014]], color: COLOR_AC, cycleMask: 2 });
+        paths.push({ pts: [[0.018, 0.014], [0.018, -0.074]], color: COLOR_DC, cycleMask: 2 });
+        paths.push({ pts: [[maxRx, 0.058], [-0.014, 0.058], [-0.014, -0.024], [-0.044, -0.024]], color: COLOR_GND, cycleMask: 2 });
+
+        // Shared DC rail & load (cycleMask = 0, always flowing in same direction!)
+        paths.push({ pts: [[0.018, -0.074], [0.114, -0.074]], color: COLOR_DC, cycleMask: 0 });
         if (j('J24')) {
-          paths.push({ pts: [[0.114, -0.074], [0.114, -0.046], [0.146, -0.046], [0.146, -0.074]], color: COLOR_DC });
+          paths.push({ pts: [[0.114, -0.074], [0.114, -0.046], [0.146, -0.046], [0.146, -0.074]], color: COLOR_DC, cycleMask: 0 });
         } else {
-          paths.push({ pts: [[0.114, -0.074], [0.146, -0.074]], color: COLOR_DC });
+          paths.push({ pts: [[0.114, -0.074], [0.146, -0.074]], color: COLOR_DC, cycleMask: 0 });
         }
-        paths.push({ pts: [[0.146, -0.074], [0.168, -0.074]], color: COLOR_DC });
+        paths.push({ pts: [[0.146, -0.074], [0.168, -0.074]], color: COLOR_DC, cycleMask: 0 });
 
-        pushFilterCapBranches(paths, j, true);
+        pushFilterCapBranches(paths, j);
 
         if (j('J28')) {
-          paths.push({ pts: [[0.168, -0.074], [0.168, -0.046], [0.208, -0.046], [0.208, -0.074]], color: COLOR_DC });
-        } else {
-          paths.push({ pts: [[0.168, -0.074], [0.208, -0.074]], color: COLOR_DC });
+          paths.push({ pts: [[0.168, -0.074], [0.168, -0.046], [0.208, -0.046], [0.208, -0.074]], color: COLOR_DC, cycleMask: 0 });
         }
-
-        if (j('J29')) paths.push({ pts: [[0.208, -0.074], [0.214, -0.074], [0.214, 0.058]], color: COLOR_DC });
-        if (j('J30')) paths.push({ pts: [[0.208, -0.074], [0.240, -0.074], [0.240, 0.058]], color: COLOR_DC });
-        if (j('J31')) paths.push({ pts: [[0.208, -0.074], [0.266, -0.074], [0.266, 0.058]], color: COLOR_DC });
-        if (!hasLoad) {
-          blocked.push([0.214, -0.048]);
-        } else if (halfCycle === 0) {
-          paths.push({ pts: [[maxRx, 0.058], [0.018, 0.058], [0.018, 0.014], [-0.044, 0.014]], color: COLOR_GND });
-        } else {
-          paths.push({ pts: [[maxRx, 0.058], [-0.014, 0.058], [-0.014, -0.024], [-0.044, -0.024]], color: COLOR_GND });
-        }
-      } else {
-        // Mono-Alternance or partial bridge setup
-        paths.push({ pts: [[-0.044, -0.024], [-0.014, -0.024]], color: COLOR_AC, ac: true });
-        paths.push({ pts: [[-0.044, 0.014], [0.050, 0.014]], color: COLOR_AC, ac: true });
-
+        if (j('J29')) paths.push({ pts: [[0.208, -0.074], [0.214, -0.074], [0.214, 0.058]], color: COLOR_DC, cycleMask: 0 });
+        if (j('J30')) paths.push({ pts: [[0.208, -0.074], [0.240, -0.074], [0.240, 0.058]], color: COLOR_DC, cycleMask: 0 });
+        if (j('J31')) paths.push({ pts: [[0.208, -0.074], [0.266, -0.074], [0.266, 0.058]], color: COLOR_DC, cycleMask: 0 });
+      } else if (isEnergized && !isFullBridge) {
         const hasTopDiode = j('J14') || j('J16') || j('J18');
-        if (j('J14')) paths.push({ pts: [[-0.014, -0.024], [-0.014, -0.074]], color: COLOR_DC });
-        if (j('J16')) paths.push({ pts: [[0.018, 0.014], [0.018, -0.074]], color: COLOR_DC });
-        if (j('J18')) paths.push({ pts: [[0.050, 0.014], [0.050, -0.074]], color: COLOR_DC });
-        if (!hasTopDiode) {
-          blocked.push([-0.014, -0.074]);
-        }
+        const hasReturn = j('J20') || j('J15') || j('J17');
+        if (hasTopDiode && hasLoad && hasReturn && canCross7_8) {
+          paths.push({ pts: [[-0.044, -0.024], [-0.014, -0.024]], color: COLOR_AC, ac: true });
+          paths.push({ pts: [[-0.044, 0.014], [0.050, 0.014]], color: COLOR_AC, ac: true });
 
-        if (montageId === 'tp2_pont_graetz') {
-          if (!j('J14')) blocked.push([-0.014, -0.074]);
-          if (!j('J15')) blocked.push([-0.014, 0.058]);
-          if (!j('J16')) blocked.push([0.018, -0.074]);
-          if (!j('J17')) blocked.push([0.018, 0.058]);
-        }
+          if (j('J14')) paths.push({ pts: [[-0.014, -0.024], [-0.014, -0.074]], color: COLOR_DC });
+          if (j('J16')) paths.push({ pts: [[0.018, 0.014], [0.018, -0.074]], color: COLOR_DC });
+          if (j('J18')) paths.push({ pts: [[0.050, 0.014], [0.050, -0.074]], color: COLOR_DC });
 
-        if (hasTopDiode) {
           const startX = j('J14') ? -0.014 : j('J16') ? 0.018 : 0.050;
           paths.push({ pts: [[startX, -0.074], [0.114, -0.074]], color: COLOR_DC });
           if (j('J24')) {
@@ -280,56 +280,41 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
           }
           paths.push({ pts: [[0.146, -0.074], [0.168, -0.074]], color: COLOR_DC });
 
-          pushFilterCapBranches(paths, j, false);
+          pushFilterCapBranches(paths, j);
 
           if (j('J28')) {
             paths.push({ pts: [[0.168, -0.074], [0.168, -0.046], [0.208, -0.046], [0.208, -0.074]], color: COLOR_DC });
-          } else {
-            paths.push({ pts: [[0.168, -0.074], [0.208, -0.074]], color: COLOR_DC });
           }
-
           if (j('J29')) paths.push({ pts: [[0.208, -0.074], [0.214, -0.074], [0.214, 0.058]], color: COLOR_DC });
           if (j('J30')) paths.push({ pts: [[0.208, -0.074], [0.240, -0.074], [0.240, 0.058]], color: COLOR_DC });
           if (j('J31')) paths.push({ pts: [[0.208, -0.074], [0.266, -0.074], [0.266, 0.058]], color: COLOR_DC });
-          if (!hasLoad) {
-            blocked.push([0.214, -0.048]);
-          } else {
-            const hasReturn = j('J20') || j('J15') || j('J17') || j('J19') || j('J27');
-            if (j('J20')) {
-              paths.push({ pts: [[maxRx, 0.058], [0.130, 0.058], [0.130, 0.014], [0.050, 0.014]], color: COLOR_GND });
-            }
-            if (j('J15')) {
-              paths.push({ pts: [[maxRx, 0.058], [-0.014, 0.058], [-0.014, -0.024]], color: COLOR_GND });
-            }
-            if (j('J17')) {
-              paths.push({ pts: [[maxRx, 0.058], [0.018, 0.058], [0.018, 0.014]], color: COLOR_GND });
-            }
-            if (!hasReturn) {
-              blocked.push([0.050, 0.014]);
-            }
+
+          if (j('J20')) {
+            paths.push({ pts: [[maxRx, 0.058], [0.130, 0.058], [0.130, 0.014], [0.050, 0.014]], color: COLOR_GND });
+          }
+          if (j('J15')) {
+            paths.push({ pts: [[maxRx, 0.058], [-0.014, 0.058], [-0.014, -0.024]], color: COLOR_GND });
+          }
+          if (j('J17')) {
+            paths.push({ pts: [[maxRx, 0.058], [0.018, 0.058], [0.018, 0.014]], color: COLOR_GND });
           }
         }
       }
     }
-  } else if (boardType === 'platine') {
+  } else if (boardType === 'platine' && isEnergized) {
     const isAmp = montageId === 'tp3_amplificateur_ec';
-
     if (isAmp) {
-      // Base polarization divider + IB (Gold)
       paths.push({ pts: [[0.184, -0.104], [-0.094, -0.104], [-0.094, 0.012]], color: COLOR_FEED, speed: 0.65, scale: 0.88 });
       paths.push({ pts: [[-0.094, 0.012], [-0.094, 0.114]], color: COLOR_GND, speed: 0.65, scale: 0.88 });
       paths.push({ pts: [[-0.054, 0.012], [0.008, 0.012], [0.036, 0.012]], color: COLOR_FEED, speed: 0.65, scale: 0.88 });
-      // Collector-Emitter IC (Emerald) through RC & RE
       paths.push({ pts: [[0.184, -0.104], [0.018, -0.104], [0.018, -0.046]], color: COLOR_DC, speed: 1.35, scale: 1.15 });
       paths.push({ pts: [[0.046, -0.012], [0.042, 0.012], [0.046, 0.038]], color: COLOR_DC, speed: 1.35, scale: 1.15 });
       paths.push({ pts: [[0.076, 0.062], [0.076, 0.114], [0.184, 0.114]], color: COLOR_GND, speed: 1.2 });
       paths.push({ pts: [[0.076, 0.114], [-0.094, 0.114]], color: COLOR_GND, speed: 0.9 });
-      // AC Signal path (Violet bidirectional)
       paths.push({ pts: [[-0.148, 0.012], [-0.094, 0.012]], color: COLOR_SIG, ac: true, speed: 1.25 });
       paths.push({ pts: [[0.108, -0.004], [0.184, -0.004]], color: COLOR_SIG, ac: true, speed: 1.35, scale: 1.15 });
       paths.push({ pts: [[0.184, 0.062], [0.184, 0.114]], color: COLOR_SIG, ac: true, speed: 1.2 });
     } else {
-      // TP3 Statique EC: RV -> Base (IB), RC1_TOP -> RC1_OUT -> Collector -> Emitter -> GND
       paths.push({ pts: [[-0.148, -0.104], [-0.148, -0.040]], color: COLOR_FEED, speed: 0.65, scale: 0.88 });
       paths.push({ pts: [[-0.054, 0.012], [0.008, 0.012], [0.036, 0.012]], color: COLOR_FEED, speed: 0.65, scale: 0.88 });
       paths.push({ pts: [[0.018, -0.104], [0.018, -0.046]], color: COLOR_DC, speed: 1.35, scale: 1.15 });
@@ -360,6 +345,7 @@ export function describeCurrentFlow({
   montageId = '',
   jumpers = {},
   powerOn = false,
+  simulationActive = false,
   activeInstrumentIds = [],
 }) {
   const hasMcm3 = activeInstrumentIds.some((id) => id.startsWith('module_mcm3'));
@@ -379,178 +365,97 @@ export function describeCurrentFlow({
     return { status: 'preview', text: 'Ajoutez une carte (MCM1, MCM3 ou Platine BJT) pour visualiser le courant.' };
   }
 
+  if (!powerOn) {
+    return {
+      status: 'preview',
+      text: 'Alim OFF — allumez l’alimentation (et validez le câblage) pour voir circuler le courant.',
+    };
+  }
+
+  if (!simulationActive) {
+    return {
+      status: 'blocked',
+      text: 'Circuit incomplet ou défaut détecté — terminez le câblage (et les pontets) pour que le courant circule.',
+    };
+  }
+
   const j = makeJumperChecker(jumpers, boardType, '');
-  const prefix = powerOn ? '' : 'Aperçu (Alim OFF) · ';
 
   if (boardType === 'mcm3') {
     if (montageId === 'tp2_zener_xy') {
-      if (!j('J7')) {
-        return {
-          status: 'blocked',
-          text: `${prefix}Bloqué à J7 (ouvert) : fermez J7 pour relier la borne 1 (GBF) vers la borne 2 et la diode Zener.`,
-        };
-      }
-      if (!j('J12')) {
-        return {
-          status: 'blocked',
-          text: `${prefix}Bloqué à J12 (ouvert) : fermez J12 pour connecter la diode Zener Z1 (6.2V) au circuit.`,
-        };
-      }
-      return {
-        status: powerOn ? 'flowing' : 'preview',
-        text: `${prefix}GBF 20Vpp → Borne 1 (A) → J7 → Borne 2 → J12 → Zener Z1 (6.2V) → retour Borne 4 (C)`,
-      };
+      if (!j('J7')) return { status: 'blocked', text: 'Bloqué à J7 : fermez J7 pour relier la borne 1 (GBF) vers la Zener.' };
+      if (!j('J12')) return { status: 'blocked', text: 'Bloqué à J12 : fermez J12 pour connecter la diode Zener Z1 (6.2V).' };
+      return { status: 'flowing', text: 'GBF 20Vpp → Borne 1 (A) → J7 → Borne 2 → J12 → Zener Z1 (6.2V) → retour Borne 4 (C)' };
     }
 
     const loadNames = [];
     if (j('J29')) loadNames.push('R2 1k (J29)');
-    if (j('J30')) loadNames.push('R3 4.7k (J30)');
-    if (j('J31')) loadNames.push('R4 10k (J31)');
+    if (j('J30')) loadNames.push('R3 10k (J30)');
+    if (j('J31')) loadNames.push('R4 2.2k (J31)');
     const loadLabel = loadNames.length ? loadNames.join(' + ') : null;
 
     const filterCaps = [];
-    if (j('C1')) filterCaps.push('C1 10µF');
+    if (j('C1') && j('J27')) filterCaps.push('C1 10µF');
     if (j('C2')) filterCaps.push('C2 47µF');
-    if (j('C3')) filterCaps.push('C3 100µF');
+    if (j('C3') && j('J27')) filterCaps.push('C3 100µF');
     if (j('C4')) filterCaps.push('C4 220µF');
     if (j('C5')) filterCaps.push('C5 470µF');
     const filterNote = filterCaps.length ? ` · Filtrage ${filterCaps.join('+')}` : '';
-
     const bridgeNote = `${j('J24') ? 'J24 shunt L, ' : ''}${j('J28') ? 'J28 shunt 7–8' : 'ampèremètre 7–8'}`;
 
     if (montageId === 'tp2_pont_graetz' || (j('J14') && j('J15') && j('J16') && j('J17'))) {
-      const missingBridge = [];
-      if (!j('J14')) missingBridge.push('J14 (D3)');
-      if (!j('J15')) missingBridge.push('J15 (D4)');
-      if (!j('J16')) missingBridge.push('J16 (D5)');
-      if (!j('J17')) missingBridge.push('J17 (D6)');
-      if (missingBridge.length > 0) {
-        return {
-          status: 'blocked',
-          text: `${prefix}Pont incomplet — fermez ${missingBridge.join(', ')} pour redresser les 2 alternances.`,
-        };
-      }
-      if (!loadLabel) {
-        return {
-          status: 'blocked',
-          text: `${prefix}Bloqué avant la charge : fermez J29 pour relier la résistance R2 (1k) au rail redressé.`,
-        };
-      }
+      if (!loadLabel) return { status: 'blocked', text: 'Bloqué avant la charge : fermez J29 pour relier R2 (1k).' };
       return {
-        status: powerOn ? 'flowing' : 'preview',
-        text: `${prefix}Alt + : 24V~ → D3(J14) → ${loadLabel} → D6(J17)  |  Alt − : 24V~ → D5(J16) → ${loadLabel} → D4(J15) (${bridgeNote}${filterNote})`,
+        status: 'flowing',
+        text: `Alt + : 24V~ → D3(J14) → ${loadLabel} → D6(J17)  |  Alt − : 24V~ → D5(J16) → ${loadLabel} → D4(J15) (${bridgeNote}${filterNote})`,
       };
     }
 
-    // Mono-alternance
-    if (!j('J14') && !j('J16') && !j('J18')) {
-      return {
-        status: 'blocked',
-        text: `${prefix}Bloqué à J14 (ouvert) : fermez J14 pour laisser passer l'alternance positive via D3.`,
-      };
-    }
-    if (!loadLabel) {
-      return {
-        status: 'blocked',
-        text: `${prefix}Bloqué avant la charge : fermez J29 pour connecter R2 (1k) au rail redressé.`,
-      };
-    }
-    if (!j('J20') && !j('J15') && !j('J17')) {
-      return {
-        status: 'blocked',
-        text: `${prefix}Retour bloqué à J20 : fermez J20 pour boucler le retour 0V vers la source 24V~.`,
-      };
-    }
     const topDiode = j('J14') ? 'D3 (J14)' : j('J16') ? 'D5 (J16)' : 'D7 (J18)';
     const retJmp = j('J20') ? 'J20' : j('J17') ? 'J17' : 'J15';
     return {
-      status: powerOn ? 'flowing' : 'preview',
-      text: `${prefix}24V~ → ${topDiode} → rail + (${bridgeNote}) → ${loadLabel} → retour ${retJmp} → 24V~${filterNote}`,
+      status: 'flowing',
+      text: `24V~ → ${topDiode} → rail + (${bridgeNote}) → ${loadLabel || 'charge'} → retour ${retJmp} → 24V~${filterNote}`,
     };
   }
 
   if (boardType === 'mcm1') {
-    const isCircuitsII = montageId === 'tp1_superposition';
-    if (isCircuitsII) {
-      if (!j('J30') && !j('J31')) {
-        return {
-          status: 'blocked',
-          text: `${prefix}Bloqué en entrée : fermez J30 (via RV5 + J32) ou J31 pour amener le +12V vers la borne 45.`,
-        };
-      }
-      if (j('J30') && !j('J32') && !j('J31')) {
-        return {
-          status: 'blocked',
-          text: `${prefix}Bloqué à J32 (ouvert) : fermez J32 pour relier le curseur de RV5 vers la borne 45.`,
-        };
-      }
-      if (!j('J34') && !j('J36')) {
-        return {
-          status: 'blocked',
-          text: `${prefix}Bloqué avant charge : fermez J34 (R15/R17) ou J36 (R16) pour faire circuler le courant.`,
-        };
-      }
+    if (montageId === 'tp1_superposition') {
       const mid45 = j('J33') ? 'J33 (shunt A)' : '45–(A)–46';
       return {
-        status: powerOn ? 'flowing' : 'preview',
-        text: `${prefix}+12V → ${j('J31') ? 'J31' : 'J30→RV5→J32'} → ${mid45} → ${j('J34') ? 'J34(R15)' : ''}${j('J34') && j('J36') ? '+' : ''}${j('J36') ? 'J36(R16)' : ''} → Masse`,
-      };
-    }
-
-    // Circuits III (Loi d'Ohm, Thévenin, Norton)
-    if (!j('J38')) {
-      return {
-        status: 'blocked',
-        text: `${prefix}Bloqué à J38 (ouvert) : fermez J38 pour alimenter le pont R19–R20–R21 depuis le +12V.`,
-      };
-    }
-    if (!j('J40') && !j('J41')) {
-      return {
-        status: 'blocked',
-        text: `${prefix}Bloqué à J40 (ouvert) : fermez J40 pour relier R21 vers la borne 52.`,
+        status: 'flowing',
+        text: `+12V → ${j('J31') ? 'J31' : 'J30→RV5→J32'} → ${mid45} → ${j('J34') ? 'J34(R15)' : ''}${j('J34') && j('J36') ? '+' : ''}${j('J36') ? 'J36(R16)' : ''} → Masse`,
       };
     }
     const feedJmp = j('J40') ? 'J40' : 'J41';
     if (montageId === 'tp1_thevenin') {
-      return {
-        status: powerOn ? 'flowing' : 'preview',
-        text: `${prefix}+12V → J38 → R19–R20–R21 → ${feedJmp} → Borne 52 (A) → Boîtes PSY R4+R3 → Masse 55 (B)`,
-      };
+      return { status: 'flowing', text: `+12V → J38 → R19–R20–R21 → ${feedJmp} → Borne 52 (A) → Boîtes PSY R4+R3 → Masse 55 (B)` };
     }
     if (montageId === 'tp1_norton') {
-      return {
-        status: powerOn ? 'flowing' : 'preview',
-        text: `${prefix}+12V → J38 → R19–R20–R21 → ${feedJmp} → Borne 52 (A) → Ampèremètre IN → Masse 55 (B)`,
-      };
+      return { status: 'flowing', text: `+12V → J38 → R19–R20–R21 → ${feedJmp} → Borne 52 (A) → Ampèremètre IN → Masse 55 (B)` };
     }
     const mid = j('J42') ? 'J42 (shunt A)' : '52–(A)–53';
     const end = j('J43') ? 'J43 (shunt R22)' : 'R22';
-    return {
-      status: powerOn ? 'flowing' : 'preview',
-      text: `${prefix}+12V → J38 → R19–R20–R21 → ${feedJmp} → ${mid} → ${end} → Masse 55`,
-    };
+    return { status: 'flowing', text: `+12V → J38 → R19–R20–R21 → ${feedJmp} → ${mid} → ${end} → Masse 55` };
   }
 
-  // Platine Transistor BJT
   if (montageId === 'tp3_amplificateur_ec') {
     return {
-      status: powerOn ? 'flowing' : 'preview',
-      text: `${prefix}Jaune IB (µA) : Base → E · Vert IC (mA ≈ 100×IB) : +VCC → RC → C–E → RE → GND · Violet AC : GBF → C1 → B → C2 → RL`,
+      status: 'flowing',
+      text: 'Jaune IB (µA) : Base → E · Vert IC (mA ≈ 100×IB) : +VCC → RC → C–E → RE → GND · Violet AC : GBF → C1 → B → C2 → RL',
     };
   }
   return {
-    status: powerOn ? 'flowing' : 'preview',
-    text: `${prefix}Jaune IB (µA) : RV → Base → Émetteur · Vert IC (mA ≈ 100×IB) : +EC → RC → Collecteur–Émetteur → GND`,
+    status: 'flowing',
+    text: 'Jaune IB (µA) : RV → Base → Émetteur · Vert IC (mA ≈ 100×IB) : +EC → RC → Collecteur–Émetteur → GND',
   };
 }
 
 /**
- * Lightweight, 2-draw-call WebGL Current Flow overlay for USTHB motherboards.
- * - Draw call 1: Glowing 3.8mm-wide 3D ribbon strips (visible at full-board zoom on Windows ANGLE).
- * - Draw call 2: Bold directional animated current cones.
- * - Uses fixed upper-bound InstancedMesh capacities + frustumCulled={false} + useLayoutEffect.
- * - Driven by a clean ~30 FPS setInterval when powerOn=true so frameloop="demand" never deadlocks.
- * - Mounted ONLY when showCurrentFlow is ON (0 cost when OFF).
+ * High-performance, physics-accurate 2-draw-call WebGL Current Flow overlay.
+ * - Strictly gated on `powerOn && simulationActive` (zero fake current when OFF or unvalidated).
+ * - Zero React re-renders during Graetz half-cycle switching (toggles instance scales in-place).
+ * - Throttled ~20 FPS tick that auto-pauses when tab is hidden or circuit is not energized.
  */
 function BoardCurrentFlow({
   boardType,
@@ -558,45 +463,33 @@ function BoardCurrentFlow({
   y = 0.0252,
   jumpers = {},
   powerOn = false,
+  simulationActive = false,
+  wires = [],
   montageId = '',
 }) {
   const { invalidate } = useThree();
   const ribbonRef = useRef(null);
   const instRef = useRef(null);
   const phaseRef = useRef(0);
-  const [halfCycle, setHalfCycle] = useState(0);
+  const halfCycleRef = useRef(0);
+  const lastSwitchRef = useRef(0);
 
-  // Detect Pont de Graetz full bridge so we smoothly alternate Alternance + / Alternance - every 2.6s
-  const isGraetzFlow = useMemo(() => {
-    if (boardType !== 'mcm3' || montageId === 'tp2_zener_xy') return false;
-    const j = makeJumperChecker(jumpers, boardType, instrumentId);
-    return j('J14') && j('J15') && j('J16') && j('J17');
-  }, [boardType, jumpers, instrumentId, montageId]);
-
-  useEffect(() => {
-    if (!powerOn || !isGraetzFlow) {
-      setHalfCycle(0);
-      return undefined;
-    }
-    const timer = setInterval(() => {
-      setHalfCycle((c) => (c === 0 ? 1 : 0));
-    }, 2600);
-    return () => clearInterval(timer);
-  }, [powerOn, isGraetzFlow]);
+  const isEnergized = Boolean(powerOn && simulationActive);
 
   const { paths, blocked } = useMemo(
-    () => buildFlowPaths(boardType, jumpers, montageId, instrumentId, halfCycle),
-    [boardType, jumpers, montageId, instrumentId, halfCycle]
+    () => buildFlowPaths(boardType, jumpers, montageId, instrumentId, wires, isEnergized),
+    [boardType, jumpers, montageId, instrumentId, wires, isEnergized]
   );
 
-  // Precompute ribbon segment descriptors + directional bead descriptors
-  const { ribbons, beads } = useMemo(() => {
+  const { ribbons, beads, hasCycleSplit } = useMemo(() => {
     const ribbonList = [];
     const beadList = [];
-    const spacing = 0.046;
+    const spacing = 0.048;
+    let cycleSplit = false;
 
     for (const path of paths) {
-      const { pts, color, ac = false, speed = 1.0, scale = 1.0 } = path;
+      const { pts, color, ac = false, speed = 1.0, scale = 1.0, cycleMask = 0 } = path;
+      if (cycleMask !== 0) cycleSplit = true;
       const segs = [];
       let totalLen = 0;
       for (let i = 0; i < pts.length - 1; i++) {
@@ -613,6 +506,7 @@ function BoardCurrentFlow({
             len: len + 0.0024,
             rotY: -Math.atan2(dz, dx),
             color,
+            cycleMask,
           });
         }
         segs.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], len, start: totalLen });
@@ -630,18 +524,38 @@ function BoardCurrentFlow({
           ac,
           speed,
           scale,
+          cycleMask,
         });
       }
     }
 
-    return { ribbons: ribbonList, beads: beadList };
+    return { ribbons: ribbonList, beads: beadList, hasCycleSplit: cycleSplit };
   }, [paths]);
 
-  // Reusable scratch object (0 GC churn per frame)
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
-  // Write bead matrices ONLY (colors uploaded once per topology change below)
-  const updateBeadMatrices = (phase) => {
+  const updateRibbonMatrices = (activeHalf) => {
+    const mesh = ribbonRef.current;
+    if (!mesh) return;
+    mesh.count = ribbons.length;
+    for (let i = 0; i < ribbons.length; i++) {
+      const r = ribbons[i];
+      const visible = r.cycleMask === 0 || (r.cycleMask === 1 && activeHalf === 0) || (r.cycleMask === 2 && activeHalf === 1);
+      if (visible) {
+        dummy.position.set(r.mx, y + 0.0009, r.mz);
+        dummy.rotation.set(0, r.rotY, 0);
+        dummy.scale.set(r.len, 1, 1);
+      } else {
+        dummy.position.set(0, -10, 0);
+        dummy.scale.set(0, 0, 0);
+      }
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+
+  const updateBeadMatrices = (phase, activeHalf) => {
     const mesh = instRef.current;
     if (!mesh) return;
     mesh.count = beads.length;
@@ -649,6 +563,15 @@ function BoardCurrentFlow({
 
     for (let i = 0; i < beads.length; i++) {
       const b = beads[i];
+      const visible = b.cycleMask === 0 || (b.cycleMask === 1 && activeHalf === 0) || (b.cycleMask === 2 && activeHalf === 1);
+      if (!visible) {
+        dummy.position.set(0, -10, 0);
+        dummy.scale.set(0, 0, 0);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(i, dummy.matrix);
+        continue;
+      }
+
       let t;
       let dirSign = 1;
       if (b.ac) {
@@ -676,93 +599,90 @@ function BoardCurrentFlow({
 
       dummy.position.set(x, y + 0.0024, z);
       dummy.rotation.set(0, yaw, 0);
-      dummy.scale.setScalar(b.scale * (powerOn ? 1.0 : 0.82));
+      dummy.scale.setScalar(b.scale);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }
     mesh.instanceMatrix.needsUpdate = true;
   };
 
-  // Paint thick glowing 3D ribbon strips synchronously before first paint (no origin flash)
+  // Upload static ribbon colors + initial matrices synchronously
   useLayoutEffect(() => {
     const mesh = ribbonRef.current;
     if (!mesh) return;
-    mesh.count = ribbons.length;
     for (let i = 0; i < ribbons.length; i++) {
-      const r = ribbons[i];
-      dummy.position.set(r.mx, y + 0.0009, r.mz);
-      dummy.rotation.set(0, r.rotY, 0);
-      dummy.scale.set(r.len, 1, 1);
-      dummy.updateMatrix();
-      mesh.setMatrixAt(i, dummy.matrix);
-      mesh.setColorAt(i, r.color);
+      mesh.setColorAt(i, ribbons[i].color);
     }
-    mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    updateRibbonMatrices(halfCycleRef.current);
     invalidate();
   }, [ribbons, y, dummy, invalidate]);
 
-  // Upload static bead colors + initial matrices synchronously before first paint
+  // Upload static bead colors + initial matrices synchronously
   useLayoutEffect(() => {
     const mesh = instRef.current;
     if (!mesh) return;
-    mesh.count = beads.length;
     for (let i = 0; i < beads.length; i++) {
       mesh.setColorAt(i, beads[i].color);
     }
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    updateBeadMatrices(phaseRef.current);
+    updateBeadMatrices(phaseRef.current, halfCycleRef.current);
     invalidate();
-  }, [beads, powerOn, y, invalidate]);
+  }, [beads, y, dummy, invalidate]);
 
-  // True ~30 FPS demand-mode ticker (never deadlocks under frameloop="demand"!)
+  // Lightweight ~20 FPS demand-mode ticker with visibility pause & zero-re-render Graetz alternation
   useEffect(() => {
-    if (!powerOn || beads.length === 0) return undefined;
+    if (!isEnergized || beads.length === 0) return undefined;
+    let cancelled = false;
+    let timerId = null;
     let last = performance.now();
-    const id = setInterval(() => {
+    lastSwitchRef.current = last;
+
+    const tick = () => {
+      if (cancelled) return;
       const now = performance.now();
-      const dt = Math.min((now - last) / 1000, 0.05);
+      if (!document.hidden) {
+        const dt = Math.min((now - last) / 1000, 0.08);
+        phaseRef.current = (phaseRef.current + dt * 0.42) % 1000;
+        if (hasCycleSplit && now - lastSwitchRef.current >= 2600) {
+          halfCycleRef.current = halfCycleRef.current === 0 ? 1 : 0;
+          lastSwitchRef.current = now;
+          updateRibbonMatrices(halfCycleRef.current);
+        }
+        updateBeadMatrices(phaseRef.current, halfCycleRef.current);
+        invalidate();
+      }
       last = now;
-      phaseRef.current = (phaseRef.current + dt * 0.42) % 1000;
-      updateBeadMatrices(phaseRef.current);
-      invalidate();
-    }, 33);
-    return () => clearInterval(id);
-  }, [powerOn, beads, y, invalidate]);
+      timerId = setTimeout(tick, 50);
+    };
+
+    timerId = setTimeout(tick, 50);
+    return () => {
+      cancelled = true;
+      if (timerId) clearTimeout(timerId);
+    };
+  }, [isEnergized, beads, ribbons, hasCycleSplit, y, invalidate]);
 
   return (
     <group>
-      {/* Draw call 1: Glowing 3.8mm-wide 3D ribbon strips along every active trace */}
       <instancedMesh
         ref={ribbonRef}
         args={[RIBBON_GEO, null, MAX_RIBBONS]}
         frustumCulled={false}
         raycast={NO_RAYCAST}
       >
-        <meshBasicMaterial
-          color="#ffffff"
-          transparent
-          opacity={powerOn ? 0.82 : 0.42}
-          depthWrite={false}
-        />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.84} depthWrite={false} />
       </instancedMesh>
 
-      {/* Draw call 2: Bold directional current arrows */}
       <instancedMesh
         ref={instRef}
         args={[BEAD_GEO, null, MAX_BEADS]}
         frustumCulled={false}
         raycast={NO_RAYCAST}
       >
-        <meshBasicMaterial
-          color="#ffffff"
-          transparent
-          opacity={powerOn ? 0.98 : 0.62}
-          depthWrite={false}
-        />
+        <meshBasicMaterial color="#ffffff" transparent opacity={0.98} depthWrite={false} />
       </instancedMesh>
 
-      {/* Blocked open-jumper rings (only when a required jumper is actually open) */}
       {blocked.map(([bx, bz], idx) => (
         <mesh
           key={`blk-${idx}`}

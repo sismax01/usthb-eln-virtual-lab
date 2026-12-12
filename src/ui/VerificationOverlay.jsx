@@ -84,7 +84,7 @@ export default function VerificationOverlay({
       )}
 
       {/* Floating feedback card cleanly BELOW TopBar (mobile-safe top-24 sm:top-16) */}
-      <div className="absolute top-24 sm:top-16 left-1/2 -translate-x-1/2 w-[92%] max-w-lg max-h-[calc(100dvh-11rem)] overflow-y-auto pointer-events-auto">
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 w-[94%] max-w-lg max-h-[calc(100dvh-8.5rem)] overflow-y-auto overscroll-contain pointer-events-auto">
         {status === 'valid' && (
           <div className="rounded-2xl bg-emerald-950/95 border-2 border-emerald-400 p-3.5 shadow-2xl text-emerald-50">
             <div className="flex items-start justify-between gap-3">

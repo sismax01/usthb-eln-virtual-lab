@@ -286,6 +286,8 @@ function PlatineTransistor({
   onHoverTerminal,
   showLabels = false,
   powerOn = false,
+  simulationActive = false,
+  wires = [],
   showCurrentFlow = false,
   montageId = '',
   onZoomInstrument,
@@ -394,6 +396,8 @@ function PlatineTransistor({
           instrumentId={instrumentId}
           y={0.0422}
           powerOn={powerOn}
+          simulationActive={simulationActive}
+          wires={wires}
           montageId={montageId}
         />
       )}
