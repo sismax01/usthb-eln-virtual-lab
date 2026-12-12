@@ -5,7 +5,9 @@ import {
   Cable,
   CheckCircle2,
   Circle,
+  Crosshair,
   ExternalLink,
+  Eye,
   Gauge,
   Github,
   GraduationCap,
@@ -20,7 +22,7 @@ import {
   ZoomIn,
 } from 'lucide-react';
 import SchemaCard from './SchemaCard.jsx';
-import { formatTerminalName } from '../montages/instrumentCatalog.js';
+import { formatJumperName, formatTerminalName } from '../montages/instrumentCatalog.js';
 import { formatCalibreLabel } from '../engine/circuitSolver.js';
 
 function getVoltageUnit(montage) {
@@ -42,6 +44,10 @@ export default function ControlSidebar({
   onHoverWire,
   onHoverChecklistStep,
   onHoverChecklistJumper,
+  activeFocusStepId = null,
+  onFocusStep,
+  onLocateWire,
+  onLocateJumper,
   onUnplugWire,
   jumpers,
   onToggleJumper,
@@ -71,6 +77,9 @@ export default function ControlSidebar({
   simulation,
 }) {
   const checklist = validation?.checklist || [];
+  const culpritWireIds = !practiceMode ? validation?.culpritWireIds || [] : [];
+  const culpritJumperIds = !practiceMode ? validation?.culpritJumperIds || [] : [];
+  const culpritWiresList = wires.filter((w) => culpritWireIds.includes(w.id));
   const doneCount = checklist.filter((c) => c.done).length;
   const pct = checklist.length > 0 ? Math.round((doneCount / checklist.length) * 100) : 0;
   const voltageUnit = getVoltageUnit(montage);
@@ -354,7 +363,7 @@ export default function ControlSidebar({
 
         {/* Critical Error Banner (hidden in Mode Examen until Vérifier is clicked) */}
         {!practiceMode && validation?.errors?.length > 0 && (
-          <div className="rounded-lg bg-red-950/80 border border-red-500/60 p-2 space-y-1">
+          <div className="rounded-lg bg-red-950/80 border border-red-500/60 p-2 space-y-1.5">
             {validation.errors.map((err) => (
               <div key={err.code} className="flex items-start gap-1.5 text-[11px] text-red-200">
                 <ShieldAlert className="w-3.5 h-3.5 text-red-400 shrink-0 mt-0.5" />
@@ -363,6 +372,32 @@ export default function ControlSidebar({
                 </div>
               </div>
             ))}
+            {(culpritWiresList.length > 0 || culpritJumperIds.length > 0) && (
+              <div className="flex flex-wrap gap-1 pt-1 border-t border-red-500/30">
+                {culpritWiresList.map((cw) => (
+                  <button
+                    key={cw.id}
+                    type="button"
+                    onClick={() => onLocateWire && onLocateWire(cw)}
+                    className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600/30 hover:bg-red-600/50 border border-red-400/50 text-[10px] font-semibold text-red-100"
+                  >
+                    <Crosshair className="w-3 h-3 text-cyan-300" />
+                    Voir câble
+                  </button>
+                ))}
+                {culpritJumperIds.map((jk) => (
+                  <button
+                    key={jk}
+                    type="button"
+                    onClick={() => onLocateJumper && onLocateJumper(jk)}
+                    className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600/30 hover:bg-red-600/50 border border-red-400/50 text-[10px] font-mono font-semibold text-red-100"
+                  >
+                    <Crosshair className="w-3 h-3 text-cyan-300" />
+                    {formatJumperName(jk)}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -397,15 +432,19 @@ export default function ControlSidebar({
                 style={{ width: `${pct}%` }}
               />
             </div>
+            <p className="text-[10px] text-slate-400">
+              Survole ou touche une étape pour la localiser en 3D.
+            </p>
 
             <ul className="space-y-1 sm:max-h-52 sm:overflow-y-auto pr-0.5">
               {checklist.map((item) => {
                 const isJumper = item.type === 'jumper';
+                const isFocused = activeFocusStepId === item.id;
                 return (
                   <li
                     key={item.id}
-                    role={isJumper ? 'button' : undefined}
-                    tabIndex={isJumper ? 0 : undefined}
+                    role="button"
+                    tabIndex={0}
                     onMouseEnter={() => {
                       if (isJumper) {
                         if (onHoverChecklistJumper) onHoverChecklistJumper(item.jumper);
@@ -414,22 +453,34 @@ export default function ControlSidebar({
                       }
                     }}
                     onMouseLeave={() => {
-                      if (onHoverChecklistStep) onHoverChecklistStep([]);
-                      if (onHoverChecklistJumper) onHoverChecklistJumper(null);
-                    }}
-                    onClick={() => isJumper && onToggleJumper && onToggleJumper(item.jumper)}
-                    onKeyDown={(e) => {
-                      if (isJumper && (e.key === 'Enter' || e.key === ' ')) {
-                        e.preventDefault();
-                        if (onToggleJumper) onToggleJumper(item.jumper);
+                      if (!activeFocusStepId) {
+                        if (onHoverChecklistStep) onHoverChecklistStep([]);
+                        if (onHoverChecklistJumper) onHoverChecklistJumper(null);
                       }
                     }}
-                    className={`flex items-start gap-2 px-2 py-1.5 rounded-lg border text-[11px] transition ${
-                      isJumper ? 'cursor-pointer hover:border-orange-400/70 focus:outline-none focus:ring-1 focus:ring-orange-400' : ''
-                    } ${
-                      item.done
-                        ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200'
-                        : 'bg-slate-950 border-slate-800 text-slate-300'
+                    onClick={() => {
+                      if (isJumper) {
+                        if (onToggleJumper) onToggleJumper(item.jumper);
+                      } else if (onFocusStep) {
+                        onFocusStep(item);
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        if (isJumper) {
+                          if (onToggleJumper) onToggleJumper(item.jumper);
+                        } else if (onFocusStep) {
+                          onFocusStep(item);
+                        }
+                      }
+                    }}
+                    className={`flex items-start gap-2 px-2 py-1.5 rounded-lg border text-[11px] cursor-pointer transition focus:outline-none focus:ring-1 focus:ring-cyan-400 ${
+                      isFocused
+                        ? 'bg-cyan-950/60 border-cyan-400 text-cyan-100'
+                        : item.done
+                        ? 'bg-emerald-950/30 border-emerald-500/40 text-emerald-200 hover:border-emerald-400/70'
+                        : 'bg-slate-950 border-slate-800 text-slate-300 hover:border-cyan-500/60'
                     }`}
                   >
                     {item.done ? (
@@ -438,16 +489,34 @@ export default function ControlSidebar({
                       <Circle className="w-3.5 h-3.5 text-slate-600 shrink-0 mt-0.5" />
                     )}
                     <span className="leading-snug flex-1">{item.label}</span>
-                    {isJumper && (
-                      <span
-                        className={`px-1 py-0.5 rounded text-[9px] font-mono font-bold shrink-0 ${
-                          jumpers?.[item.jumper]
-                            ? 'bg-orange-500 text-slate-950'
-                            : 'bg-slate-800 text-orange-300'
-                        }`}
-                      >
-                        Pontet
-                      </span>
+                    {isJumper ? (
+                      <div className="flex items-center gap-1 shrink-0">
+                        {onLocateJumper && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onLocateJumper(item.jumper);
+                            }}
+                            className="p-0.5 rounded bg-slate-800 hover:bg-cyan-600/40 text-cyan-300"
+                            title="Localiser le pontet en 3D"
+                            aria-label="Localiser le pontet"
+                          >
+                            <Crosshair className="w-3 h-3" />
+                          </button>
+                        )}
+                        <span
+                          className={`px-1 py-0.5 rounded text-[9px] font-mono font-bold ${
+                            jumpers?.[item.jumper]
+                              ? 'bg-orange-500 text-slate-950'
+                              : 'bg-slate-800 text-orange-300'
+                          }`}
+                        >
+                          Pontet
+                        </span>
+                      </div>
+                    ) : (
+                      <Eye className={`w-3.5 h-3.5 shrink-0 mt-0.5 ${isFocused ? 'text-cyan-300' : 'text-slate-500'}`} />
                     )}
                   </li>
                 );
@@ -557,37 +626,55 @@ export default function ControlSidebar({
           </p>
         ) : (
           <ul className="space-y-1 sm:max-h-32 sm:overflow-y-auto pr-0.5">
-            {wires.map((w) => (
-              <li
-                key={w.id}
-                onMouseEnter={() => onHoverWire && onHoverWire(w.id)}
-                onMouseLeave={() => onHoverWire && onHoverWire(null)}
-                className={`flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg border text-[11px] ${
-                  hoveredWireId === w.id
-                    ? 'bg-slate-800 border-emerald-400/70 text-white'
-                    : 'bg-slate-950 border-slate-800 text-slate-300'
-                }`}
-              >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span
-                    className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/25"
-                    style={{ backgroundColor: w.color }}
-                  />
-                  <span className="truncate">
-                    {formatTerminalName(w.from)} ⟷ {formatTerminalName(w.to)}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onUnplugWire && onUnplugWire(w.id)}
-                  className="p-0.5 rounded hover:bg-red-500/20 text-slate-400 hover:text-red-400"
-                  title="Débrancher"
-                  aria-label="Débrancher ce câble"
+            {wires.map((w) => {
+              const isCulprit = culpritWireIds.includes(w.id);
+              return (
+                <li
+                  key={w.id}
+                  onMouseEnter={() => onHoverWire && onHoverWire(w.id)}
+                  onMouseLeave={() => onHoverWire && onHoverWire(null)}
+                  className={`flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg border text-[11px] ${
+                    isCulprit
+                      ? 'bg-red-950/60 border-red-500/70 text-red-100'
+                      : hoveredWireId === w.id
+                      ? 'bg-slate-800 border-emerald-400/70 text-white'
+                      : 'bg-slate-950 border-slate-800 text-slate-300'
+                  }`}
                 >
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </li>
-            ))}
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full shrink-0 border border-white/25"
+                      style={{ backgroundColor: isCulprit ? '#ef4444' : w.color }}
+                    />
+                    <span className="truncate">
+                      {isCulprit ? '⚠ ' : ''}{formatTerminalName(w.from)} ⟷ {formatTerminalName(w.to)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-0.5 shrink-0">
+                    {onLocateWire && (
+                      <button
+                        type="button"
+                        onClick={() => onLocateWire(w)}
+                        className="p-0.5 rounded hover:bg-cyan-500/20 text-slate-400 hover:text-cyan-300"
+                        title="Localiser en 3D"
+                        aria-label="Localiser ce câble"
+                      >
+                        <Crosshair className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onUnplugWire && onUnplugWire(w.id)}
+                      className="p-0.5 rounded hover:bg-red-500/20 text-slate-400 hover:text-red-400"
+                      title="Débrancher"
+                      aria-label="Débrancher ce câble"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>

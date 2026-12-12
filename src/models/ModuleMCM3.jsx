@@ -369,6 +369,7 @@ function ModuleMCM3({
   instrumentId = 'module_mcm3',
   jumpers = {},
   highlightedJumper = null,
+  culpritJumperIds = [],
   onToggleJumper,
   selectedTerminal,
   highlightedTerminals = [],
@@ -530,6 +531,7 @@ function ModuleMCM3({
             orientation={j.orientation || 'H'}
             inserted={Boolean(jumpers[key])}
             highlighted={highlightedJumper === key}
+            isCulprit={culpritJumperIds.includes(key)}
             onToggle={() => onToggleJumper && onToggleJumper(key)}
             showLabels={showLabels}
           />

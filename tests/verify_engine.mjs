@@ -352,4 +352,124 @@ test('v10 Adversarial Rejects: Thevenin open-circuit bypass, Zener J9/J11 trap, 
   assert.notEqual(ampWrongCe.status, 'valid');
 });
 
+test('v11 Adversarial Fixes: Thevenin open+load danger, TP1 shorts & cross-circuit traps, TP3 cross-rail & dual-range, S2 danger, culprit attribution', () => {
+  // 1. TP1 Thevenin open-circuit with full R4+R3 load wired -> danger + culpritWireIds + solver blocked
+  const th = MONTAGES_BY_ID.tp1_thevenin;
+  const thJ = { 'module_mcm1:J38': true, 'module_mcm1:J40': true };
+  const vThOpenLoad = validateMontage({ montage: th, wires: th.getAutoWires('default'), jumpers: thJ, theveninOpenCircuit: true });
+  assert.equal(vThOpenLoad.status, 'danger');
+  assert.ok(vThOpenLoad.culpritWireIds.length >= 3);
+  const simThOpenLoad = solveMontageCircuit({ montageId: th.id, validation: vThOpenLoad, powerOn: true, sourceVoltage: 12, theveninOpenCircuit: true });
+  assert.equal(simThOpenLoad.active, false);
+
+  // 2. TP1 Superposition shorts (41-48, 44-48, 42-45, 41-46, 49-48, 50-48) + J39 trap jumper
+  const sup = MONTAGES_BY_ID.tp1_superposition;
+  const supJ = Object.fromEntries(sup.getRequiredJumpers('default').map((j) => [j, true]));
+  for (const [a, b] of [
+    ['module_mcm1:41', 'module_mcm1:48'],
+    ['module_mcm1:44', 'module_mcm1:48'],
+    ['module_mcm1:42', 'module_mcm1:45'],
+    ['module_mcm1:41', 'module_mcm1:46'],
+    ['module_mcm1:49', 'module_mcm1:48'],
+    ['module_mcm1:50', 'module_mcm1:48'],
+  ]) {
+    const vShort = validateMontage({
+      montage: sup,
+      wires: [...sup.getAutoWires('default'), { id: `sh-${a}-${b}`, from: a, to: b, color: '#ef4444' }],
+      jumpers: supJ,
+    });
+    assert.equal(vShort.status, 'danger', `Expected danger for sup short ${a}-${b}`);
+    assert.ok(vShort.culpritWireIds.includes(`sh-${a}-${b}`));
+  }
+  const vSupJ39 = validateMontage({ montage: sup, wires: sup.getAutoWires('default'), jumpers: { ...supJ, 'module_mcm1:J39': true } });
+  assert.equal(vSupJ39.status, 'danger');
+  assert.ok(vSupJ39.culpritJumperIds.includes('module_mcm1:J39'));
+
+  // 3. TP1 Ohm/Thevenin/Norton shorts (51-55, 51-54, 52-51, 54-55) & J30/J31 cross-circuit traps
+  const ohm = MONTAGES_BY_ID.tp1_loi_ohm;
+  const ohmJ = { 'module_mcm1:J38': true, 'module_mcm1:J40': true };
+  assert.equal(validateMontage({ montage: ohm, wires: [...ohm.getAutoWires('default'), { id: 'o5155', from: 'module_mcm1:51', to: 'module_mcm1:55', color: '#18181b' }], jumpers: ohmJ }).status, 'danger');
+  assert.equal(validateMontage({ montage: ohm, wires: [...ohm.getAutoWires('default'), { id: 'o5154', from: 'module_mcm1:51', to: 'module_mcm1:54', color: '#ef4444' }], jumpers: ohmJ }).status, 'danger');
+  const vOhmJ30 = validateMontage({ montage: ohm, wires: ohm.getAutoWires('default'), jumpers: { ...ohmJ, 'module_mcm1:J30': true } });
+  assert.equal(vOhmJ30.status, 'danger');
+  assert.ok(vOhmJ30.culpritJumperIds.includes('module_mcm1:J30'));
+
+  const norton = MONTAGES_BY_ID.tp1_norton;
+  for (const [a, b] of [['module_mcm1:52', 'module_mcm1:51'], ['module_mcm1:51', 'module_mcm1:55'], ['module_mcm1:54', 'module_mcm1:55']]) {
+    assert.equal(validateMontage({ montage: norton, wires: [...norton.getAutoWires('default'), { id: 'ns', from: a, to: b, color: '#ef4444' }], jumpers: ohmJ }).status, 'danger');
+  }
+
+  // 4. TP2 Mono PS1 S2 without DIN -> danger (deduplicated) + culpritWireIds
+  const mono = MONTAGES_BY_ID.tp2_mono_alternance;
+  const monoJ = Object.fromEntries(mono.getRequiredJumpers('sans_filtre').map((j) => [j, true]));
+  const monoNoDin = mono.getAutoWires('sans_filtre').filter((w) => w.from !== 'alim_ps1_psu:DIN_OUT');
+  const vMonoS2 = validateMontage({
+    montage: mono,
+    variant: 'sans_filtre',
+    wires: [
+      ...monoNoDin,
+      { id: 's2-a', from: 'alim_ps1_psu:S2_AC1', to: 'module_mcm3:AC1', color: '#eab308' },
+      { id: 's2-b', from: 'alim_ps1_psu:S2_AC2', to: 'module_mcm3:AC2', color: '#eab308' },
+    ],
+    jumpers: monoJ,
+  });
+  assert.equal(vMonoS2.status, 'danger');
+  assert.equal(vMonoS2.errors.filter((e) => e.code === 'TP2_USE_DIN_NOT_S2').length, 1);
+  assert.ok(vMonoS2.culpritWireIds.includes('s2-a') && vMonoS2.culpritWireIds.includes('s2-b'));
+
+  // 5. TP3 Statique: PS1 S4_P12 cross-rail danger, dual-range MA25+UA150 danger, RC_OUT culprit wire
+  const stat = MONTAGES_BY_ID.tp3_statique_ec;
+  const vStatS4 = validateMontage({
+    montage: stat,
+    wires: [...stat.getAutoWires('default'), { id: 'bad-s4', from: 'alim_ps1_psu:S4_P12', to: 'platine_transistor:VCC', color: '#ef4444' }],
+    jumpers: {},
+  });
+  assert.equal(vStatS4.status, 'danger');
+  assert.ok(vStatS4.culpritWireIds.includes('bad-s4'));
+
+  const vStatDual = validateMontage({
+    montage: stat,
+    wires: [...stat.getAutoWires('default'), { id: 'bad-ma25', from: 'platine_transistor:RV_OUT', to: 'galvano_jinling:MA25', color: '#ef4444' }],
+    jumpers: {},
+  });
+  assert.equal(vStatDual.status, 'danger');
+  assert.ok(vStatDual.culpritWireIds.includes('bad-ma25'));
+
+  const vStatRc = validateMontage({
+    montage: stat,
+    wires: [...stat.getAutoWires('default'), { id: 'bad-rc', from: 'platine_transistor:RC_OUT', to: 'multimeter_phywe_a:POS', color: '#ef4444' }],
+    jumpers: {},
+  });
+  assert.equal(vStatRc.status, 'danger');
+  assert.ok(vStatRc.culpritWireIds.includes('bad-rc'));
+
+  // 6. TP3 Amp: RC1_OUT culprit wire + RV_OUT->B short
+  const amp = MONTAGES_BY_ID.tp3_amplificateur_ec;
+  const vAmpRc1 = validateMontage({
+    montage: amp,
+    variant: 'avec_CE',
+    wires: [...amp.getAutoWires('avec_CE'), { id: 'bad-rc1', from: 'platine_transistor:RC1_OUT', to: 'platine_transistor:C', color: '#ef4444' }],
+    jumpers: {},
+  });
+  assert.equal(vAmpRc1.status, 'danger');
+  assert.ok(vAmpRc1.culpritWireIds.includes('bad-rc1'));
+
+  const vAmpRvB = validateMontage({
+    montage: amp,
+    variant: 'avec_CE',
+    wires: [...amp.getAutoWires('avec_CE'), { id: 'bad-rvb', from: 'platine_transistor:RV_OUT', to: 'platine_transistor:B', color: '#ef4444' }],
+    jumpers: {},
+  });
+  assert.equal(vAmpRvB.status, 'danger');
+  assert.ok(vAmpRvB.culpritWireIds.includes('bad-rvb'));
+
+  // 7. Warning culprit wire attribution (reversed polarity + Graetz CH1 unused)
+  const ohmRev = ohm.getAutoWires('default').map((w) =>
+    w.id === 'auto-2' ? { ...w, to: 'multimeter_phywe_a:COM' } : w.id === 'auto-3' ? { ...w, from: 'multimeter_phywe_a:POS' } : w
+  );
+  const vOhmRev = validateMontage({ montage: ohm, wires: ohmRev, jumpers: ohmJ });
+  assert.equal(vOhmRev.status, 'warning');
+  assert.ok(vOhmRev.warningCulpritWireIds.includes('auto-2') && vOhmRev.warningCulpritWireIds.includes('auto-3'));
+});
+
 console.log(`\nALL ${passed} ENGINE TESTS PASSED!`);

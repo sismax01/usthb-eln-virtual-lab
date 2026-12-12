@@ -48,7 +48,7 @@ export const MONTAGES_LIST = [
     defaultVariant: 'default',
     variants: null,
     getRequiredJumpers: () => ['module_mcm1:J38', 'module_mcm1:J40'],
-    getForbiddenJumpers: () => ['module_mcm1:J39', 'module_mcm1:J41', 'module_mcm1:J42', 'module_mcm1:J43'],
+    getForbiddenJumpers: () => ['module_mcm1:J30', 'module_mcm1:J31', 'module_mcm1:J39', 'module_mcm1:J41', 'module_mcm1:J42', 'module_mcm1:J43'],
     getInstruments: () => ['alim_ps1_psu', 'module_mcm1', 'multimeter_phywe_a', 'voltmeter'],
     getDefaultPositions: () => ({
       alim_ps1_psu: [0.00, 0, -0.18],
@@ -89,7 +89,7 @@ export const MONTAGES_LIST = [
     defaultVariant: 'default',
     variants: null,
     getRequiredJumpers: () => ['module_mcm1:J38', 'module_mcm1:J40'],
-    getForbiddenJumpers: () => ['module_mcm1:J39', 'module_mcm1:J41', 'module_mcm1:J42', 'module_mcm1:J43'],
+    getForbiddenJumpers: () => ['module_mcm1:J30', 'module_mcm1:J31', 'module_mcm1:J39', 'module_mcm1:J41', 'module_mcm1:J42', 'module_mcm1:J43'],
     getInstruments: () => ['alim_ps1_psu', 'module_mcm1', 'decade_psy_r4', 'decade_psy_r3', 'voltmeter'],
     getDefaultPositions: () => ({
       alim_ps1_psu: [0.00, 0, -0.18],
@@ -132,7 +132,7 @@ export const MONTAGES_LIST = [
     defaultVariant: 'default',
     variants: null,
     getRequiredJumpers: () => ['module_mcm1:J38', 'module_mcm1:J40'],
-    getForbiddenJumpers: () => ['module_mcm1:J39', 'module_mcm1:J41', 'module_mcm1:J42', 'module_mcm1:J43'],
+    getForbiddenJumpers: () => ['module_mcm1:J30', 'module_mcm1:J31', 'module_mcm1:J39', 'module_mcm1:J41', 'module_mcm1:J42', 'module_mcm1:J43'],
     getInstruments: () => ['alim_ps1_psu', 'module_mcm1', 'multimeter_phywe_a'],
     getDefaultPositions: () => ({
       alim_ps1_psu: [0.00, 0, -0.18],
@@ -174,7 +174,7 @@ export const MONTAGES_LIST = [
       'module_mcm1:J35',
       'module_mcm1:J36',
     ],
-    getForbiddenJumpers: () => ['module_mcm1:J31', 'module_mcm1:J33', 'module_mcm1:J37'],
+    getForbiddenJumpers: () => ['module_mcm1:J31', 'module_mcm1:J33', 'module_mcm1:J37', 'module_mcm1:J39'],
     getInstruments: () => ['alim_ps1_psu', 'module_mcm1', 'multimeter_phywe_a', 'voltmeter'],
     getDefaultPositions: () => ({
       alim_ps1_psu: [0.00, 0, -0.18],

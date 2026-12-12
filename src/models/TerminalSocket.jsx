@@ -208,7 +208,7 @@ function TerminalSocket({
                 : 'bg-sky-500 text-white border-sky-100'
             }`}
           >
-            {hovered ? label : shortLabel || terminalId}
+            {hovered || isStepHint ? label : shortLabel || terminalId}
           </div>
         </Html>
       )}

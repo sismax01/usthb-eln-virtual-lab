@@ -2,12 +2,14 @@ import React from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Crosshair,
+  Eye,
   Power,
   ShieldAlert,
   Trash2,
   X,
 } from 'lucide-react';
-import { formatTerminalName } from '../montages/instrumentCatalog.js';
+import { formatJumperName, formatTerminalName } from '../montages/instrumentCatalog.js';
 
 const CONFETTI_PIECES = [
   { left: '12%', delay: '0s', color: '#10b981' },
@@ -29,7 +31,7 @@ function getVoltageUnit(montage) {
 
 /**
  * Pure-CSS Screen-Edge Celebration & Fault Feedback Overlay.
- * Enforces Mode Examen by genericizing warning/fault specifics and hiding 1-click wire removal.
+ * Enforces Mode Examen by genericizing warning/fault specifics and hiding 1-click localization/removal.
  */
 export default function VerificationOverlay({
   result,
@@ -39,12 +41,24 @@ export default function VerificationOverlay({
   powerOn,
   practiceMode = false,
   onUnplugWire,
+  onLocateWire,
+  onLocateJumper,
+  onToggleJumper,
+  onShowStep,
   onTurnPowerOn,
   onDismiss,
 }) {
   if (!result) return null;
 
-  const { status, errors = [], warnings = [], checklist = [], culpritWireIds = [] } = result;
+  const {
+    status,
+    errors = [],
+    warnings = [],
+    checklist = [],
+    culpritWireIds = [],
+    culpritJumperIds = [],
+    warningCulpritWireIds = [],
+  } = result;
   const targetV = montage?.targetVoltage ?? 12;
   const shownV = sourceVoltage > 0 ? sourceVoltage : targetV;
   const unit = getVoltageUnit(montage);
@@ -59,6 +73,7 @@ export default function VerificationOverlay({
       : 'inset 0 0 70px 10px rgba(56, 189, 248, 0.45)';
 
   const culpritWires = wires.filter((w) => culpritWireIds.includes(w.id));
+  const warningWires = wires.filter((w) => warningCulpritWireIds.includes(w.id));
   const missingItems = checklist.filter((c) => !c.done);
 
   return (
@@ -83,7 +98,7 @@ export default function VerificationOverlay({
         </div>
       )}
 
-      {/* Floating feedback card cleanly BELOW TopBar (mobile-safe top-24 sm:top-16) */}
+      {/* Floating feedback card cleanly BELOW TopBar */}
       <div className="absolute top-3 left-1/2 -translate-x-1/2 w-[94%] max-w-lg max-h-[calc(100dvh-8.5rem)] overflow-y-auto overscroll-contain pointer-events-auto">
         {status === 'valid' && (
           <div className="rounded-2xl bg-emerald-950/95 border-2 border-emerald-400 p-3.5 shadow-2xl text-emerald-50">
@@ -131,7 +146,7 @@ export default function VerificationOverlay({
         )}
 
         {status === 'warning' && (
-          <div className="rounded-2xl bg-amber-950/95 border-2 border-amber-400 p-3.5 shadow-2xl text-amber-50">
+          <div className="rounded-2xl bg-amber-950/95 border-2 border-amber-400 p-3.5 shadow-2xl text-amber-50 space-y-2.5">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5">
                 <AlertTriangle className="w-6 h-6 text-amber-400 shrink-0 mt-0.5" />
@@ -161,8 +176,33 @@ export default function VerificationOverlay({
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {!practiceMode && warningWires.length > 0 && onLocateWire && (
+              <div className="rounded-xl bg-amber-900/50 border border-amber-500/40 p-2 space-y-1.5">
+                <div className="text-[11px] font-bold text-amber-200">
+                  Câble(s) concerné(s) :
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {warningWires.map((w) => (
+                    <button
+                      key={w.id}
+                      type="button"
+                      onClick={() => {
+                        onLocateWire(w);
+                        onDismiss();
+                      }}
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-100 text-[11px] font-semibold transition"
+                    >
+                      <Crosshair className="w-3 h-3 text-amber-300" />
+                      Localiser : {formatTerminalName(w.from)} ⟷ {formatTerminalName(w.to)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {!powerOn && (
-              <div className="mt-2.5 flex justify-end">
+              <div className="flex justify-end">
                 <button
                   type="button"
                   onClick={() => {
@@ -214,19 +254,86 @@ export default function VerificationOverlay({
             {!practiceMode && culpritWires.length > 0 && (
               <div className="rounded-xl bg-red-900/60 border border-red-500/50 p-2 space-y-1.5">
                 <div className="text-[11px] font-bold text-red-200">
-                  Câble(s) en cause (en rouge sur la paillasse) — clique pour retirer :
+                  Câble(s) en cause (en rouge sur la paillasse) :
                 </div>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-col gap-1.5">
                   {culpritWires.map((w) => (
-                    <button
+                    <div
                       key={w.id}
-                      type="button"
-                      onClick={() => onUnplugWire(w.id)}
-                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-semibold transition"
+                      className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-red-950/70 border border-red-500/40 px-2 py-1"
                     >
-                      <Trash2 className="w-3 h-3" />
-                      Retirer : {formatTerminalName(w.from)} ⟷ {formatTerminalName(w.to)}
-                    </button>
+                      <span className="text-[11px] font-semibold text-red-100 truncate">
+                        {formatTerminalName(w.from)} ⟷ {formatTerminalName(w.to)}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {onLocateWire && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onLocateWire(w);
+                              onDismiss();
+                            }}
+                            className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-200 text-[10px] font-bold transition"
+                          >
+                            <Crosshair className="w-3 h-3" />
+                            Localiser
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onUnplugWire(w.id)}
+                          className="flex items-center gap-1 px-2 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold transition"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Retirer
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {!practiceMode && culpritJumperIds.length > 0 && (
+              <div className="rounded-xl bg-red-900/60 border border-red-500/50 p-2 space-y-1.5">
+                <div className="text-[11px] font-bold text-red-200">
+                  Pontet(s) interdit(s) en cause (en rouge sur la carte) :
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {culpritJumperIds.map((jKey) => (
+                    <div
+                      key={jKey}
+                      className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-red-950/70 border border-red-500/40 px-2 py-1"
+                    >
+                      <span className="text-[11px] font-mono font-semibold text-red-100">
+                        {formatJumperName(jKey)}
+                      </span>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {onLocateJumper && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onLocateJumper(jKey);
+                              onDismiss();
+                            }}
+                            className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-200 text-[10px] font-bold transition"
+                          >
+                            <Crosshair className="w-3 h-3" />
+                            Localiser
+                          </button>
+                        )}
+                        {onToggleJumper && (
+                          <button
+                            type="button"
+                            onClick={() => onToggleJumper(jKey)}
+                            className="flex items-center gap-1 px-2 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold transition"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            Retirer pontet
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -237,9 +344,9 @@ export default function VerificationOverlay({
         {status === 'incomplete' && (
           <div className="rounded-2xl bg-slate-950/95 border-2 border-cyan-400 p-3.5 shadow-2xl text-slate-100 space-y-2">
             <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2.5">
+              <div className="flex items-start gap-2.5 flex-1 min-w-0">
                 <AlertTriangle className="w-5 h-5 text-cyan-400 shrink-0 mt-0.5" />
-                <div>
+                <div className="flex-1 min-w-0">
                   <h3 className="text-sm font-bold text-cyan-200">
                     {practiceMode
                       ? `Montage incomplet (${missingItems.length} liaison${missingItems.length > 1 ? 's' : ''} manquante${missingItems.length > 1 ? 's' : ''})`
@@ -252,19 +359,71 @@ export default function VerificationOverlay({
                     </p>
                   ) : (
                     <>
-                      <ul className="mt-1.5 space-y-1 text-xs text-slate-200">
-                        {missingItems.map((item) => (
-                          <li key={item.id} className="flex items-start gap-1.5">
-                            <span className="text-emerald-400 font-bold">•</span>
-                            <span>{item.label}</span>
+                      <ul className="mt-2 space-y-1.5 text-xs text-slate-200">
+                        {missingItems.slice(0, 6).map((item) => {
+                          const isJumper = item.type === 'jumper';
+                          return (
+                            <li
+                              key={item.id}
+                              className="flex items-center justify-between gap-2 rounded-lg bg-slate-900/90 border border-slate-800 px-2 py-1.5"
+                            >
+                              <span className="leading-snug flex-1 min-w-0">{item.label}</span>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {isJumper ? (
+                                  <>
+                                    {onLocateJumper && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          onLocateJumper(item.jumper);
+                                          onDismiss();
+                                        }}
+                                        className="flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-200 text-[10px] font-bold transition"
+                                      >
+                                        <Eye className="w-3 h-3" />
+                                        Voir
+                                      </button>
+                                    )}
+                                    {onToggleJumper && (
+                                      <button
+                                        type="button"
+                                        onClick={() => onToggleJumper(item.jumper)}
+                                        className="px-2 py-0.5 rounded bg-orange-500 hover:bg-orange-400 text-slate-950 text-[10px] font-bold transition"
+                                      >
+                                        Fermer
+                                      </button>
+                                    )}
+                                  </>
+                                ) : (
+                                  onShowStep && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        onShowStep(item);
+                                        onDismiss();
+                                      }}
+                                      className="flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-200 text-[10px] font-bold transition"
+                                    >
+                                      <Eye className="w-3 h-3" />
+                                      Voir
+                                    </button>
+                                  )
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
+                        {missingItems.length > 6 && (
+                          <li className="text-[11px] text-slate-400 italic pl-1">
+                            + {missingItems.length - 6} autre(s) étape(s) dans la checklist…
                           </li>
-                        ))}
+                        )}
                       </ul>
                       {warnings.length > 0 && (
                         <div className="mt-2 space-y-1">
                           {warnings.map((w) => (
                             <div key={w.code} className="rounded bg-amber-950/80 border border-amber-500/40 px-2 py-1 text-[11px] text-amber-200">
-                              <strong>{w.title}:</strong> {w.message}
+                              <strong>{w.title} :</strong> {w.message}
                             </div>
                           ))}
                         </div>
@@ -276,7 +435,7 @@ export default function VerificationOverlay({
               <button
                 type="button"
                 onClick={onDismiss}
-                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white"
+                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white shrink-0"
                 title="Fermer"
               >
                 <X className="w-4 h-4" />

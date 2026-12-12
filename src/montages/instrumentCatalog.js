@@ -77,7 +77,7 @@ export const INSTRUMENT_CATALOG = {
       { id: 'J4', label: 'J4 (Retour 24V~ CCI)', orientation: 'H', localPos: [-0.268, 0.024, 0.014] },
       { id: 'J5', label: 'J5 (Retour +Vcc CCI)', orientation: 'H', localPos: [-0.268, 0.024, 0.036] },
       { id: 'J6', label: 'J6 (Retour −Vcc CCI)', orientation: 'H', localPos: [-0.268, 0.024, 0.058] },
-      { id: 'J7', label: 'J7 (Shunt Ampèremètre 1–2)', orientation: 'H', localPos: [-0.214, 0.024, -0.046] },
+      { id: 'J7', label: 'J7 (Liaison R1 → Bus Diodes 2–5)', orientation: 'H', localPos: [-0.214, 0.024, -0.046] },
       { id: 'J8', label: 'J8 (Diode D1 haut)', orientation: 'V', localPos: [-0.184, 0.024, -0.044] },
       { id: 'J9', label: 'J9 (Diode D1 bas)', orientation: 'V', localPos: [-0.184, 0.024, 0.034] },
       { id: 'J10', label: 'J10 (Diode D2 haut)', orientation: 'V', localPos: [-0.154, 0.024, -0.044] },
@@ -101,8 +101,8 @@ export const INSTRUMENT_CATALOG = {
       { id: 'J27', label: 'J27 (Retour Masse Bus C1/C3)', orientation: 'V', localPos: [0.130, 0.024, 0.036] },
       { id: 'J28', label: 'J28 (Shunt Ampèremètre 7–8)', orientation: 'H', localPos: [0.188, 0.024, -0.046] },
       { id: 'J29', label: 'J29 (Charge R2 = 1 kΩ)', orientation: 'V', localPos: [0.214, 0.024, -0.048] },
-      { id: 'J30', label: 'J30 (Charge R3 = 4.7 kΩ)', orientation: 'V', localPos: [0.240, 0.024, -0.048] },
-      { id: 'J31', label: 'J31 (Charge R4 = 10 kΩ)', orientation: 'V', localPos: [0.266, 0.024, -0.048] },
+      { id: 'J30', label: 'J30 (Charge R3 = 10 kΩ)', orientation: 'V', localPos: [0.240, 0.024, -0.048] },
+      { id: 'J31', label: 'J31 (Charge R4 = 2.2 kΩ)', orientation: 'V', localPos: [0.266, 0.024, -0.048] },
     ],
     terminals: [
       { id: 'PWR_DIN', label: 'MCM3 Entrée Alim DIN (POWER)', shortLabel: 'POWER', socketColor: '#18181b', polarity: 'din', localPos: [0.264, 0.0285, -0.146], labelOffset: [0, 0.030, -0.012] },
@@ -371,6 +371,29 @@ export function formatTerminalName(fullId) {
   const suffix = instId.includes('#') ? `#${instId.split('#')[1]}` : '';
   const term = spec.terminals.find((t) => t.id === termId);
   return `${spec.shortName}${suffix} (${term ? term.shortLabel : termId})`;
+}
+
+export function getJumperWorldPosition(instanceId, jumperId, instrumentPositions = {}) {
+  const spec = getCatalogSpec(instanceId);
+  if (!spec) return [0, 0.024, 0];
+  const instPos = instrumentPositions[instanceId] || spec.defaultPosition || [0, 0, 0];
+  const jmp = (spec.jumpers || []).find((j) => j.id === jumperId);
+  if (!jmp) return [instPos[0], instPos[1] + 0.024, instPos[2]];
+  return [
+    instPos[0] + jmp.localPos[0],
+    instPos[1] + jmp.localPos[1],
+    instPos[2] + jmp.localPos[2],
+  ];
+}
+
+export function formatJumperName(fullKey) {
+  if (!fullKey || !fullKey.includes(':')) return fullKey || '';
+  const [instId, jmpId] = fullKey.split(':');
+  const spec = getCatalogSpec(instId);
+  const jmp = (spec?.jumpers || []).find((j) => j.id === jmpId);
+  if (!spec) return fullKey;
+  if (jmp?.silkLabel) return `${spec.shortName} ${jmp.silkLabel}/${jmp.id}`;
+  return `${spec.shortName} ${jmpId}`;
 }
 
 export function getTerminalPolarity(fullId) {

@@ -34,6 +34,7 @@ const JumperPin = React.memo(function JumperPin({
   orientation = 'H',
   inserted = false,
   highlighted = false,
+  isCulprit = false,
   onToggle,
 }) {
   const [hovered, setHovered] = useState(false);
@@ -48,8 +49,8 @@ const JumperPin = React.memo(function JumperPin({
 
   const rotY = orientation === 'V' ? Math.PI / 2 : 0;
   const displayId = silkLabel ? `${silkLabel}/${id}` : id;
-  const isActive = hovered || highlighted;
-  const accentColor = highlighted ? '#22d3ee' : '#facc15';
+  const isActive = hovered || highlighted || isCulprit;
+  const accentColor = isCulprit ? '#ef4444' : highlighted ? '#22d3ee' : '#facc15';
 
   return (
     <group position={position}>
@@ -89,9 +90,9 @@ const JumperPin = React.memo(function JumperPin({
           <group position={[0, 0.007, 0]}>
             <mesh geometry={GEO_JMP_CAP} raycast={NO_RAYCAST}>
               <meshStandardMaterial
-                color={highlighted ? '#22d3ee' : hovered ? '#fb923c' : '#f97316'}
-                emissive={highlighted ? '#22d3ee' : hovered ? '#f97316' : '#c2410c'}
-                emissiveIntensity={highlighted ? 0.9 : hovered ? 0.55 : 0.18}
+                color={isCulprit ? '#ef4444' : highlighted ? '#22d3ee' : hovered ? '#fb923c' : '#f97316'}
+                emissive={isCulprit ? '#ef4444' : highlighted ? '#22d3ee' : hovered ? '#f97316' : '#c2410c'}
+                emissiveIntensity={isCulprit ? 1.05 : highlighted ? 0.9 : hovered ? 0.55 : 0.18}
                 roughness={0.42}
                 metalness={0.1}
               />
@@ -117,26 +118,28 @@ const JumperPin = React.memo(function JumperPin({
         </group>
       )}
 
-      {/* Layer 2: Floating 3D downward chevron beacon when highlighted from checklist */}
-      {highlighted && (
+      {/* Layer 2: Floating 3D downward chevron beacon when highlighted or culprit */}
+      {(highlighted || isCulprit) && (
         <mesh position={[0, 0.024, 0]} geometry={GEO_BEACON} raycast={NO_RAYCAST}>
-          <meshBasicMaterial color="#22d3ee" />
+          <meshBasicMaterial color={isCulprit ? '#ef4444' : '#22d3ee'} />
         </mesh>
       )}
 
       {/* Layer 3: Enlarged lifted tooltip */}
       {isActive && (
-        <Html position={[0, highlighted ? 0.038 : 0.030, 0]} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
+        <Html position={[0, highlighted || isCulprit ? 0.038 : 0.030, 0]} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
           <div
             className={`px-2 py-1 rounded-md text-[11px] font-mono font-bold whitespace-nowrap border-2 pointer-events-none select-none shadow-lg leading-none ${
-              highlighted
+              isCulprit
+                ? 'bg-red-600 text-white border-red-100 ring-2 ring-red-400/80'
+                : highlighted
                 ? 'bg-cyan-400 text-slate-950 border-white ring-2 ring-cyan-300/80'
                 : inserted
                 ? 'bg-orange-500 text-white border-orange-100'
                 : 'bg-slate-900 text-amber-200 border-amber-400'
             }`}
           >
-            {displayId} {inserted ? '● FERMÉ' : '○ OUVERT'}
+            {isCulprit ? `⚠ ${displayId} · RETIRER` : `${displayId} ${inserted ? '● FERMÉ' : '○ OUVERT'}`}
           </div>
         </Html>
       )}

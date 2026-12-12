@@ -13,7 +13,13 @@ import ColorCodeModal from './ui/ColorCodeModal.jsx';
 import ScopeZoomHUD from './ui/ScopeZoomHUD.jsx';
 import MobileNavPad from './ui/MobileNavPad.jsx';
 
-import { INSTRUMENT_LIST, getCatalogSpec, getTerminalPolarity } from './montages/instrumentCatalog.js';
+import {
+  INSTRUMENT_LIST,
+  getCatalogSpec,
+  getJumperWorldPosition,
+  getTerminalPolarity,
+  getTerminalWorldPosition,
+} from './montages/instrumentCatalog.js';
 import { MONTAGES_BY_ID } from './montages/montagesRegistry.js';
 import { validateMontage } from './engine/netlistValidator.js';
 import {
@@ -219,6 +225,8 @@ export default function App() {
   const [hoveredWireId, setHoveredWireId] = useState(null);
   const [highlightedTerminals, setHighlightedTerminals] = useState([]);
   const [highlightedJumper, setHighlightedJumper] = useState(null);
+  const [activeFocusStepId, setActiveFocusStepId] = useState(null);
+  const [panTargetPoint, setPanTargetPoint] = useState(null);
 
   // Track desktop vs mobile breakpoint cleanly
   useEffect(() => {
@@ -254,19 +262,27 @@ export default function App() {
         setSelectedTerminal(null);
         return;
       }
+      if (activeFocusStepId || highlightedTerminals.length > 0 || highlightedJumper) {
+        setActiveFocusStepId(null);
+        setHighlightedTerminals([]);
+        setHighlightedJumper(null);
+        return;
+      }
       if (focusedMeterId) {
         setFocusedMeterId(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showEntrySelector, hasPickedOnce, showColorCodeModal, sidebarOpen, isDesktop, verificationResult, selectedTerminal, focusedMeterId]);
+  }, [showEntrySelector, hasPickedOnce, showColorCodeModal, sidebarOpen, isDesktop, verificationResult, selectedTerminal, activeFocusStepId, highlightedTerminals.length, highlightedJumper, focusedMeterId]);
 
   // Dismiss stale verification & highlights on montage / variant / tab change
   useEffect(() => {
     setVerificationResult(null);
     setHighlightedTerminals([]);
     setHighlightedJumper(null);
+    setActiveFocusStepId(null);
+    setPanTargetPoint(null);
   }, [montageId, variant, activeTab]);
 
   const loadMontage = useCallback(
@@ -514,6 +530,9 @@ export default function App() {
         setActiveWireColor(CYCLE_COLORS[colorIdxRef.current].hex);
         setUserPickedColor(false);
         setVerificationResult(null);
+        setActiveFocusStepId(null);
+        setHighlightedTerminals([]);
+        setHighlightedJumper(null);
       }
       setSelectedTerminal(null);
     },
@@ -859,10 +878,93 @@ export default function App() {
     setPowerOn(true);
   }, [activeTab, validation, sourceVoltage, montage.targetVoltage]);
 
-  const activeCulpritWireIds =
-    activeTab === 'trainer' && !practiceMode && verificationResult?.status === 'danger'
-      ? verificationResult.culpritWireIds || []
-      : [];
+  const panToTerminalPair = useCallback(
+    (fromId, toId) => {
+      if (!fromId || !toId) return;
+      const [fi, ft] = fromId.split(':');
+      const [ti, tt] = toId.split(':');
+      const p1 = getTerminalWorldPosition(fi, ft, activePositions);
+      const p2 = getTerminalWorldPosition(ti, tt, activePositions);
+      setFocusedMeterId(null);
+      setPanTargetPoint({ x: (p1[0] + p2[0]) / 2, z: (p1[2] + p2[2]) / 2, ts: Date.now() });
+    },
+    [activePositions]
+  );
+
+  const panToJumper = useCallback(
+    (jKey) => {
+      if (!jKey || !jKey.includes(':')) return;
+      const [instId, jmpId] = jKey.split(':');
+      const p = getJumperWorldPosition(instId, jmpId, activePositions);
+      setFocusedMeterId(null);
+      setPanTargetPoint({ x: p[0], z: p[2], ts: Date.now() });
+    },
+    [activePositions]
+  );
+
+  const handleFocusStep = useCallback(
+    (item) => {
+      if (!item) return;
+      if (item.type === 'jumper') {
+        if (activeFocusStepId === item.id) {
+          setActiveFocusStepId(null);
+          setHighlightedJumper(null);
+          return;
+        }
+        setActiveFocusStepId(item.id);
+        setHighlightedTerminals([]);
+        setHighlightedJumper(item.jumper);
+        panToJumper(item.jumper);
+        if (!isDesktop) setSidebarOpen(false);
+        return;
+      }
+      if (activeFocusStepId === item.id) {
+        setActiveFocusStepId(null);
+        setHighlightedTerminals([]);
+        return;
+      }
+      setActiveFocusStepId(item.id);
+      setHighlightedJumper(null);
+      setHighlightedTerminals([item.a, item.b]);
+      panToTerminalPair(item.a, item.b);
+      if (!isDesktop) setSidebarOpen(false);
+    },
+    [activeFocusStepId, panToJumper, panToTerminalPair, isDesktop]
+  );
+
+  const handleLocateWire = useCallback(
+    (wire) => {
+      if (!wire) return;
+      setHoveredWireId(wire.id);
+      setActiveFocusStepId(null);
+      setHighlightedTerminals([]);
+      setHighlightedJumper(null);
+      panToTerminalPair(wire.from, wire.to);
+      if (!isDesktop) setSidebarOpen(false);
+    },
+    [panToTerminalPair, isDesktop]
+  );
+
+  const handleLocateJumper = useCallback(
+    (jKey) => {
+      if (!jKey) return;
+      setHoveredWireId(null);
+      setActiveFocusStepId(`locate-${jKey}`);
+      setHighlightedTerminals([]);
+      setHighlightedJumper(jKey);
+      panToJumper(jKey);
+      if (!isDesktop) setSidebarOpen(false);
+    },
+    [panToJumper, isDesktop]
+  );
+
+  const liveDanger = activeTab === 'trainer' && !practiceMode && (verificationResult?.status === 'danger' || validation.status === 'danger');
+  const activeCulpritWireIds = liveDanger
+    ? (verificationResult?.status === 'danger' ? verificationResult.culpritWireIds : validation.culpritWireIds) || []
+    : [];
+  const activeCulpritJumperIds = liveDanger
+    ? (verificationResult?.status === 'danger' ? verificationResult.culpritJumperIds : validation.culpritJumperIds) || []
+    : [];
 
   const activeJumperCount = Object.values(activeJumpers).filter(Boolean).length;
   const activeSimulation = activeTab === 'trainer' ? simulation : sandboxSimulation;
@@ -911,6 +1013,7 @@ export default function App() {
           cameraFocus={cameraFocus}
           cameraResetNonce={cameraResetNonce}
           focusedMeterId={focusedMeterId}
+          panTargetPoint={panTargetPoint}
           navVelocityRef={navVelocityRef}
           wakeNavRef={wakeNavRef}
           onZoomInstrument={(id) =>
@@ -925,6 +1028,7 @@ export default function App() {
           onMoveInstrument={handleMoveInstrument}
           wires={activeWires}
           culpritWireIds={activeCulpritWireIds}
+          culpritJumperIds={activeCulpritJumperIds}
           selectedTerminal={selectedTerminal}
           highlightedTerminals={activeTab === 'trainer' && !practiceMode ? highlightedTerminals : []}
           highlightedJumper={activeTab === 'trainer' && !practiceMode ? highlightedJumper : null}
@@ -958,6 +1062,10 @@ export default function App() {
             powerOn={powerOn}
             practiceMode={practiceMode}
             onUnplugWire={handleUnplugWire}
+            onLocateWire={handleLocateWire}
+            onLocateJumper={handleLocateJumper}
+            onToggleJumper={handleToggleJumper}
+            onShowStep={handleFocusStep}
             onTurnPowerOn={handleTurnPowerOnFromOverlay}
             onDismiss={() => setVerificationResult(null)}
           />
@@ -1034,11 +1142,107 @@ export default function App() {
           </div>
         )}
 
+        {/* ELT-parity Floating Top-Center Diagnostic / Next-Step Pill when sidebar is closed (or on mobile) */}
+        {activeTab === 'trainer' &&
+          !practiceMode &&
+          !verificationResult &&
+          !focusedMeterId &&
+          !currentFlowInfo &&
+          (!sidebarOpen || !isDesktop) &&
+          (() => {
+            const chk = validation?.checklist || [];
+            const doneCnt = chk.filter((c) => c.done).length;
+            const nextStep = chk.find((c) => !c.done);
+            if (validation?.status === 'danger') {
+              const firstErr = validation.errors?.[0];
+              const firstCulpritWire = trainerWires.find((w) => (validation.culpritWireIds || []).includes(w.id));
+              const firstCulpritJumper = validation.culpritJumperIds?.[0];
+              return (
+                <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-950/95 border border-red-500/70 shadow-lg text-[11px] text-red-100 max-w-[calc(100%-20px)]">
+                  <span className="font-bold text-red-300 truncate">
+                    ⚠ {firstErr?.title || 'Défaut critique détecté'}
+                  </span>
+                  {(firstCulpritWire || firstCulpritJumper) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        firstCulpritWire
+                          ? handleLocateWire(firstCulpritWire)
+                          : handleLocateJumper(firstCulpritJumper)
+                      }
+                      className="px-2 py-0.5 rounded-full bg-red-600 hover:bg-red-500 text-white font-bold shrink-0"
+                    >
+                      Voir
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleVerifyMontage}
+                    className="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold shrink-0"
+                  >
+                    Détails
+                  </button>
+                </div>
+              );
+            }
+            if (validation?.status === 'warning') {
+              const firstWarn = validation.warnings?.[0];
+              const firstWarnWire = trainerWires.find((w) => (validation.warningCulpritWireIds || []).includes(w.id));
+              return (
+                <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-950/95 border border-amber-400/60 shadow-lg text-[11px] text-amber-100 max-w-[calc(100%-20px)]">
+                  <span className="font-bold text-amber-300 truncate">
+                    ⚠ {firstWarn?.title || 'Avertissement câblage'}
+                  </span>
+                  {firstWarnWire && (
+                    <button
+                      type="button"
+                      onClick={() => handleLocateWire(firstWarnWire)}
+                      className="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-bold shrink-0"
+                    >
+                      Voir
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleVerifyMontage}
+                    className="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold shrink-0"
+                  >
+                    Détails
+                  </button>
+                </div>
+              );
+            }
+            if (nextStep) {
+              const isShowingNext = activeFocusStepId === nextStep.id;
+              return (
+                <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-950/95 border border-cyan-500/45 shadow-lg text-[11px] text-slate-100 max-w-[calc(100%-20px)]">
+                  <span className="px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 font-mono font-bold shrink-0">
+                    {doneCnt + 1}/{chk.length}
+                  </span>
+                  <span className="truncate font-medium">{nextStep.label}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleFocusStep(nextStep)}
+                    className={`px-2 py-0.5 rounded-full font-bold shrink-0 transition ${
+                      isShowingNext
+                        ? 'bg-cyan-400 text-slate-950'
+                        : 'bg-cyan-500/20 hover:bg-cyan-500/35 text-cyan-200 border border-cyan-400/50'
+                    }`}
+                  >
+                    {isShowingNext ? 'Masquer' : 'Voir'}
+                  </button>
+                </div>
+              );
+            }
+            return null;
+          })()}
+
         {showNavPad && !verificationResult && !focusedMeterId && (
           <MobileNavPad
             navVelocityRef={navVelocityRef}
             onWakeNav={() => wakeNavRef.current && wakeNavRef.current()}
             onResetCenter={() => {
+              setPanTargetPoint(null);
               setCameraFocus('center');
               setCameraResetNonce((n) => n + 1);
             }}
@@ -1112,6 +1316,10 @@ export default function App() {
               onHoverWire={setHoveredWireId}
               onHoverChecklistStep={setHighlightedTerminals}
               onHoverChecklistJumper={setHighlightedJumper}
+              activeFocusStepId={activeFocusStepId}
+              onFocusStep={handleFocusStep}
+              onLocateWire={handleLocateWire}
+              onLocateJumper={handleLocateJumper}
               onUnplugWire={handleUnplugWire}
               jumpers={jumpers}
               onToggleJumper={handleToggleJumper}

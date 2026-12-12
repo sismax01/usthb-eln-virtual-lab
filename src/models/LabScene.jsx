@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import LabBenchEnvironment from './LabBenchEnvironment.jsx';
 import DraggableInstrument from './DraggableInstrument.jsx';
 import InstrumentRenderer from './InstrumentRenderer.jsx';
-import BananaCable, { PreviewCable } from './BananaCable.jsx';
+import BananaCable, { GuideArc, PreviewCable } from './BananaCable.jsx';
 
 import {
   formatTerminalName,
@@ -31,6 +31,7 @@ function CameraRig({
   cameraResetNonce = 0,
   focusedMeterId = null,
   focusedMeterPos = null,
+  panTargetPoint = null,
   navVelocityRef = null,
   wakeNavRef = null,
   controlsRef,
@@ -103,6 +104,21 @@ function CameraRig({
     isTransitioningRef.current = true;
     invalidate();
   }, [cameraMode, cameraFocus, cameraResetNonce, focusedMeterId, focusedMeterPos, size.width, size.height, isTransitioningRef, invalidate]);
+
+  // Smoothly pan camera to a located wire, step midpoint, or jumper
+  useEffect(() => {
+    if (!panTargetPoint || focusedMeterPos) return;
+    const px = Math.max(-0.82, Math.min(0.82, panTargetPoint.x || 0));
+    const pz = Math.max(-0.32, Math.min(0.42, panTargetPoint.z || 0));
+    const curTarget = controlsRef.current?.target || desiredTarget.current;
+    const offX = camera.position.x - curTarget.x;
+    const offY = Math.max(0.48, camera.position.y - curTarget.y);
+    const offZ = camera.position.z - curTarget.z;
+    desiredTarget.current.set(px, 0.04, pz);
+    desiredPos.current.set(px + offX, 0.04 + offY, pz + offZ);
+    isTransitioningRef.current = true;
+    invalidate();
+  }, [panTargetPoint, focusedMeterPos, camera, controlsRef, isTransitioningRef, invalidate]);
 
   useFrame((_, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -187,6 +203,7 @@ export default function LabScene({
   cameraFocus = 'center',
   cameraResetNonce = 0,
   focusedMeterId = null,
+  panTargetPoint = null,
   navVelocityRef = null,
   wakeNavRef = null,
   onZoomInstrument,
@@ -199,6 +216,7 @@ export default function LabScene({
   onMoveInstrument,
   wires,
   culpritWireIds = [],
+  culpritJumperIds = [],
   selectedTerminal,
   highlightedTerminals = [],
   highlightedJumper = null,
@@ -313,6 +331,7 @@ export default function LabScene({
         cameraResetNonce={cameraResetNonce}
         focusedMeterId={focusedMeterId}
         focusedMeterPos={focusedMeterPos}
+        panTargetPoint={panTargetPoint}
         navVelocityRef={navVelocityRef}
         wakeNavRef={wakeNavRef}
         controlsRef={controlsRef}
@@ -356,6 +375,7 @@ export default function LabScene({
               selectedTerminal={selectedTerminal}
               highlightedTerminals={highlightedTerminals}
               highlightedJumper={highlightedJumper}
+              culpritJumperIds={culpritJumperIds}
               onSelectTerminal={onSelectTerminal}
               onHoverTerminal={handleHoverTerminal}
               showLabels={showLabels}
@@ -428,6 +448,15 @@ export default function LabScene({
           />
         );
       })}
+
+      {highlightedTerminals.length === 2 && (() => {
+        const [fi, ft] = highlightedTerminals[0].split(':');
+        const [ti, tt] = highlightedTerminals[1].split(':');
+        if (!fi || !ft || !ti || !tt) return null;
+        const fPos = getTerminalWorldPosition(fi, ft, instrumentPositions);
+        const tPos = getTerminalWorldPosition(ti, tt, instrumentPositions);
+        return <GuideArc fromPos={fPos} toPos={tPos} color="#22d3ee" />;
+      })()}
 
       {selectedTerminal && selectedTerminalPos && (
         <PreviewCable

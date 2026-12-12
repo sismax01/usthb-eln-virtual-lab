@@ -671,4 +671,40 @@ export function PreviewCable({
   );
 }
 
+/**
+ * Elevated glowing 3D guidance arc shown when hovering or locating a wiring checklist step.
+ */
+export function GuideArc({ fromPos, toPos, color = '#22d3ee' }) {
+  const fx = fromPos[0], fy = fromPos[1], fz = fromPos[2];
+  const tx = toPos[0], ty = toPos[1], tz = toPos[2];
+  const geometry = useMemo(() => {
+    const start = new THREE.Vector3(fx, fy + 0.014, fz);
+    const end = new THREE.Vector3(tx, ty + 0.014, tz);
+    const mid = start.clone().lerp(end, 0.5);
+    const dist = start.distanceTo(end);
+    mid.y = Math.max(start.y, end.y) + Math.min(0.26, 0.09 + dist * 0.22);
+    const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+    return new THREE.TubeGeometry(curve, 36, 0.0044, 10, false);
+  }, [fx, fy, fz, tx, ty, tz]);
+
+  useEffect(() => {
+    return () => {
+      geometry.dispose();
+    };
+  }, [geometry]);
+
+  return (
+    <mesh geometry={geometry} raycast={NO_RAYCAST}>
+      <meshStandardMaterial
+        color={color}
+        emissive={color}
+        emissiveIntensity={1.1}
+        transparent
+        opacity={0.78}
+        roughness={0.25}
+      />
+    </mesh>
+  );
+}
+
 export default React.memo(BananaCable);

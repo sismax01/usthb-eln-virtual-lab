@@ -20,6 +20,7 @@ export default function InstrumentRenderer({
   selectedTerminal,
   highlightedTerminals = [],
   highlightedJumper = null,
+  culpritJumperIds = [],
   onSelectTerminal,
   onHoverTerminal,
   showLabels,
@@ -65,6 +66,7 @@ export default function InstrumentRenderer({
           {...commonProps}
           jumpers={jumpers}
           highlightedJumper={highlightedJumper}
+          culpritJumperIds={culpritJumperIds}
           onToggleJumper={onToggleJumper}
           powerOn={powerOn}
           simulationActive={simulationActive}
@@ -79,6 +81,7 @@ export default function InstrumentRenderer({
           {...commonProps}
           jumpers={jumpers}
           highlightedJumper={highlightedJumper}
+          culpritJumperIds={culpritJumperIds}
           onToggleJumper={onToggleJumper}
           powerOn={powerOn}
           simulationActive={simulationActive}
