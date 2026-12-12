@@ -379,10 +379,10 @@ export default function ControlSidebar({
                     key={cw.id}
                     type="button"
                     onClick={() => onLocateWire && onLocateWire(cw)}
-                    className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600/30 hover:bg-red-600/50 border border-red-400/50 text-[10px] font-semibold text-red-100"
+                    className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600/30 hover:bg-red-600/50 border border-red-400/50 text-[10px] font-semibold text-red-100 max-w-full truncate"
                   >
-                    <Crosshair className="w-3 h-3 text-cyan-300" />
-                    Voir câble
+                    <Crosshair className="w-3 h-3 text-cyan-300 shrink-0" />
+                    <span className="truncate">{formatTerminalName(cw.from)} ⟷ {formatTerminalName(cw.to)}</span>
                   </button>
                 ))}
                 {culpritJumperIds.map((jk) => (
@@ -446,6 +446,7 @@ export default function ControlSidebar({
                     role="button"
                     tabIndex={0}
                     onMouseEnter={() => {
+                      if (activeFocusStepId) return;
                       if (isJumper) {
                         if (onHoverChecklistJumper) onHoverChecklistJumper(item.jumper);
                       } else if (onHoverChecklistStep) {
@@ -460,7 +461,7 @@ export default function ControlSidebar({
                     }}
                     onClick={() => {
                       if (isJumper) {
-                        if (onToggleJumper) onToggleJumper(item.jumper);
+                        if (onToggleJumper) onToggleJumper(item.jumper, true);
                       } else if (onFocusStep) {
                         onFocusStep(item);
                       }
@@ -469,7 +470,7 @@ export default function ControlSidebar({
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         if (isJumper) {
-                          if (onToggleJumper) onToggleJumper(item.jumper);
+                          if (onToggleJumper) onToggleJumper(item.jumper, true);
                         } else if (onFocusStep) {
                           onFocusStep(item);
                         }

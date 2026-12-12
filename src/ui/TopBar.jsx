@@ -43,7 +43,7 @@ export default function TopBar({
           <button
             type="button"
             onClick={onOpenSelector}
-            className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-xs font-semibold text-slate-100 transition min-w-0 max-w-[155px] sm:max-w-[270px] lg:max-w-[340px]"
+            className="flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/90 text-[11px] sm:text-xs font-semibold text-slate-100 transition min-w-0 max-w-[125px] sm:max-w-[270px] lg:max-w-[340px]"
             title="Changer de montage"
           >
             <span className="px-1.5 py-0.5 rounded-md bg-cyan-500/20 text-cyan-300 text-[10px] font-mono font-bold shrink-0">
@@ -59,7 +59,7 @@ export default function TopBar({
             value={variant}
             onChange={(e) => onChangeVariant(e.target.value)}
             aria-label="Variante du montage"
-            className="min-w-0 max-w-[96px] sm:max-w-[185px] truncate px-2 py-1.5 rounded-xl bg-slate-900 border border-emerald-500/40 text-[11px] sm:text-xs font-semibold text-emerald-300 focus:outline-none focus:border-emerald-400 cursor-pointer"
+            className="min-w-0 max-w-[82px] sm:max-w-[185px] truncate px-1.5 sm:px-2 py-1.5 rounded-xl bg-slate-900 border border-emerald-500/40 text-[10px] sm:text-xs font-semibold text-emerald-300 focus:outline-none focus:border-emerald-400 cursor-pointer"
             title="Variante du montage"
           >
             {montage.variants.map((v) => (

@@ -262,6 +262,10 @@ export default function App() {
         setSelectedTerminal(null);
         return;
       }
+      if (hoveredWireId) {
+        setHoveredWireId(null);
+        return;
+      }
       if (activeFocusStepId || highlightedTerminals.length > 0 || highlightedJumper) {
         setActiveFocusStepId(null);
         setHighlightedTerminals([]);
@@ -269,16 +273,18 @@ export default function App() {
         return;
       }
       if (focusedMeterId) {
+        setPanTargetPoint(null);
         setFocusedMeterId(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showEntrySelector, hasPickedOnce, showColorCodeModal, sidebarOpen, isDesktop, verificationResult, selectedTerminal, activeFocusStepId, highlightedTerminals.length, highlightedJumper, focusedMeterId]);
+  }, [showEntrySelector, hasPickedOnce, showColorCodeModal, sidebarOpen, isDesktop, verificationResult, selectedTerminal, hoveredWireId, activeFocusStepId, highlightedTerminals.length, highlightedJumper, focusedMeterId]);
 
   // Dismiss stale verification & highlights on montage / variant / tab change
   useEffect(() => {
     setVerificationResult(null);
+    setHoveredWireId(null);
     setHighlightedTerminals([]);
     setHighlightedJumper(null);
     setActiveFocusStepId(null);
@@ -322,8 +328,8 @@ export default function App() {
           ch2Vdiv: resolvedVar === 'sans_CE' ? 0.1 : 2,
           secDiv: 0.0002,
           forceXY: false,
-          ch1Coupling: 'DC',
-          ch2Coupling: 'DC',
+          ch1Coupling: 'AC',
+          ch2Coupling: 'AC',
         });
       } else {
         setScopeSettings({
@@ -367,8 +373,10 @@ export default function App() {
               prev.filter(
                 (w) =>
                   !(
-                    (w.from === 'platine_transistor:RE_TOP' && w.to === 'platine_transistor:CE_TOP') ||
-                    (w.from === 'platine_transistor:CE_TOP' && w.to === 'platine_transistor:RE_TOP')
+                    ((w.from === 'platine_transistor:RE_TOP' || w.from === 'platine_transistor:E') &&
+                      w.to === 'platine_transistor:CE_TOP') ||
+                    (w.from === 'platine_transistor:CE_TOP' &&
+                      (w.to === 'platine_transistor:RE_TOP' || w.to === 'platine_transistor:E'))
                   )
               )
             );
@@ -433,8 +441,8 @@ export default function App() {
   );
 
   const handleToggleJumper = useCallback(
-    (jumperKey) => {
-      if (interactionMode === 'move' || interactionMode === 'unplug') return;
+    (jumperKey, forceFromUI = false) => {
+      if (!forceFromUI && (interactionMode === 'move' || interactionMode === 'unplug')) return;
       const nextVal = !jumpers[jumperKey];
       const isTp2Cap = [
         'module_mcm3:C1',
@@ -470,7 +478,10 @@ export default function App() {
       if (!practiceMode && isTp2Cap && isTp2Rectifier && ['C1', 'C3', 'C5'].includes(jumperKey.split(':')[1])) {
         setVariant(nextVal ? jumperKey.split(':')[1] : 'sans_filtre');
       }
-      setVerificationResult(null);
+      setHoveredWireId(null);
+      setActiveFocusStepId(null);
+      setHighlightedJumper(null);
+      if (!forceFromUI) setVerificationResult(null);
     },
     [interactionMode, jumpers, montage.id, practiceMode]
   );
@@ -495,6 +506,7 @@ export default function App() {
         return;
       }
       if (interactionMode === 'move' || interactionMode === 'unplug') return;
+      setHoveredWireId(null);
       if (!selectedTerminal) {
         setSelectedTerminal(terminalFullId);
         // Smart polarity hint ONLY outside Mode Examen and if user hasn't picked a color
@@ -540,10 +552,10 @@ export default function App() {
   );
 
   const handleUnplugWire = useCallback(
-    (wireId) => {
+    (wireId, keepOverlay = false) => {
       setActiveWires((prev) => prev.filter((w) => w.id !== wireId));
       setHoveredWireId((prev) => (prev === wireId ? null : prev));
-      setVerificationResult(null);
+      if (!keepOverlay) setVerificationResult(null);
     },
     [setActiveWires]
   );
@@ -562,6 +574,10 @@ export default function App() {
     setPowerOn(true);
     setSelectedTerminal(null);
     setHoveredWireId(null);
+    setActiveFocusStepId(null);
+    setHighlightedTerminals([]);
+    setHighlightedJumper(null);
+    setPanTargetPoint(null);
     setVerificationResult(null);
     if (!isDesktop) setSidebarOpen(false);
   }, [montage, variant, practiceMode, isDesktop]);
@@ -577,10 +593,16 @@ export default function App() {
     }
     setSelectedTerminal(null);
     setHoveredWireId(null);
+    setActiveFocusStepId(null);
+    setHighlightedTerminals([]);
+    setHighlightedJumper(null);
+    setPanTargetPoint(null);
     setVerificationResult(null);
   }, [setActiveWires, activeTab]);
 
   const handleResetPositions = useCallback(() => {
+    setFocusedMeterId(null);
+    setPanTargetPoint(null);
     setCameraFocus('center');
     setCameraResetNonce((n) => n + 1);
     if (activeTab === 'trainer') {
@@ -812,6 +834,10 @@ export default function App() {
       setTheveninOpenCircuit(false);
       setSelectedTerminal(null);
       setHoveredWireId(null);
+      setActiveFocusStepId(null);
+      setHighlightedTerminals([]);
+      setHighlightedJumper(null);
+      setPanTargetPoint(null);
       setVerificationResult(null);
       setCustomCalibres(buildDefaultManualCalibresForMontage(montage, variant));
       setManualCalibre(true);
@@ -857,11 +883,13 @@ export default function App() {
 
   const handleTogglePower = useCallback(() => {
     if (!powerOn && validation.status === 'danger') {
+      setFocusedMeterId(null);
       setVerificationResult({ ...validation, checkedAt: Date.now() });
+      if (!isDesktop) setSidebarOpen(false);
       return;
     }
     setPowerOn((prev) => !prev);
-  }, [powerOn, validation]);
+  }, [powerOn, validation, isDesktop]);
 
   const handleTurnPowerOnFromOverlay = useCallback(() => {
     if (activeTab === 'sandbox') {
@@ -903,10 +931,11 @@ export default function App() {
   );
 
   const handleFocusStep = useCallback(
-    (item) => {
+    (item, forceFocus = false) => {
       if (!item) return;
+      setHoveredWireId(null);
       if (item.type === 'jumper') {
-        if (activeFocusStepId === item.id) {
+        if (!forceFocus && activeFocusStepId === item.id) {
           setActiveFocusStepId(null);
           setHighlightedJumper(null);
           return;
@@ -918,7 +947,7 @@ export default function App() {
         if (!isDesktop) setSidebarOpen(false);
         return;
       }
-      if (activeFocusStepId === item.id) {
+      if (!forceFocus && activeFocusStepId === item.id) {
         setActiveFocusStepId(null);
         setHighlightedTerminals([]);
         return;
@@ -949,22 +978,21 @@ export default function App() {
     (jKey) => {
       if (!jKey) return;
       setHoveredWireId(null);
-      setActiveFocusStepId(`locate-${jKey}`);
+      const matchedItem = (validation?.checklist || []).find(
+        (c) => c.type === 'jumper' && c.jumper === jKey
+      );
+      setActiveFocusStepId(matchedItem ? matchedItem.id : `locate-${jKey}`);
       setHighlightedTerminals([]);
       setHighlightedJumper(jKey);
       panToJumper(jKey);
       if (!isDesktop) setSidebarOpen(false);
     },
-    [panToJumper, isDesktop]
+    [validation?.checklist, panToJumper, isDesktop]
   );
 
-  const liveDanger = activeTab === 'trainer' && !practiceMode && (verificationResult?.status === 'danger' || validation.status === 'danger');
-  const activeCulpritWireIds = liveDanger
-    ? (verificationResult?.status === 'danger' ? verificationResult.culpritWireIds : validation.culpritWireIds) || []
-    : [];
-  const activeCulpritJumperIds = liveDanger
-    ? (verificationResult?.status === 'danger' ? verificationResult.culpritJumperIds : validation.culpritJumperIds) || []
-    : [];
+  const liveDanger = activeTab === 'trainer' && !practiceMode && validation.status === 'danger';
+  const activeCulpritWireIds = liveDanger ? validation.culpritWireIds || [] : [];
+  const activeCulpritJumperIds = liveDanger ? validation.culpritJumperIds || [] : [];
 
   const activeJumperCount = Object.values(activeJumpers).filter(Boolean).length;
   const activeSimulation = activeTab === 'trainer' ? simulation : sandboxSimulation;
@@ -999,7 +1027,11 @@ export default function App() {
         onChangeVariant={handleChangeVariant}
         onOpenSelector={() => setShowEntrySelector(true)}
         cameraMode={cameraMode}
-        onChangeCameraMode={setCameraMode}
+        onChangeCameraMode={(m) => {
+          setFocusedMeterId(null);
+          setPanTargetPoint(null);
+          setCameraMode(m);
+        }}
         sidebarOpen={sidebarOpen}
         onToggleSidebar={() => setSidebarOpen((o) => !o)}
       />
@@ -1016,9 +1048,10 @@ export default function App() {
           panTargetPoint={panTargetPoint}
           navVelocityRef={navVelocityRef}
           wakeNavRef={wakeNavRef}
-          onZoomInstrument={(id) =>
-            setFocusedMeterId((prev) => (prev === id ? null : id))
-          }
+          onZoomInstrument={(id) => {
+            setPanTargetPoint(null);
+            setFocusedMeterId((prev) => (prev === id ? null : id));
+          }}
           interactionMode={interactionMode}
           activeWireColor={activeWireColor}
           showLabels={showLabels}
@@ -1055,13 +1088,13 @@ export default function App() {
 
         {activeTab === 'trainer' && (
           <VerificationOverlay
-            result={verificationResult}
+            result={verificationResult ? validation : null}
             montage={montage}
             sourceVoltage={sourceVoltage}
             wires={trainerWires}
             powerOn={powerOn}
             practiceMode={practiceMode}
-            onUnplugWire={handleUnplugWire}
+            onUnplugWire={(wireId) => handleUnplugWire(wireId, true)}
             onLocateWire={handleLocateWire}
             onLocateJumper={handleLocateJumper}
             onToggleJumper={handleToggleJumper}
@@ -1081,7 +1114,11 @@ export default function App() {
             onChangeScopeSettings={setScopeSettings}
             ch2Invert={ch2Invert}
             onToggleCh2Invert={() => setCh2Invert((v) => !v)}
-            onClose={() => setFocusedMeterId(null)}
+            onTurnPowerOn={handleTurnPowerOnFromOverlay}
+            onClose={() => {
+              setPanTargetPoint(null);
+              setFocusedMeterId(null);
+            }}
           />
         )}
 
@@ -1095,21 +1132,27 @@ export default function App() {
             manualCalibre={activeTab === 'sandbox' ? true : manualCalibre}
             onSelectCalibre={handleSelectCalibre}
             onToggleManualCalibre={activeTab === 'trainer' ? handleToggleManualCalibre : null}
-            onExitZoom={() => setFocusedMeterId(null)}
+            onExitZoom={() => {
+              setPanTargetPoint(null);
+              setFocusedMeterId(null);
+            }}
           />
         )}
 
-        {(focusedBase === 'module_mcm1' ||
-          focusedBase === 'module_mcm3' ||
-          focusedBase === 'platine_transistor') &&
+        {focusedMeterId &&
+          focusedBase !== 'oscillo_caltek' &&
+          !focusedMeterStatus &&
           !verificationResult && (
             <div className="absolute top-2.5 left-3 z-30 flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/95 border border-emerald-500/40 shadow-lg text-xs text-slate-100">
               <span className="font-semibold text-emerald-300">
-                Zoom {focusedBase === 'module_mcm1' ? 'MCM1' : focusedBase === 'module_mcm3' ? 'MCM3' : 'Platine BJT'}
+                Zoom {getCatalogSpec(focusedMeterId)?.shortName || focusedBase}
               </span>
               <button
                 type="button"
-                onClick={() => setFocusedMeterId(null)}
+                onClick={() => {
+                  setPanTargetPoint(null);
+                  setFocusedMeterId(null);
+                }}
                 className="px-2 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold transition"
               >
                 Quitter (Échap) ✕
@@ -1117,7 +1160,7 @@ export default function App() {
             </div>
           )}
 
-        {currentFlowInfo && !verificationResult && (
+        {currentFlowInfo && !verificationResult && !focusedMeterId && (
           <div
             className={`pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-950/95 border shadow-lg text-[11px] leading-snug max-w-[calc(100%-20px)] sm:max-w-[700px] ${
               currentFlowInfo.status === 'blocked'
@@ -1256,7 +1299,11 @@ export default function App() {
           activeWireColor={activeWireColor}
           onChangeWireColor={handleManualPickWireColor}
           cameraFocus={cameraFocus}
-          onChangeCameraFocus={setCameraFocus}
+          onChangeCameraFocus={(f) => {
+            setFocusedMeterId(null);
+            setPanTargetPoint(null);
+            setCameraFocus(f);
+          }}
           showLabels={showLabels}
           onToggleLabels={() => setShowLabels((s) => !s)}
           showCurrentFlow={activeTab === 'trainer' && practiceMode ? false : showCurrentFlow}
@@ -1338,7 +1385,10 @@ export default function App() {
               decadeR3={decadeR3}
               onChangeDecadeR3={setDecadeR3}
               theveninOpenCircuit={theveninOpenCircuit}
-              onToggleTheveninOpenCircuit={() => setTheveninOpenCircuit((o) => !o)}
+              onToggleTheveninOpenCircuit={() => {
+                setTheveninOpenCircuit((o) => !o);
+                setVerificationResult(null);
+              }}
               baseCurrentUa={baseCurrentUa}
               onChangeBaseCurrentUa={setBaseCurrentUa}
               gbfAmplitudeMv={gbfAmplitudeMv}
@@ -1348,6 +1398,7 @@ export default function App() {
               onToggleManualCalibre={handleToggleManualCalibre}
               focusedMeterId={focusedMeterId}
               onFocusMeter={(id) => {
+                setPanTargetPoint(null);
                 setFocusedMeterId(id);
                 if (!isDesktop && id) setSidebarOpen(false);
               }}

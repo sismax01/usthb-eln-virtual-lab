@@ -99,7 +99,7 @@ export default function VerificationOverlay({
       )}
 
       {/* Floating feedback card cleanly BELOW TopBar */}
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 w-[94%] max-w-lg max-h-[calc(100dvh-8.5rem)] overflow-y-auto overscroll-contain pointer-events-auto">
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 w-[94%] max-w-lg max-h-[calc(100dvh-9.5rem)] overflow-y-auto overscroll-contain pointer-events-auto">
         {status === 'valid' && (
           <div className="rounded-2xl bg-emerald-950/95 border-2 border-emerald-400 p-3.5 shadow-2xl text-emerald-50">
             <div className="flex items-start justify-between gap-3">
@@ -325,7 +325,7 @@ export default function VerificationOverlay({
                         {onToggleJumper && (
                           <button
                             type="button"
-                            onClick={() => onToggleJumper(jKey)}
+                            onClick={() => onToggleJumper(jKey, true)}
                             className="flex items-center gap-1 px-2 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold transition"
                           >
                             <Trash2 className="w-3 h-3" />
@@ -387,7 +387,7 @@ export default function VerificationOverlay({
                                     {onToggleJumper && (
                                       <button
                                         type="button"
-                                        onClick={() => onToggleJumper(item.jumper)}
+                                        onClick={() => onToggleJumper(item.jumper, true)}
                                         className="px-2 py-0.5 rounded bg-orange-500 hover:bg-orange-400 text-slate-950 text-[10px] font-bold transition"
                                       >
                                         Fermer
@@ -399,7 +399,7 @@ export default function VerificationOverlay({
                                     <button
                                       type="button"
                                       onClick={() => {
-                                        onShowStep(item);
+                                        onShowStep(item, true);
                                         onDismiss();
                                       }}
                                       className="flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-200 text-[10px] font-bold transition"

@@ -455,7 +455,9 @@ export default function LabScene({
         if (!fi || !ft || !ti || !tt) return null;
         const fPos = getTerminalWorldPosition(fi, ft, instrumentPositions);
         const tPos = getTerminalWorldPosition(ti, tt, instrumentPositions);
-        return <GuideArc fromPos={fPos} toPos={tPos} color="#22d3ee" />;
+        const fDir = resolveExitDir(getCatalogSpec(fi), ft);
+        const tDir = resolveExitDir(getCatalogSpec(ti), tt);
+        return <GuideArc fromPos={fPos} toPos={tPos} fromExitDir={fDir} toExitDir={tDir} color="#22d3ee" />;
       })()}
 
       {selectedTerminal && selectedTerminalPos && (

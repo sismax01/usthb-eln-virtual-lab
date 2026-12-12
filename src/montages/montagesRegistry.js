@@ -389,7 +389,7 @@ export const MONTAGES_LIST = [
     examSchema: '/schemas/08_TP3_Statique_EC_Exam.png',
     solutionSchema: '/schemas/08_TP3_Statique_EC_Solution.png',
     targetVoltage: 10,
-    maxVoltage: 15,
+    maxVoltage: 12,
     voltageLabel: 'Tension Collecteur EC (V)',
     defaultVariant: 'default',
     variants: null,

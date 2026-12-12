@@ -399,7 +399,10 @@ export function solveMontageCircuit({
     const rLoad = gLoad > 0 ? 1 / gLoad : 1000;
     const effectiveSecDiv = secDiv || 0.005;
     const rect = simulateRectifier({ rmsV: sourceVoltage, fullWave, capUf, rLoad, secDiv: effectiveSecDiv });
-    oscilloscopeData = { active, ...rect };
+    oscilloscopeData =
+      fullWave && validation?.graetzUsesCh1Only
+        ? { active, ...rect, ch1: rect.ch2, ch2: null, ch1DcOffset: rect.ch2DcOffset, ch2DcOffset: 0 }
+        : { active, ...rect };
     if (active) {
       summary.push(
         { label: 'Smax (crête)', value: `${rect.sMax} V` },
@@ -428,7 +431,7 @@ export function solveMontageCircuit({
     const beta = 150;
     const Va = 100;
 
-    const vbe = Ib_uA > 0 ? 0.58 * (1 - Math.exp(-Ib_uA / 0.8)) + 0.026 * Math.log(1 + Ib_uA / 2) : 0;
+    const vbe = Ib_uA > 0 ? 0.598 * (1 - Math.exp(-Ib_uA / 0.8)) + 0.026 * Math.log(1 + Ib_uA / 2) : 0;
     const icActiveMa = (beta * Ib_uA) / 1000;
     const icSatMaxMa = Math.max(0, ((Ec - 0.15) / Rc1) * 1000);
     let icMa = 0;
@@ -454,7 +457,7 @@ export function solveMontageCircuit({
     if (active) {
       const regime = Ib_uA < 0.2 || Ec < 0.1 ? 'Bloqué' : vce < 0.4 ? 'Saturé' : 'Linéaire actif';
       summary.push(
-        { label: 'Régime BJT', value: regime },
+        { label: 'Régime BJT', value: vce > 10.05 ? `${regime} (⚠ VCE > 10V)` : regime },
         { label: 'Gain statique β', value: Ib_uA >= 0.2 && Ec >= 0.1 ? `${((icMa * 1000) / Ib_uA).toFixed(0)}` : '—' }
       );
     }
@@ -472,9 +475,12 @@ export function solveMontageCircuit({
     const Ib0 = Math.max(0, (Vth - 0.65) / (Rth + (beta + 1) * Re));
     const IcSat = Math.max(0, (Vcc - 0.15) / (Rc + Re));
     const Ic0 = Math.min(IcSat, beta * Ib0);
-    const Vce0 = Ic0 > 0 ? Math.max(0.15, Vcc - Ic0 * (Rc + Re)) : Vcc;
+    const Ie0 = Ic0 + (Ic0 < IcSat ? Ib0 : 0);
+    const Vce0 = Ic0 > 0 ? Math.max(0.15, Vcc - Ic0 * Rc - Ie0 * Re) : Vcc;
     const isBiased = Ic0 > 1e-6 && Vce0 > 0.25;
-    const h11 = Ic0 > 1e-6 ? Math.max(500, (beta * 0.026) / Ic0) : 1000;
+    // Per USTHB tp3.pdf p. 6 (I.2): h11 = 1 kΩ at nominal Q-point (VCC = 12 V, Ic0 ≈ 2.74 mA)
+    const Ic0Nom = beta * ((12 * (R2 / (R1 + R2)) - 0.65) / (Rth + (beta + 1) * Re));
+    const h11 = Ic0 > 1e-6 ? Math.max(500, 1000 * (Ic0Nom / Ic0)) : 1000;
 
     const rcParRl = (Rc * Rl) / (Rc + Rl);
     const hasCe = Boolean(validation?.ceWired);
@@ -483,6 +489,9 @@ export function solveMontageCircuit({
       : hasCe
       ? -(beta * rcParRl) / h11
       : -(beta * rcParRl) / (h11 + (beta + 1) * Re);
+    const zinB = hasCe ? h11 : h11 + (beta + 1) * Re;
+    const zeOhm = isBiased ? (Rth * zinB) / (Rth + zinB) : Rth;
+    const zsOhm = Rc;
 
     const vePeak = gbfAmplitudeMv / 1000;
     const maxSwing = isBiased ? Math.max(0, Math.min(Vce0 - 0.2, Ic0 * rcParRl)) : 0;
@@ -513,8 +522,9 @@ export function solveMontageCircuit({
     };
     if (active) {
       summary.push(
-        { label: 'Point Q (IC0, VCE0)', value: `${(Ic0 * 1000).toFixed(2)} mA · ${Vce0.toFixed(2)} V` },
+        { label: 'Point Q (IB0, IC0, VCE0)', value: `${(Ib0 * 1e6).toFixed(1)} µA · ${(Ic0 * 1000).toFixed(2)} mA · ${Vce0.toFixed(2)} V` },
         { label: 'Gain Av = Vs/Ve', value: isBiased ? `${av.toFixed(1)} (180°)` : '0 (Bloqué)' },
+        { label: 'Impédances Ze / Zs', value: `${zeOhm >= 1000 ? `${(zeOhm / 1000).toFixed(2)} kΩ` : `${zeOhm.toFixed(0)} Ω`} · ${(zsOhm / 1000).toFixed(1)} kΩ` },
         { label: 'Sortie Vs crête', value: `${Math.min(maxSwing, Math.abs(av * vePeak)).toFixed(2)} V${clipped ? ' (Écrêté!)' : ''}` }
       );
     }

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Activity, X } from 'lucide-react';
+import { Activity, Power, X } from 'lucide-react';
 import { drawCaltekCRT } from '../models/OscilloscopeCaltek.jsx';
 
 const VDIV_OPTIONS = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10, 20];
@@ -29,6 +29,7 @@ export default function ScopeZoomHUD({
   onChangeScopeSettings,
   ch2Invert,
   onToggleCh2Invert,
+  onTurnPowerOn,
   onClose,
 }) {
   const canvasRef = useRef(null);
@@ -54,7 +55,7 @@ export default function ScopeZoomHUD({
 
   return (
     <div className="pointer-events-none absolute top-2 sm:top-3 left-2.5 sm:left-3 z-20 w-[calc(100%-1.25rem)] max-w-[390px]">
-      <div className="pointer-events-auto max-h-[calc(100dvh-8.5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/95 border border-emerald-500/50 shadow-2xl p-3 text-slate-100 space-y-2.5">
+      <div className="pointer-events-auto max-h-[calc(100dvh-9.5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/95 border border-emerald-500/50 shadow-2xl p-3 text-slate-100 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Activity className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -72,6 +73,20 @@ export default function ScopeZoomHUD({
             Retour
           </button>
         </div>
+
+        {!powerOn && onTurnPowerOn && (
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-amber-950/60 border border-amber-500/40 px-2.5 py-1.5 text-[11px] text-amber-200">
+            <span>Alimentation éteinte (OFF)</span>
+            <button
+              type="button"
+              onClick={onTurnPowerOn}
+              className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[10px] shrink-0 transition"
+            >
+              <Power className="w-3 h-3" />
+              Allumer l&apos;alim
+            </button>
+          </div>
+        )}
 
         {/* Enlarged Live Phosphor CRT Canvas (exact 10:8 graticule aspect ratio = 500x400) */}
         <div className="rounded-xl overflow-hidden border-2 border-slate-700 bg-black">

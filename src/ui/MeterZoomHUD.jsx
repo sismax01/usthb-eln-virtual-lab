@@ -92,7 +92,7 @@ export default function MeterZoomHUD({
 
   return (
     <div className="pointer-events-none absolute top-2 sm:top-3 left-2.5 sm:left-3 z-20 w-[calc(100%-1.25rem)] max-w-[310px]">
-      <div className="pointer-events-auto max-h-[calc(100dvh-8.5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/95 border border-cyan-500/50 shadow-2xl p-3 text-slate-100 space-y-2.5">
+      <div className="pointer-events-auto max-h-[calc(100dvh-9.5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-slate-950/95 border border-cyan-500/50 shadow-2xl p-3 text-slate-100 space-y-2.5">
         {/* Header */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">

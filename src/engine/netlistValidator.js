@@ -289,13 +289,11 @@ export function validateMontage({
     const frontRailTerms = isTp3Stat
       ? [
           ['alim_ps1_psu:S4_P12', 'PS1 S4 (+12V)'],
-          ['alim_ps1_psu:S4_M12', 'PS1 S4 (−12V)'],
           ['alim_ps1_psu:S2_AC1', 'PS1 S2 (24V~)'],
           ['alim_ps1_psu:S2_AC2', 'PS1 S2 (24V~)'],
         ]
       : [
           ['alim_ps1_psu:S4_P12', 'PS1 S4 (+12V)'],
-          ['alim_ps1_psu:S4_M12', 'PS1 S4 (−12V)'],
           ['alim_ps1_psu:S5_POS', 'PS1 S5 (+)'],
           ['alim_ps1_psu:S2_AC1', 'PS1 S2 (24V~)'],
           ['alim_ps1_psu:S2_AC2', 'PS1 S2 (24V~)'],
@@ -340,7 +338,7 @@ export function validateMontage({
           addError(
             `CROSS_RAIL_${railTerm}`,
             `⚠ Conflit d’alimentation : ${railLabel} branchée sur la Platine BJT !`,
-            `En TP3 Statique, utilise uniquement PS1 S5 (0–30V) pour le circuit Base et Voltcraft pour le circuit Collecteur — ne relie jamais ${railLabel} à la platine.`,
+            `En TP3 Statique, utilise uniquement PS1 S5 (1.3–24V) pour le circuit Base et Voltcraft pour le circuit Collecteur — ne relie jamais ${railLabel} à la platine.`,
             null,
             null,
             false
@@ -400,18 +398,24 @@ export function validateMontage({
       addError(bestGraetz.code, bestGraetz.title, bestGraetz.message, bestGraetz.a, bestGraetz.b, false);
     }
     const ch1Wires = wires.filter((w) => w.from === 'oscillo_caltek:CH1' || w.to === 'oscillo_caltek:CH1').map((w) => w.id);
-    if (ch1Wires.length > 0) {
+    const ch2Wires = wires.filter((w) => w.from === 'oscillo_caltek:CH2' || w.to === 'oscillo_caltek:CH2').map((w) => w.id);
+    const ch1OnOutPos = uf.connected('oscillo_caltek:CH1', 'module_mcm3:OUT_POS');
+    if (ch1Wires.length > 0 && (ch2Wires.length > 0 || !ch1OnOutPos)) {
       addWarning(
         'GRAETZ_CH1_UNUSED',
         'Voie CH1 inutile sur le Pont de Graetz',
-        'La masse COM étant sur R2−, n’utilisez que CH2 (+) et COM (−) pour observer la sortie redressée.',
+        'La masse COM étant sur R2−, n’utilisez qu’une seule voie (CH2 ou CH1) sur R2+ avec COM sur R2−.',
         ch1Wires
       );
     }
   }
+  const graetzUsesCh1Only =
+    montage.id === 'tp2_pont_graetz' &&
+    uf.connected('oscillo_caltek:CH1', 'module_mcm3:OUT_POS') &&
+    !wires.some((w) => w.from === 'oscillo_caltek:CH2' || w.to === 'oscillo_caltek:CH2');
 
   // Node-separation & component-bypass checks per montage
-  // Order-independent check for TP3 M1: allow IC ammeter upstream of RC1 (Voltcraft+ -> mA -> RC1_TOP, RC1_OUT -> C)
+  // Order-independent check for TP3 M1: allow IC ammeter upstream of RC1 & IB galvanometer upstream of RV
   const tp3IcUpstreamValid =
     montage.id === 'tp3_statique_ec' &&
     uf.connected('platine_transistor:RC1_OUT', 'platine_transistor:C') &&
@@ -420,6 +424,15 @@ export function validateMontage({
       uf.connected('multimeter_phywe_a:COM', 'platine_transistor:RC1_TOP')) ||
       (uf.connected('alim_voltcraft:POS', 'multimeter_phywe_a:COM') &&
         uf.connected('multimeter_phywe_a:POS', 'platine_transistor:RC1_TOP')));
+
+  const tp3IbUpstreamValid =
+    montage.id === 'tp3_statique_ec' &&
+    uf.connected('platine_transistor:RV_OUT', 'platine_transistor:RB_IN') &&
+    !uf.connected('alim_ps1_psu:S5_POS', 'platine_transistor:RV_TOP') &&
+    ((uf.connected('alim_ps1_psu:S5_POS', 'galvano_jinling:UA150') &&
+      uf.connected('galvano_jinling:COM', 'platine_transistor:RV_TOP')) ||
+      (uf.connected('alim_ps1_psu:S5_POS', 'galvano_jinling:COM') &&
+        uf.connected('galvano_jinling:UA150', 'platine_transistor:RV_TOP')));
 
   const forbiddenMerges = {
     tp1_loi_ohm: [
@@ -435,6 +448,8 @@ export function validateMontage({
       ['module_mcm1:52', 'module_mcm1:53', 'R22 doit être débranchée en Thévenin (laisser 52–53 ouvert)'],
       ['module_mcm1:52', 'module_mcm1:51', 'Résistance R21/R24 court-circuitée (52 ↔ 51)'],
       ['module_mcm1:51', 'module_mcm1:55', 'Nœud 51 court-circuité à la masse (51 ↔ 55)'],
+      ['module_mcm1:51', 'module_mcm1:53', 'Nœud interne 51 relié à R22 (51 ↔ 53)'],
+      ['module_mcm1:51', 'module_mcm1:54', 'Nœud interne 51 relié à R22 (51 ↔ 54)'],
       ['decade_psy_r4:E1', 'decade_psy_r4:E2', 'Boîte R4 court-circuitée (E1 ↔ E2)'],
       ['decade_psy_r3:E1', 'decade_psy_r3:E2', 'Boîte R3 court-circuitée (E1 ↔ E2)'],
     ],
@@ -443,6 +458,8 @@ export function validateMontage({
       ['module_mcm1:52', 'module_mcm1:53', 'R22 ne doit pas être branchée en parallèle sur l’ampèremètre Norton (52 ↔ 53)'],
       ['module_mcm1:52', 'module_mcm1:51', 'Résistance R21/R24 court-circuitée (52 ↔ 51)'],
       ['module_mcm1:51', 'module_mcm1:55', 'Nœud 51 court-circuité à la masse (51 ↔ 55)'],
+      ['module_mcm1:51', 'module_mcm1:53', 'Nœud interne 51 relié à R22 (51 ↔ 53)'],
+      ['module_mcm1:51', 'module_mcm1:54', 'Nœud interne 51 relié à R22 (51 ↔ 54)'],
       ['module_mcm1:54', 'module_mcm1:55', 'Résistance R22 court-circuitée (54 ↔ 55)'],
       ['multimeter_phywe_a:POS', 'multimeter_phywe_a:COM', 'Bornes +mA et COM court-circuitées'],
     ],
@@ -484,7 +501,15 @@ export function validateMontage({
       ['platine_transistor:RC1_TOP', 'platine_transistor:RC1_OUT', 'Résistance collecteur RC1 court-circuitée (RC1+ ↔ RC1)'],
       ['platine_transistor:RB_IN', 'platine_transistor:B', 'Résistance de base RB court-circuitée (RB ↔ B)'],
       ['platine_transistor:C1_OUT', 'platine_transistor:B', 'Pont AC C1 relié à la base en étude statique'],
-      ['platine_transistor:RV_OUT', 'platine_transistor:RB_IN', 'Galvanomètre IB court-circuité (RV ↔ RB)'],
+      ...(!tp3IbUpstreamValid
+        ? [['platine_transistor:RV_OUT', 'platine_transistor:RB_IN', 'Galvanomètre IB court-circuité (RV ↔ RB)']]
+        : []),
+      ['platine_transistor:C', 'platine_transistor:RE_TOP', 'Résistance d’émetteur RE reliée au collecteur en étude statique'],
+      ['platine_transistor:C', 'platine_transistor:CE_TOP', 'Condensateur CE relié au collecteur en étude statique'],
+      ['platine_transistor:C', 'platine_transistor:RL_TOP', 'Charge AC RL reliée au collecteur en étude statique'],
+      ['platine_transistor:B', 'platine_transistor:RE_TOP', 'Résistance RE reliée à la base en étude statique'],
+      ['platine_transistor:B', 'platine_transistor:CE_TOP', 'Condensateur CE relié à la base en étude statique'],
+      ['platine_transistor:C', 'platine_transistor:C1_OUT', 'Pont R1/R2 (C1_OUT) relié au collecteur en étude statique'],
       ['alim_ps1_psu:S5_POS', 'alim_voltcraft:POS', 'Conflit d’alimentations : PS1 (S5+) reliée à Voltcraft (+)'],
       ['platine_transistor:RV_TOP', 'platine_transistor:VCC', 'Conflit d’alimentations : +EB (RV+) relié à +EC (+Vcc)'],
     ],
@@ -505,6 +530,17 @@ export function validateMontage({
       ['platine_transistor:VCC', 'platine_transistor:B', 'Base court-circuitée directement à +Vcc (R1 shuntée)'],
       ['platine_transistor:VCC', 'platine_transistor:C', 'Collecteur court-circuité directement à +Vcc (RC shuntée)'],
       ['platine_transistor:VCC', 'platine_transistor:E', 'Émetteur court-circuité directement à +Vcc'],
+      ['platine_transistor:C1_IN', 'platine_transistor:VCC', 'Conflit source : entrée GBF (Ve) reliée directement à +Vcc'],
+      ['platine_transistor:C1_IN', 'platine_transistor:VS_OUT', 'Entrée GBF (Ve) court-circuitée sur la sortie (Vs)'],
+      ['platine_transistor:C1_IN', 'platine_transistor:C', 'Entrée GBF (Ve) reliée directement au collecteur (C)'],
+      ['platine_transistor:C1_IN', 'platine_transistor:E', 'Entrée GBF (Ve) reliée directement à l’émetteur (E)'],
+      ['platine_transistor:E', 'platine_transistor:VS_OUT', 'Émetteur (E) court-circuité sur la sortie (Vs)'],
+      ['platine_transistor:B', 'platine_transistor:VS_OUT', 'Base (B) court-circuitée sur la sortie (Vs)'],
+      ['platine_transistor:CE_TOP', 'platine_transistor:B', 'Condensateur CE relié à la base (court-circuit AC)'],
+      ['platine_transistor:CE_TOP', 'platine_transistor:C', 'Condensateur CE relié au collecteur (court-circuit AC)'],
+      ['platine_transistor:CE_TOP', 'platine_transistor:VS_OUT', 'Condensateur CE relié à la sortie Vs (court-circuit AC)'],
+      ['platine_transistor:CE_TOP', 'platine_transistor:C1_IN', 'Condensateur CE relié à l’entrée GBF (court-circuit AC)'],
+      ['platine_transistor:CE_TOP', 'platine_transistor:VCC', 'Condensateur CE relié à +Vcc'],
     ],
   };
 
@@ -519,6 +555,13 @@ export function validateMontage({
     tp1_loi_ohm: [
       ['module_mcm1:54', 'module_mcm1:55', 'la charge R22'],
       ['module_mcm1:52', 'module_mcm1:55', 'la sortie du Circuit III (52–55)'],
+      ['module_mcm1:51', 'module_mcm1:52', 'la résistance R21 (51–52)'],
+      ['module_mcm1:51', 'module_mcm1:55', 'le nœud 51 et la masse 55'],
+    ],
+    tp1_norton: [
+      ['module_mcm1:51', 'module_mcm1:52', 'la résistance R21 (51–52)'],
+      ['module_mcm1:51', 'module_mcm1:55', 'le nœud 51 et la masse 55'],
+      ['module_mcm1:54', 'module_mcm1:55', 'la charge R22 (54–55)'],
     ],
     tp1_superposition: [
       ['module_mcm1:46', 'module_mcm1:48', 'la charge R15/R16/R18'],
@@ -528,6 +571,8 @@ export function validateMontage({
       ['platine_transistor:C', 'platine_transistor:E', 'C–E du transistor'],
       ['platine_transistor:B', 'platine_transistor:E', 'la jonction B–E du transistor'],
       ['platine_transistor:RC1_TOP', 'platine_transistor:RC1_OUT', 'la résistance collecteur RC1'],
+      ['platine_transistor:RB_IN', 'platine_transistor:B', 'la résistance de base RB'],
+      ['platine_transistor:RV_TOP', 'platine_transistor:RV_OUT', 'le potentiomètre RV'],
     ],
   };
   for (const [a, b, label] of loadParallelChecks[montage.id] || []) {
@@ -605,6 +650,63 @@ export function validateMontage({
     (uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:Z_C') &&
       uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_A'));
 
+  // FN fix: GBF directly across Zener Z1 (Z_B <-> Z_C) without limiting resistor R1
+  if (montage.id === 'tp2_zener_xy') {
+    const zenNorm =
+      uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:Z_B') &&
+      uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_C');
+    const zenSwap =
+      uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:Z_C') &&
+      uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_B');
+    if (zenNorm || zenSwap) {
+      for (const wid of findFaultWireIds(wires, zenNorm ? 'gbf_gfg8015g:OUT_SIG' : 'gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_B', internalEq)) {
+        culpritSet.add(wid);
+      }
+      addError(
+        'ZENER_DIRECT_NO_R1',
+        '⚠ GBF branché directement sur la Zener Z1 sans résistance R1 !',
+        'Sans la résistance de limitation R1 (2.2 kΩ), le GBF détruit la diode Zener Z1. Branchez le GBF sur la borne 1 (Z_A) et non sur 2/3 (Z_B) !',
+        null,
+        null,
+        false
+      );
+    }
+  }
+
+  // FN fix: Reversed power supply polarity on TP3 (destroys NPN 2N2222A & electrolytic caps)
+  if (montage.id === 'tp3_statique_ec' || montage.id === 'tp3_amplificateur_ec') {
+    const vcPosGnd = uf.connected('alim_voltcraft:POS', 'platine_transistor:GND');
+    const vcNegVcc = uf.connected('alim_voltcraft:NEG', 'platine_transistor:VCC');
+    if (vcPosGnd || vcNegVcc) {
+      if (vcPosGnd) for (const wid of findFaultWireIds(wires, 'alim_voltcraft:POS', 'platine_transistor:GND', internalEq)) culpritSet.add(wid);
+      if (vcNegVcc) for (const wid of findFaultWireIds(wires, 'alim_voltcraft:NEG', 'platine_transistor:VCC', internalEq)) culpritSet.add(wid);
+      addError(
+        'TP3_VOLTCRAFT_REVERSED',
+        '⚠ Polarité d’alimentation Voltcraft inversée !',
+        'Les bornes + et − de l’alimentation EC/VCC sont inversées sur la platine transistor (risque de destruction du 2N2222A et des condensateurs chimiques).',
+        null,
+        null,
+        false
+      );
+    }
+    if (montage.id === 'tp3_statique_ec') {
+      const s5PosGnd = uf.connected('alim_ps1_psu:S5_POS', 'platine_transistor:GND');
+      const s5NegRv = uf.connected('alim_ps1_psu:S5_NEG', 'platine_transistor:RV_TOP');
+      if (s5PosGnd || s5NegRv) {
+        if (s5PosGnd) for (const wid of findFaultWireIds(wires, 'alim_ps1_psu:S5_POS', 'platine_transistor:GND', internalEq)) culpritSet.add(wid);
+        if (s5NegRv) for (const wid of findFaultWireIds(wires, 'alim_ps1_psu:S5_NEG', 'platine_transistor:RV_TOP', internalEq)) culpritSet.add(wid);
+        addError(
+          'TP3_PS1_S5_REVERSED',
+          '⚠ Polarité d’alimentation Base (PS1 S5) inversée !',
+          'Les bornes + et − de PS1 S5 (EB) sont inversées sur le circuit de base.',
+          null,
+          null,
+          false
+        );
+      }
+    }
+  }
+
   const isTheveninSeriesOk = montage.id === 'tp1_thevenin' && theveninSeriesValid();
 
   if (montage.id === 'tp1_loi_ohm') {
@@ -657,7 +759,11 @@ export function validateMontage({
         false
       );
     }
-    checkPolarity('galvano_jinling', 'galvano_jinling:UA150', 'galvano_jinling:COM', 'platine_transistor:RV_OUT', 'platine_transistor:RB_IN', 'Galvano µA');
+    if (tp3IbUpstreamValid) {
+      checkPolarity('galvano_jinling', 'galvano_jinling:UA150', 'galvano_jinling:COM', 'alim_ps1_psu:S5_POS', 'platine_transistor:RV_TOP', 'Galvano µA');
+    } else {
+      checkPolarity('galvano_jinling', 'galvano_jinling:UA150', 'galvano_jinling:COM', 'platine_transistor:RV_OUT', 'platine_transistor:RB_IN', 'Galvano µA');
+    }
     checkPolarity('multimeter_phywe_v', 'multimeter_phywe_v:POS', 'multimeter_phywe_v:COM', 'platine_transistor:B', 'platine_transistor:E', 'PHYWE V (VBE)');
     if (tp3IcUpstreamValid) {
       checkPolarity('multimeter_phywe_a', 'multimeter_phywe_a:POS', 'multimeter_phywe_a:COM', 'alim_voltcraft:POS', 'platine_transistor:RC1_TOP', 'PHYWE mA (IC)');
@@ -698,7 +804,7 @@ export function validateMontage({
     montage.id === 'tp1_thevenin' &&
     theveninOpenCircuit &&
     !['decade_psy_r4:E1', 'decade_psy_r4:E2', 'decade_psy_r3:E1', 'decade_psy_r3:E2', 'module_mcm1:53', 'module_mcm1:54'].some(
-      (t) => uf.connected('module_mcm1:52', t)
+      (t) => uf.connected('module_mcm1:52', t) || uf.connected('module_mcm1:51', t)
     );
   if (montage.id === 'tp1_thevenin' && theveninOpenCircuit && !theveninOpenValid) {
     for (const w of wires) {
@@ -753,6 +859,20 @@ export function validateMontage({
       montage.id === 'tp3_statique_ec' &&
       tp3IcUpstreamValid &&
       ['w_ec_p', 'w_ma_1', 'w_ma_2'].includes(item.id)
+    ) {
+      return { ...item, done: true };
+    }
+    if (
+      montage.id === 'tp3_statique_ec' &&
+      tp3IbUpstreamValid &&
+      ['w_eb_p', 'w_ua_1', 'w_ua_2'].includes(item.id)
+    ) {
+      return { ...item, done: true };
+    }
+    if (
+      montage.id === 'tp2_pont_graetz' &&
+      graetzUsesCh1Only &&
+      item.id === 'w_ch2'
     ) {
       return { ...item, done: true };
     }
@@ -866,5 +986,6 @@ export function validateMontage({
     warningCulpritWireIds: Array.from(warningCulpritSet),
     meterPolarities,
     ceWired,
+    graetzUsesCh1Only,
   };
 }

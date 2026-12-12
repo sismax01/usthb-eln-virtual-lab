@@ -9,13 +9,13 @@ const MAX_RIBBONS = 64;
 const MAX_BEADS = 128;
 
 // Shared geometries/materials (2 InstancedMesh draw calls total!)
-const RIBBON_GEO = new THREE.PlaneGeometry(1, 0.0038);
+const RIBBON_GEO = new THREE.PlaneGeometry(1, 0.0028);
 RIBBON_GEO.rotateX(-Math.PI / 2);
 
-const BEAD_GEO = new THREE.ConeGeometry(0.0052, 0.014, 6);
+const BEAD_GEO = new THREE.ConeGeometry(0.0032, 0.0085, 6);
 BEAD_GEO.rotateX(Math.PI / 2);
 
-const BLOCKED_RING_GEO = new THREE.RingGeometry(0.0085, 0.0135, 22);
+const BLOCKED_RING_GEO = new THREE.RingGeometry(0.0058, 0.0090, 22);
 const BLOCKED_RING_MAT = new THREE.MeshBasicMaterial({
   color: '#ef4444',
   side: THREE.DoubleSide,

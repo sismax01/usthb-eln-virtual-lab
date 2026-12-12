@@ -129,7 +129,7 @@ export const INSTRUMENT_CATALOG = {
     name: 'Platine Étude du Transistor (2N2222A)',
     shortName: 'Platine BJT',
     category: 'board',
-    specs: '20 bornes réelles (4 mm) · NPN 2N2222A · R1=18k · R2=2.2k · RC/RC1 · RE · CE · RL',
+    specs: '20 bornes réelles (4 mm) · NPN 2N2222A · RB=8k · RC1=500Ω · R1=18k · R2=2.2k · RC=2.2k · RE=220Ω · RL=47k',
     footprint: { width: 0.44, depth: 0.30, height: 0.066 },
     color: '#e2e8f0',
     defaultPosition: [-0.02, 0, 0.18],

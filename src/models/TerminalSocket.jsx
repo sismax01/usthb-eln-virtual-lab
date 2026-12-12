@@ -4,17 +4,17 @@ import * as THREE from 'three';
 import { BadgeSprite } from './spriteBadge.jsx';
 
 const NO_RAYCAST = () => null;
-const GEO_HITBOX_PCB = new THREE.SphereGeometry(0.013, 10, 10);
-const GEO_HITBOX_BANANA = new THREE.SphereGeometry(0.016, 10, 10);
+const GEO_HITBOX_PCB = new THREE.SphereGeometry(0.0105, 10, 10);
+const GEO_HITBOX_BANANA = new THREE.SphereGeometry(0.0135, 10, 10);
 const GEO_EYELET = new THREE.CylinderGeometry(0.0054, 0.006, 0.0046, 14);
 const GEO_EYELET_HOLE = new THREE.CylinderGeometry(0.0024, 0.0024, 0.001, 10);
 const GEO_BANANA = new THREE.CylinderGeometry(0.0094, 0.0102, 0.015, 14);
 const GEO_BANANA_PIN = new THREE.CylinderGeometry(0.0044, 0.0044, 0.002, 10);
-const GEO_RING_PCB = new THREE.RingGeometry(0.0072, 0.0132, 22);
-const GEO_RING_PCB_STROKE = new THREE.RingGeometry(0.0132, 0.0156, 22);
-const GEO_RING_BANANA = new THREE.RingGeometry(0.012, 0.0185, 22);
-const GEO_RING_BANANA_STROKE = new THREE.RingGeometry(0.0185, 0.0212, 22);
-const GEO_BEACON = new THREE.ConeGeometry(0.0052, 0.0105, 4);
+const GEO_RING_PCB = new THREE.RingGeometry(0.0062, 0.0092, 22);
+const GEO_RING_PCB_STROKE = new THREE.RingGeometry(0.0092, 0.0104, 22);
+const GEO_RING_BANANA = new THREE.RingGeometry(0.0106, 0.0132, 22);
+const GEO_RING_BANANA_STROKE = new THREE.RingGeometry(0.0132, 0.0144, 22);
+const GEO_BEACON = new THREE.ConeGeometry(0.0036, 0.0075, 4);
 GEO_BEACON.rotateX(Math.PI);
 
 const MAT_INVISIBLE = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
@@ -113,8 +113,8 @@ function TerminalSocket({
     ? labelOffset
     : [0, isPcb ? 0.016 : 0.022, 0];
   const htmlPos = Array.isArray(labelOffset)
-    ? [labelOffset[0], labelOffset[1] + 0.014, labelOffset[2]]
-    : [0, isPcb ? (isSelected || isStepHint ? 0.036 : 0.028) : (isSelected || isStepHint ? 0.044 : 0.034), 0];
+    ? [labelOffset[0], labelOffset[1] + 0.008, labelOffset[2]]
+    : [0, isPcb ? (isSelected || isStepHint ? 0.026 : 0.020) : (isSelected || isStepHint ? 0.032 : 0.024), 0];
 
   return (
     <group position={position}>
@@ -132,7 +132,7 @@ function TerminalSocket({
         {isPcb ? (
           <>
             {/* Sleek flush 2mm metallic PCB eyelet */}
-            <mesh geometry={GEO_EYELET} raycast={NO_RAYCAST}>
+            <mesh position={[0, -0.0012, 0]} geometry={GEO_EYELET} raycast={NO_RAYCAST}>
               <meshStandardMaterial
                 color={isSelected ? '#facc15' : isStepHint ? '#22d3ee' : socketColor === '#d4af37' ? '#e2e8f0' : socketColor}
                 emissive={activeEmissive}
@@ -141,7 +141,7 @@ function TerminalSocket({
                 roughness={0.25}
               />
             </mesh>
-            <mesh position={[0, 0.0024, 0]} geometry={GEO_EYELET_HOLE} material={MAT_HOLE_BLACK} raycast={NO_RAYCAST} />
+            <mesh position={[0, 0.0012, 0]} geometry={GEO_EYELET_HOLE} material={MAT_HOLE_BLACK} raycast={NO_RAYCAST} />
           </>
         ) : (
           <>
@@ -159,7 +159,7 @@ function TerminalSocket({
 
         {/* Enlarged high-contrast highlight halo ring + dark stroke on hover / select / step hint */}
         {showActiveHtml && (
-          <group position={[0, isPcb ? 0.003 : 0.009, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <group position={[0, isPcb ? 0.0008 : 0.0005, 0]} rotation={[-Math.PI / 2, 0, 0]}>
             <mesh geometry={isPcb ? GEO_RING_PCB : GEO_RING_BANANA} raycast={NO_RAYCAST}>
               <meshBasicMaterial color={haloColor} side={THREE.DoubleSide} />
             </mesh>
@@ -173,7 +173,7 @@ function TerminalSocket({
 
         {/* Floating downward 3D chevron beacon on selected or guided socket */}
         {(isSelected || isStepHint) && (
-          <mesh position={[0, isPcb ? 0.022 : 0.029, 0]} geometry={GEO_BEACON} raycast={NO_RAYCAST}>
+          <mesh position={[0, isPcb ? 0.018 : 0.022, 0]} geometry={GEO_BEACON} raycast={NO_RAYCAST}>
             <meshBasicMaterial color={haloColor} />
           </mesh>
         )}
@@ -194,7 +194,7 @@ function TerminalSocket({
         <Html
           position={htmlPos}
           center
-          zIndexRange={[14, 0]}
+          zIndexRange={[10, 0]}
           style={{ pointerEvents: 'none' }}
         >
           <div

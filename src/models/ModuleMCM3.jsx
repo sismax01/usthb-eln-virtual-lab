@@ -542,7 +542,7 @@ function ModuleMCM3({
         <BoardCurrentFlow
           boardType="mcm3"
           instrumentId={instrumentId}
-          y={0.0252}
+          y={0.0226}
           jumpers={jumpers}
           powerOn={powerOn}
           simulationActive={simulationActive}

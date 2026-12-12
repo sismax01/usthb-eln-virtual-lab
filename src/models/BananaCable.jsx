@@ -424,7 +424,7 @@ function BananaCable({
       toInstId,
     });
     const baseRadius = isDin ? 0.0054 : 0.0040;
-    const radius = isCulprit ? 0.0066 : baseRadius;
+    const radius = isCulprit ? 0.0050 : baseRadius;
     const geo = new THREE.TubeGeometry(curve, 36, radius, 8, false);
     return { geometry: geo, midPoint: mp };
   }, [
@@ -526,7 +526,7 @@ function BananaCable({
       </mesh>
 
       {showTooltip && (
-        <Html position={[midPoint.x, midPoint.y + 0.036, midPoint.z]} center zIndexRange={[15, 0]}>
+        <Html position={[midPoint.x, midPoint.y + 0.030, midPoint.z]} center zIndexRange={[10, 0]}>
           <div
             className={`pointer-events-none whitespace-nowrap rounded px-2 py-0.5 text-[10px] font-semibold bg-slate-950/95 text-slate-100 border shadow-lg ${
               isCulprit ? 'border-red-500' : 'border-amber-400/70'
@@ -674,18 +674,22 @@ export function PreviewCable({
 /**
  * Elevated glowing 3D guidance arc shown when hovering or locating a wiring checklist step.
  */
-export function GuideArc({ fromPos, toPos, color = '#22d3ee' }) {
+export function GuideArc({ fromPos, toPos, fromExitDir = [0, 1, 0], toExitDir = [0, 1, 0], color = '#22d3ee' }) {
   const fx = fromPos[0], fy = fromPos[1], fz = fromPos[2];
   const tx = toPos[0], ty = toPos[1], tz = toPos[2];
+  const fdx = fromExitDir[0] || 0, fdy = fromExitDir[1] || 0, fdz = fromExitDir[2] || 0;
+  const tdx = toExitDir[0] || 0, tdy = toExitDir[1] || 0, tdz = toExitDir[2] || 0;
   const geometry = useMemo(() => {
-    const start = new THREE.Vector3(fx, fy + 0.014, fz);
-    const end = new THREE.Vector3(tx, ty + 0.014, tz);
+    const fDir = new THREE.Vector3(fdx, fdy, fdz).normalize();
+    const tDir = new THREE.Vector3(tdx, tdy, tdz).normalize();
+    const start = new THREE.Vector3(fx, fy, fz).addScaledVector(fDir, 0.012);
+    const end = new THREE.Vector3(tx, ty, tz).addScaledVector(tDir, 0.012);
     const mid = start.clone().lerp(end, 0.5);
     const dist = start.distanceTo(end);
-    mid.y = Math.max(start.y, end.y) + Math.min(0.26, 0.09 + dist * 0.22);
+    mid.y = Math.max(start.y, end.y) + Math.min(0.16, 0.032 + dist * 0.16);
     const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
-    return new THREE.TubeGeometry(curve, 36, 0.0044, 10, false);
-  }, [fx, fy, fz, tx, ty, tz]);
+    return new THREE.TubeGeometry(curve, 36, 0.0026, 10, false);
+  }, [fx, fy, fz, tx, ty, tz, fdx, fdy, fdz, tdx, tdy, tdz]);
 
   useEffect(() => {
     return () => {

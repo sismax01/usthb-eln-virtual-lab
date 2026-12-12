@@ -9,10 +9,10 @@ const GEO_JMP_HIT = new THREE.BoxGeometry(0.018, 0.018, 0.014);
 const GEO_JMP_PIN = new THREE.CylinderGeometry(0.0009, 0.0009, 0.008, 8);
 const GEO_JMP_CAP = new THREE.BoxGeometry(0.013, 0.0082, 0.0066);
 const GEO_JMP_TOP = new THREE.BoxGeometry(0.0105, 0.001, 0.0024);
-const GEO_RING_IDLE = new THREE.RingGeometry(0.0052, 0.0074, 18);
-const GEO_HALO_INNER = new THREE.RingGeometry(0.0072, 0.0138, 24);
-const GEO_HALO_OUTER = new THREE.RingGeometry(0.0138, 0.0165, 24);
-const GEO_BEACON = new THREE.ConeGeometry(0.0056, 0.0115, 4);
+const GEO_RING_IDLE = new THREE.RingGeometry(0.0044, 0.0062, 18);
+const GEO_HALO_INNER = new THREE.RingGeometry(0.0054, 0.0086, 24);
+const GEO_HALO_OUTER = new THREE.RingGeometry(0.0086, 0.0098, 24);
+const GEO_BEACON = new THREE.ConeGeometry(0.0036, 0.0075, 4);
 GEO_BEACON.rotateX(Math.PI); // Point downward toward jumper
 
 const MAT_JMP_HIT = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
@@ -81,13 +81,13 @@ const JumperPin = React.memo(function JumperPin({
           material={MAT_JMP_HIT}
         />
 
-        {/* Two gold header pins */}
-        <mesh position={[-0.0032, 0.004, 0]} geometry={GEO_JMP_PIN} material={MAT_JMP_GOLD} raycast={NO_RAYCAST} />
-        <mesh position={[0.0032, 0.004, 0]} geometry={GEO_JMP_PIN} material={MAT_JMP_GOLD} raycast={NO_RAYCAST} />
+        {/* Two gold header pins seated flush on PCB */}
+        <mesh position={[-0.0032, 0.0006, 0]} geometry={GEO_JMP_PIN} material={MAT_JMP_GOLD} raycast={NO_RAYCAST} />
+        <mesh position={[0.0032, 0.0006, 0]} geometry={GEO_JMP_PIN} material={MAT_JMP_GOLD} raycast={NO_RAYCAST} />
 
         {/* Safety-orange shunt cap when inserted (unmistakable vs emerald PCB) */}
         {inserted ? (
-          <group position={[0, 0.007, 0]}>
+          <group position={[0, 0.0038, 0]}>
             <mesh geometry={GEO_JMP_CAP} raycast={NO_RAYCAST}>
               <meshStandardMaterial
                 color={isCulprit ? '#ef4444' : highlighted ? '#22d3ee' : hovered ? '#fb923c' : '#f97316'}
@@ -102,7 +102,7 @@ const JumperPin = React.memo(function JumperPin({
             </mesh>
           </group>
         ) : (
-          <mesh position={[0, 0.0012, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={GEO_RING_IDLE} raycast={NO_RAYCAST}>
+          <mesh position={[0, -0.0028, 0]} rotation={[-Math.PI / 2, 0, 0]} geometry={GEO_RING_IDLE} raycast={NO_RAYCAST}>
             <meshBasicMaterial color={isActive ? accentColor : '#cbd5e1'} side={THREE.DoubleSide} />
           </mesh>
         )}
@@ -110,7 +110,7 @@ const JumperPin = React.memo(function JumperPin({
 
       {/* Layer 1: Enlarged high-contrast ground halo + dark outer stroke when hovered or guided */}
       {isActive && (
-        <group position={[0, 0.0022, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <group position={[0, -0.0022, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <mesh geometry={GEO_HALO_INNER} raycast={NO_RAYCAST}>
             <meshBasicMaterial color={accentColor} side={THREE.DoubleSide} />
           </mesh>
@@ -120,14 +120,14 @@ const JumperPin = React.memo(function JumperPin({
 
       {/* Layer 2: Floating 3D downward chevron beacon when highlighted or culprit */}
       {(highlighted || isCulprit) && (
-        <mesh position={[0, 0.024, 0]} geometry={GEO_BEACON} raycast={NO_RAYCAST}>
+        <mesh position={[0, 0.018, 0]} geometry={GEO_BEACON} raycast={NO_RAYCAST}>
           <meshBasicMaterial color={isCulprit ? '#ef4444' : '#22d3ee'} />
         </mesh>
       )}
 
       {/* Layer 3: Enlarged lifted tooltip */}
       {isActive && (
-        <Html position={[0, highlighted || isCulprit ? 0.038 : 0.030, 0]} center zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
+        <Html position={[0, highlighted || isCulprit ? 0.028 : 0.022, 0]} center zIndexRange={[10, 0]} style={{ pointerEvents: 'none' }}>
           <div
             className={`px-2 py-1 rounded-md text-[11px] font-mono font-bold whitespace-nowrap border-2 pointer-events-none select-none shadow-lg leading-none ${
               isCulprit

@@ -472,4 +472,81 @@ test('v11 Adversarial Fixes: Thevenin open+load danger, TP1 shorts & cross-circu
   assert.ok(vOhmRev.warningCulpritWireIds.includes('auto-2') && vOhmRev.warningCulpritWireIds.includes('auto-3'));
 });
 
+
+test('v12 TP3 PDF Fidelity + False Positive / False Negative Fixes', () => {
+  // 1. TP3 M2 exact tp3.pdf p. 6 values: h11 = 1 kΩ -> Av = -231.2 (avec_CE), -9.09 (sans_CE), Ze & Zs in summary
+  const amp = MONTAGES_BY_ID.tp3_amplificateur_ec;
+  const valAvec = validateMontage({ montage: amp, variant: 'avec_CE', wires: amp.getAutoWires('avec_CE'), jumpers: {} });
+  const simAvec = solveMontageCircuit({ montage: amp, variant: 'avec_CE', wires: amp.getAutoWires('avec_CE'), jumpers: {}, sourceVoltage: 12, powerOn: true, gbfAmplitudeMv: 20, validation: valAvec });
+  assert.ok(Math.abs(simAvec.oscilloscopeData.av - (-231.2)) < 0.3, `Expected Av ≈ -231.2, got ${simAvec.oscilloscopeData.av}`);
+  assert.ok(simAvec.summary.some((s) => s.label.includes('Ze / Zs') && s.value.includes('662 Ω')), 'Expected Ze ≈ 662 Ω in summary');
+
+  const valSans = validateMontage({ montage: amp, variant: 'sans_CE', wires: amp.getAutoWires('sans_CE'), jumpers: {} });
+  const simSans = solveMontageCircuit({ montage: amp, variant: 'sans_CE', wires: amp.getAutoWires('sans_CE'), jumpers: {}, sourceVoltage: 12, powerOn: true, gbfAmplitudeMv: 20, validation: valSans });
+  assert.ok(Math.abs(simSans.oscilloscopeData.av - (-9.1)) < 0.2, `Expected Av ≈ -9.09, got ${simSans.oscilloscopeData.av}`);
+
+  // 2. TP3 M1 VBE matches tp3.pdf Table I.1.b (IB=50µA -> ~0.683V)
+  const stat = MONTAGES_BY_ID.tp3_statique_ec;
+  const valStat = validateMontage({ montage: stat, wires: stat.getAutoWires('default'), jumpers: {} });
+  const simStat = solveMontageCircuit({ montage: stat, wires: stat.getAutoWires('default'), jumpers: {}, sourceVoltage: 10, powerOn: true, baseCurrentUa: 50, validation: valStat });
+  assert.ok(Math.abs(simStat.meterStatuses.multimeter_phywe_v.value - 0.683) < 0.01, `Expected VBE ≈ 0.683V at 50µA, got ${simStat.meterStatuses.multimeter_phywe_v.value}`);
+
+  // 3. FP Fix: TP3 M1 upstream IB galvanometer (PS1 S5+ -> Galvano -> RV_TOP, RV_OUT -> RB_IN) must be valid!
+  const ibUpWires = stat.getAutoWires('default').map((w) => {
+    if (w.from === 'alim_ps1_psu:S5_POS' && w.to === 'platine_transistor:RV_TOP') return { ...w, to: 'galvano_jinling:UA150' };
+    if (w.from === 'platine_transistor:RV_OUT' && w.to === 'galvano_jinling:UA150') return { ...w, from: 'galvano_jinling:COM', to: 'platine_transistor:RV_TOP' };
+    if (w.from === 'galvano_jinling:COM' && w.to === 'platine_transistor:RB_IN') return { ...w, from: 'platine_transistor:RV_OUT', to: 'platine_transistor:RB_IN' };
+    return w;
+  });
+  assert.equal(validateMontage({ montage: stat, wires: ibUpWires, jumpers: {} }).status, 'valid');
+
+  // 4. FP Fix: Graetz using ONLY CH1 on OUT_POS must be valid & render waveform on CH1
+  const graetz = MONTAGES_BY_ID.tp2_pont_graetz;
+  const graetzJ = {};
+  for (const j of graetz.getRequiredJumpers('sans_filtre')) graetzJ[j] = true;
+  const graetzCh1Only = graetz.getAutoWires('sans_filtre').map((w) =>
+    w.to === 'oscillo_caltek:CH2' ? { ...w, to: 'oscillo_caltek:CH1' } : w
+  );
+  const gVal = validateMontage({ montage: graetz, variant: 'sans_filtre', wires: graetzCh1Only, jumpers: graetzJ });
+  assert.equal(gVal.status, 'valid');
+  const gSim = solveMontageCircuit({ montage: graetz, variant: 'sans_filtre', wires: graetzCh1Only, jumpers: graetzJ, sourceVoltage: 24, powerOn: true, validation: gVal });
+  assert.ok(Array.isArray(gSim.oscilloscopeData.ch1) && gSim.oscilloscopeData.ch1.length > 0 && gSim.oscilloscopeData.ch2 === null);
+
+  // 5. FN Fixes: TP3 M2 cross-node shorts (C1_IN <-> VCC, C1_IN <-> VS_OUT) must be danger
+  assert.equal(
+    validateMontage({ montage: amp, variant: 'avec_CE', wires: [...amp.getAutoWires('avec_CE'), { id: 'bad-amp-1', from: 'platine_transistor:C1_IN', to: 'platine_transistor:VCC', color: '#ef4444' }], jumpers: {} }).status,
+    'danger'
+  );
+  assert.equal(
+    validateMontage({ montage: amp, variant: 'avec_CE', wires: [...amp.getAutoWires('avec_CE'), { id: 'bad-amp-2', from: 'platine_transistor:C1_IN', to: 'platine_transistor:VS_OUT', color: '#ef4444' }], jumpers: {} }).status,
+    'danger'
+  );
+
+  // 6. FN Fix: Reversed Voltcraft polarity on TP3 M2 must be danger
+  const revVoltcraft = amp.getAutoWires('avec_CE').map((w) =>
+    w.from === 'alim_voltcraft:POS' ? { ...w, to: 'platine_transistor:GND' } : w.from === 'alim_voltcraft:NEG' ? { ...w, to: 'platine_transistor:VCC' } : w
+  );
+  assert.equal(validateMontage({ montage: amp, variant: 'avec_CE', wires: revVoltcraft, jumpers: {} }).status, 'danger');
+
+  // 7. FN Fix: Zener GBF directly across Z_B <-> Z_C without R1 must be danger
+  const zen = MONTAGES_BY_ID.tp2_zener_xy;
+  const zenJ = {};
+  for (const j of zen.getRequiredJumpers('default')) zenJ[j] = true;
+  const zenNoR1 = [
+    { id: 'zn1', from: 'gbf_gfg8015g:OUT_SIG', to: 'module_mcm3:Z_B', color: '#ef4444' },
+    { id: 'zn2', from: 'gbf_gfg8015g:OUT_GND', to: 'module_mcm3:Z_C', color: '#18181b' },
+  ];
+  assert.equal(validateMontage({ montage: zen, wires: zenNoR1, jumpers: zenJ }).status, 'danger');
+
+  // 8. FN Fix: TP1 Thevenin open-circuit loading node 51 must be danger
+  const th = MONTAGES_BY_ID.tp1_thevenin;
+  const thJ = {};
+  for (const j of th.getRequiredJumpers('default')) thJ[j] = true;
+  const th51Load = [
+    ...th.getAutoWires('default').filter((w) => !w.from.startsWith('decade_psy_') && !w.to.startsWith('decade_psy_')),
+    { id: 'th51', from: 'module_mcm1:51', to: 'decade_psy_r4:E1', color: '#f97316' },
+  ];
+  assert.equal(validateMontage({ montage: th, wires: th51Load, jumpers: thJ, theveninOpenCircuit: true }).status, 'danger');
+});
+
 console.log(`\nALL ${passed} ENGINE TESTS PASSED!`);
