@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   Crosshair,
   Eye,
   Power,
@@ -51,8 +53,16 @@ export default function VerificationOverlay({
   onToggleJumper,
   onShowStep,
   onTurnPowerOn,
+  onOpenScope,
   onDismiss,
 }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [focusBanner, setFocusBanner] = useState(null);
+  useEffect(() => {
+    setCollapsed(false);
+    setFocusBanner(null);
+  }, [result?.status, montage?.id]);
+
   if (!result) return null;
 
   const {
@@ -80,6 +90,41 @@ export default function VerificationOverlay({
   const culpritWires = wires.filter((w) => culpritWireIds.includes(w.id));
   const warningWires = wires.filter((w) => warningCulpritWireIds.includes(w.id));
   const missingItems = checklist.filter((c) => !c.done);
+  const missingJumpers = missingItems.filter((c) => c.type === 'jumper');
+  const missingWires = missingItems.filter((c) => c.type !== 'jumper');
+  const usesScope = Boolean(montage?.getInstruments?.()?.includes('oscillo_caltek'));
+
+  if (collapsed && !practiceMode) {
+    return (
+      <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 w-[94%] max-w-lg pointer-events-auto">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-950/95 border border-cyan-400/70 px-3 py-2 shadow-2xl text-slate-100">
+            <span className="text-xs font-semibold text-cyan-200 truncate">
+              {focusBanner || 'Élément localisé sur la paillasse 3D'}
+            </span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setCollapsed(false)}
+                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-200 text-[11px] font-bold transition"
+              >
+                <ChevronDown className="w-3 h-3" />
+                Détails
+              </button>
+              <button
+                type="button"
+                onClick={onDismiss}
+                className="p-1 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white"
+                title="Fermer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="pointer-events-none absolute inset-0 z-30 overflow-hidden">
@@ -116,7 +161,9 @@ export default function VerificationOverlay({
                   </h3>
                   <p className="text-xs text-emerald-100/90 mt-0.5">
                     {powerOn
-                      ? practiceMode
+                      ? usesScope
+                        ? `Le circuit est sous tension (${shownV} ${unit}) : ouvre l’oscilloscope CALTEK pour observer les signaux.`
+                        : practiceMode
                         ? `Le circuit est sous tension (${shownV} ${unit}) : lis les aiguilles en zoomant sur les appareils.`
                         : `Le circuit est sous tension (${shownV} ${unit}) : observe les aiguilles et les mesures à droite.`
                       : `Ton câblage est correct ! Tu peux maintenant mettre sous tension (${shownV} ${unit}).`}
@@ -132,8 +179,21 @@ export default function VerificationOverlay({
                 <X className="w-4 h-4" />
               </button>
             </div>
-            {!powerOn && (
-              <div className="mt-2.5 flex justify-end">
+            <div className="mt-2.5 flex flex-wrap justify-end gap-2">
+              {usesScope && onOpenScope && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!powerOn) onTurnPowerOn();
+                    onOpenScope();
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition"
+                >
+                  <Activity className="w-3.5 h-3.5" />
+                  Ouvrir Oscilloscope (CRT)
+                </button>
+              )}
+              {!powerOn && (
                 <button
                   type="button"
                   onClick={() => {
@@ -145,8 +205,8 @@ export default function VerificationOverlay({
                   <Power className="w-3.5 h-3.5" />
                   Mise sous tension ({shownV} {unit})
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         )}
 
@@ -189,18 +249,30 @@ export default function VerificationOverlay({
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {warningWires.map((w) => (
-                    <button
-                      key={w.id}
-                      type="button"
-                      onClick={() => {
-                        onLocateWire(w);
-                        onDismiss();
-                      }}
-                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-100 text-[11px] font-semibold transition"
-                    >
-                      <Crosshair className="w-3 h-3 text-amber-300" />
-                      Localiser : {formatTerminalName(w.from)} ⟷ {formatTerminalName(w.to)}
-                    </button>
+                    <div key={w.id} className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onLocateWire(w);
+                          setFocusBanner(`⚠ ${formatTerminalName(w.from)} ⟷ ${formatTerminalName(w.to)}`);
+                          setCollapsed(true);
+                        }}
+                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-100 text-[11px] font-semibold transition"
+                      >
+                        <Crosshair className="w-3 h-3 text-amber-300" />
+                        Localiser : {formatTerminalName(w.from)} ⟷ {formatTerminalName(w.to)}
+                      </button>
+                      {onUnplugWire && (
+                        <button
+                          type="button"
+                          onClick={() => onUnplugWire(w.id)}
+                          className="flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold transition"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          Retirer
+                        </button>
+                      )}
+                    </div>
                   ))}
                 </div>
               </div>
@@ -276,7 +348,8 @@ export default function VerificationOverlay({
                             type="button"
                             onClick={() => {
                               onLocateWire(w);
-                              onDismiss();
+                              setFocusBanner(`⚠ Câble en cause : ${formatTerminalName(w.from)} ⟷ ${formatTerminalName(w.to)}`);
+                              setCollapsed(true);
                             }}
                             className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-200 text-[10px] font-bold transition"
                           >
@@ -319,7 +392,8 @@ export default function VerificationOverlay({
                             type="button"
                             onClick={() => {
                               onLocateJumper(jKey);
-                              onDismiss();
+                              setFocusBanner(`⚠ Pontet interdit : ${formatJumperName(jKey)}`);
+                              setCollapsed(true);
                             }}
                             className="flex items-center gap-1 px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-200 text-[10px] font-bold transition"
                           >
@@ -354,8 +428,8 @@ export default function VerificationOverlay({
                 <div className="flex-1 min-w-0">
                   <h3 className="text-sm font-bold text-cyan-200">
                     {practiceMode
-                      ? `Montage incomplet (${missingItems.length} liaison${missingItems.length > 1 ? 's' : ''} manquante${missingItems.length > 1 ? 's' : ''})`
-                      : "Câblage incomplet — voici ce qu'il manque :"}
+                      ? `Montage incomplet (${missingWires.length} câble${missingWires.length > 1 ? 's' : ''} et ${missingJumpers.length} pontet${missingJumpers.length > 1 ? 's' : ''} manquant${missingItems.length > 1 ? 's' : ''})`
+                      : `Câblage incomplet (${missingJumpers.length} pontet${missingJumpers.length > 1 ? 's' : ''}, ${missingWires.length} câble${missingWires.length > 1 ? 's' : ''}) :`}
                   </h3>
                   {practiceMode ? (
                     <p className="text-xs text-slate-300 mt-1">
@@ -365,7 +439,7 @@ export default function VerificationOverlay({
                   ) : (
                     <>
                       <ul className="mt-2 space-y-1.5 text-xs text-slate-200">
-                        {missingItems.slice(0, 6).map((item) => {
+                        {[...missingJumpers, ...missingWires].map((item) => {
                           const isJumper = item.type === 'jumper';
                           return (
                             <li
@@ -381,7 +455,8 @@ export default function VerificationOverlay({
                                         type="button"
                                         onClick={() => {
                                           onLocateJumper(item.jumper);
-                                          onDismiss();
+                                          setFocusBanner(`Pontet manquant : ${item.label}`);
+                                          setCollapsed(true);
                                         }}
                                         className="flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-200 text-[10px] font-bold transition"
                                       >
@@ -405,7 +480,8 @@ export default function VerificationOverlay({
                                       type="button"
                                       onClick={() => {
                                         onShowStep(item, true);
-                                        onDismiss();
+                                        setFocusBanner(`Câble manquant : ${item.label}`);
+                                        setCollapsed(true);
                                       }}
                                       className="flex items-center gap-1 px-2 py-0.5 rounded bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/50 text-cyan-200 text-[10px] font-bold transition"
                                     >
@@ -418,11 +494,6 @@ export default function VerificationOverlay({
                             </li>
                           );
                         })}
-                        {missingItems.length > 6 && (
-                          <li className="text-[11px] text-slate-400 italic pl-1">
-                            + {missingItems.length - 6} autre(s) étape(s) dans la checklist…
-                          </li>
-                        )}
                       </ul>
                       {warnings.length > 0 && (
                         <div className="mt-2 space-y-1">

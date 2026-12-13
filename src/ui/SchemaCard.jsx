@@ -111,35 +111,45 @@ export default function SchemaCard({ montage, variant = 'default', practiceMode 
             </h3>
           </div>
 
-          <div className="flex items-center rounded-lg bg-slate-950 p-0.5 border border-slate-800 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center rounded-lg bg-slate-950 p-0.5 border border-slate-800">
+              <button
+                type="button"
+                onClick={() => setMode('exam')}
+                className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
+                  !showingSolution
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Examen
+              </button>
+              <button
+                type="button"
+                onClick={handleRequestSolution}
+                disabled={practiceMode}
+                className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold disabled:opacity-40 transition ${
+                  showingSolution
+                    ? 'bg-cyan-500 text-slate-950'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+                title={practiceMode ? 'Verrouillé en Mode Examen' : 'Afficher le schéma solution'}
+              >
+                {practiceMode ? (
+                  <EyeOff className="w-2.5 h-2.5" />
+                ) : (
+                  <Eye className="w-2.5 h-2.5" />
+                )}
+                Solution
+              </button>
+            </div>
             <button
               type="button"
-              onClick={() => setMode('exam')}
-              className={`px-2 py-0.5 rounded-md text-[10px] font-bold transition ${
-                !showingSolution
-                  ? 'bg-emerald-500 text-slate-950'
-                  : 'text-slate-400 hover:text-white'
-              }`}
+              onClick={() => setLightboxOpen(true)}
+              className="flex items-center gap-1 px-1.5 py-1 rounded-lg bg-slate-950 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/60 text-emerald-300 text-[10px] font-bold transition"
+              title="Agrandir le schéma en plein écran"
             >
-              Examen
-            </button>
-            <button
-              type="button"
-              onClick={handleRequestSolution}
-              disabled={practiceMode}
-              className={`flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold disabled:opacity-40 transition ${
-                showingSolution
-                  ? 'bg-cyan-500 text-slate-950'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-              title={practiceMode ? 'Verrouillé en Mode Examen' : 'Afficher le schéma solution'}
-            >
-              {practiceMode ? (
-                <EyeOff className="w-2.5 h-2.5" />
-              ) : (
-                <Eye className="w-2.5 h-2.5" />
-              )}
-              Solution
+              <Maximize2 className="w-3 h-3" />
             </button>
           </div>
         </div>
@@ -167,10 +177,6 @@ export default function SchemaCard({ montage, variant = 'default', practiceMode 
             alt={`${montage.title} — ${showingSolution ? 'Solution' : 'Examen'}`}
             className="w-full h-auto max-h-56 object-contain contrast-[1.06]"
           />
-          <span className="absolute bottom-1.5 right-1.5 flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-900/85 text-white text-[10px] font-semibold opacity-85 group-hover:opacity-100 transition">
-            <Maximize2 className="w-3 h-3 text-emerald-400" />
-            Zoom
-          </span>
         </button>
       </section>
 

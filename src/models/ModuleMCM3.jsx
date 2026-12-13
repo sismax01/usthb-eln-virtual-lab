@@ -115,7 +115,8 @@ function createMCM3Texture() {
   ctx.restore();
 
   silk('EV', -0.278, -0.144, 30, '#ffffff', 'left');
-  silk('MCM3   ELECTRONIC DEVICES AND CIRCUITS I', -0.236, -0.144, 23, '#ffffff', 'left');
+  silk('MCM3', -0.236, -0.153, 22, '#ffffff', 'left');
+  silk('ELECTRONIC DEVICES AND CIRCUITS I', -0.236, -0.134, 17, '#ffffff', 'left');
 
   // POWER DIN box top-right
   ctx.strokeStyle = '#ffffff';
@@ -141,18 +142,19 @@ function createMCM3Texture() {
   // =========================================================================
   silk('CCI — DIODE & ZENER CHARACTERISTICS', -0.182, -0.108, 19, '#fef08a');
 
+  // CCI left power selection bus shifted to x=-0.260 to clear R1
   trace([[-0.268, -0.074], [-0.236, -0.074]]);
-  trace([[-0.268, -0.052], [-0.256, -0.052], [-0.256, -0.074]]);
-  trace([[-0.268, -0.030], [-0.256, -0.030], [-0.256, -0.074]]);
-  trace([[-0.278, -0.030], [-0.278, 0.014]]);
-  trace([[-0.268, 0.014], [-0.256, 0.014], [-0.256, 0.058], [-0.236, 0.058]]);
-  trace([[-0.268, 0.036], [-0.256, 0.036], [-0.256, 0.058]]);
+  trace([[-0.268, -0.052], [-0.260, -0.052], [-0.260, -0.074]]);
+  trace([[-0.268, -0.030], [-0.260, -0.030], [-0.260, -0.074]]);
+  trace([[-0.268, -0.030], [-0.278, -0.030], [-0.278, 0.014], [-0.268, 0.014]]);
+  trace([[-0.268, 0.014], [-0.260, 0.014], [-0.260, 0.058], [-0.236, 0.058]]);
+  trace([[-0.268, 0.036], [-0.260, 0.036], [-0.260, 0.058]]);
   trace([[-0.268, 0.058], [-0.236, 0.058]]);
 
-  trace([[-0.236, -0.074], [-0.194, -0.074]], true);
-  meterCircle(-0.215, -0.074, 'A');
-  trace([[-0.236, -0.074], [-0.236, -0.046], [-0.194, -0.046], [-0.194, -0.074]]);
-  trace([[-0.194, -0.074], [-0.088, -0.074]]);
+  trace([[-0.236, -0.074], [-0.188, -0.074]], true);
+  meterCircle(-0.212, -0.074, 'A');
+  trace([[-0.236, -0.074], [-0.236, -0.046], [-0.188, -0.046], [-0.188, -0.074]]);
+  trace([[-0.188, -0.074], [-0.088, -0.074]]);
 
   // Vertical Ammeter 5 — (A) — 6 on right CCI column (x=-0.088) + vertical J13 shunt (x=-0.068)
   trace([[-0.088, -0.074], [-0.088, -0.018]], true);
@@ -164,18 +166,18 @@ function createMCM3Texture() {
   trace([[-0.236, -0.008], [-0.236, 0.058]], true);
   meterCircle(-0.236, 0.025, 'V');
 
-  [-0.184, -0.154, -0.124].forEach((dx) => {
+  [-0.188, -0.154, -0.124].forEach((dx) => {
     trace([[dx, -0.074], [dx, 0.058]]);
     dot(dx, -0.074);
     dot(dx, 0.058);
   });
   trace([[-0.236, 0.058], [-0.088, 0.058]]);
 
-  silk('+Vcc', -0.289, -0.074, 15, '#fde047', 'center');
-  silk('-Vcc', -0.289, -0.052, 15, '#fde047', 'center');
-  silk('24V~', -0.289, -0.008, 16, '#fde047', 'center');
-  silk('+Vcc', -0.289, 0.036, 15, '#fde047', 'center');
-  silk('-Vcc', -0.289, 0.058, 15, '#fde047', 'center');
+  silk('+Vcc', -0.296, -0.074, 14, '#fde047', 'left');
+  silk('-Vcc', -0.296, -0.052, 14, '#fde047', 'left');
+  silk('24V~', -0.296, -0.008, 15, '#fde047', 'left');
+  silk('+Vcc', -0.296, 0.036, 14, '#fde047', 'left');
+  silk('-Vcc', -0.296, 0.058, 14, '#fde047', 'left');
 
   silk('J1', -0.268, -0.086, 16, '#fef08a');
   silk('J2', -0.268, -0.063, 16, '#fef08a');
@@ -185,48 +187,49 @@ function createMCM3Texture() {
   silk('J6', -0.268, 0.071, 16, '#fef08a');
 
   silk('1', -0.236, -0.090, 22);
-  silk('2', -0.194, -0.090, 22);
+  silk('2', -0.188, -0.090, 22);
   silk('3', -0.220, -0.008, 22);
   silk('4', -0.220, 0.058, 22);
   silk('5', -0.088, -0.090, 22);
   silk('6', -0.104, -0.018, 22);
 
-  silk('J7', -0.214, -0.030, 18, '#fef08a');
-  silk('J8', -0.170, -0.044, 18, '#fef08a');
-  silk('J9', -0.170, 0.034, 18, '#fef08a');
+  silk('J7', -0.212, -0.030, 18, '#fef08a');
+  silk('J8', -0.173, -0.044, 18, '#fef08a');
+  silk('J9', -0.173, 0.034, 18, '#fef08a');
   silk('J10', -0.140, -0.044, 18, '#fef08a');
   silk('J11', -0.140, 0.034, 18, '#fef08a');
   silk('J12', -0.109, -0.038, 18, '#fef08a');
   silk('J13', -0.060, -0.062, 18, '#fef08a');
 
   silk('R1 2.2k', -0.246, -0.061, 17);
-  silk('D1', -0.170, -0.004, 18);
+  silk('D1', -0.173, -0.004, 18);
   silk('D2', -0.140, -0.004, 18);
   silk('Z1 6V2', -0.112, 0.014, 18, '#fef08a');
-  silk('RV1', -0.088, 0.074, 18);
+  silk('RV1', -0.088, 0.072, 18);
 
   // =========================================================================
   // BLOCK 2 (CCII): RECTIFIERS, FILTER CAPACITORS & LOADS (AC1/2, D3–D7, C1–C5, 7–8, R2–R4)
   // =========================================================================
   silk('CCII — RECTIFIERS, FILTERING & LOADS', 0.116, -0.108, 19, '#fef08a');
 
-  trace([[-0.014, -0.074], [0.168, -0.074]]);
-  trace([[0.208, -0.074], [0.288, -0.074]]);
+  trace([[-0.014, -0.074], [0.162, -0.074]]);
+  trace([[0.210, -0.074], [0.288, -0.074]]);
   trace([[-0.014, 0.058], [0.288, 0.058]]);
 
-  trace([[0.168, -0.074], [0.208, -0.074]], true);
-  meterCircle(0.188, -0.074, 'A');
-  trace([[0.168, -0.074], [0.168, -0.046], [0.208, -0.046], [0.208, -0.074]]);
-
-  trace([[0.114, -0.074], [0.114, -0.046], [0.146, -0.046], [0.146, -0.074]]);
+  // Inline Ammeter 7 — (A) — 8 + continuous lower bypass rail z=-0.046 (C3 -> J24 -> P7/C5 -> J28 -> P8/R2)
+  trace([[0.162, -0.074], [0.210, -0.074]], true);
+  meterCircle(0.186, -0.074, 'A');
+  trace([[0.114, -0.046], [0.210, -0.046]]);
+  dot(0.114, -0.046);
+  dot(0.162, -0.046);
+  dot(0.210, -0.046);
 
   // Photo-faithful CCII AC1/AC2, D3–D7, J19/J20, and C1–C4 center-tap mid-bus through J27
   trace([[-0.044, -0.024], [-0.014, -0.024]]);
-  // Center 24V~ (AC2) runs through J20 (0.050, 0.014) across midpoint between C1/C2 & C3/C4 down through J27 (0.130, 0.036) to bottom rail
+  // Center AC2 line runs across D5/D6, through J20 (0.066, 0.014), between C1/C2 & C3/C4 down through J27 (0.130, 0.036)
   trace([[-0.044, 0.014], [0.130, 0.014], [0.130, 0.058]]);
   dot(-0.014, -0.024);
   dot(0.018, 0.014);
-  dot(0.050, 0.014);
   dot(0.082, 0.014);
   dot(0.114, 0.014);
   dot(0.130, 0.058);
@@ -237,22 +240,23 @@ function createMCM3Texture() {
     dot(dx, -0.074);
     dot(dx, 0.058);
   });
-  // D7 column (0.050) terminates cleanly at the AC2 line (z=0.014); J19 branches from D5–D6 bottom to bottom rail
-  trace([[0.050, -0.074], [0.050, 0.014]]);
+  // D7 column (0.050): 3rd horizontal AC branch at z=-0.010 turning 90° up into D7 (no dot on AC2!)
+  trace([[0.050, -0.074], [0.050, -0.010], [0.032, -0.010]]);
   dot(0.050, -0.074);
-  trace([[0.018, 0.044], [0.050, 0.044], [0.050, 0.058]]);
-  dot(0.018, 0.044);
+  // J19 taps above D6 (z=0.004) and drops vertically through J19 (0.050, 0.032) to bottom rail
+  trace([[0.018, 0.004], [0.050, 0.004], [0.050, 0.058]]);
+  dot(0.018, 0.004);
   dot(0.050, 0.058);
 
-  // Capacitor columns C1/C2 (0.082), C3/C4 (0.114), C5 (0.146)
-  [0.082, 0.114, 0.146].forEach((cx) => {
+  // Capacitor columns C1/C2 (0.082), C3/C4 (0.114), collinear P7/C5 (0.162)
+  [0.082, 0.114, 0.162].forEach((cx) => {
     trace([[cx, -0.074], [cx, 0.058]]);
     dot(cx, -0.074);
     dot(cx, 0.058);
   });
 
-  // Photo-faithful 3 vertical parallel load columns R2 (0.214), R3 (0.240), R4 (0.266)
-  [0.214, 0.240, 0.266].forEach((rx) => {
+  // Photo-faithful 3 vertical parallel load columns collinear P8/R2 (0.210), R3 (0.238), R4 (0.266)
+  [0.210, 0.238, 0.266].forEach((rx) => {
     trace([[rx, -0.074], [rx, 0.058]]);
     dot(rx, -0.074);
     dot(rx, 0.058);
@@ -260,8 +264,8 @@ function createMCM3Texture() {
 
   silk('AC1 ~', -0.044, -0.042, 18, '#fde047');
   silk('AC2 ~', -0.044, 0.032, 18, '#fde047');
-  silk('7', 0.168, -0.090, 22);
-  silk('8', 0.208, -0.090, 22);
+  silk('7', 0.162, -0.090, 22);
+  silk('8', 0.210, -0.090, 22);
   silk('R2+', 0.288, -0.090, 19, '#fca5a5');
   silk('R2−', 0.288, 0.074, 19, '#cbd5e1');
 
@@ -270,8 +274,8 @@ function createMCM3Texture() {
   silk('J16', 0.018, -0.090, 18, '#fef08a');
   silk('J17', 0.018, 0.074, 18, '#fef08a');
   silk('J18', 0.050, -0.090, 18, '#fef08a');
-  silk('J19', 0.050, 0.074, 18, '#fef08a');
-  silk('J20', 0.065, 0.028, 18, '#fef08a');
+  silk('J19', 0.036, 0.036, 18, '#fef08a');
+  silk('J20', 0.066, 0.000, 18, '#fef08a');
 
   silk('D3', -0.029, -0.046, 18);
   silk('D4', -0.029, 0.024, 18);
@@ -283,25 +287,25 @@ function createMCM3Texture() {
   silk('J22/C2', 0.082, 0.074, 17, '#fef08a');
   silk('J23/C3', 0.114, -0.090, 17, '#fef08a');
   silk('J26/C4', 0.114, 0.074, 17, '#fef08a');
-  silk('J25/C5', 0.146, -0.090, 17, '#fef08a');
-  silk('J27', 0.146, 0.074, 18, '#ffffff');
-  silk('J24', 0.130, -0.030, 18, '#fef08a');
-  silk('L', 0.130, -0.062, 18);
-  silk('J28', 0.188, -0.030, 18, '#fef08a');
+  silk('J25/C5', 0.146, -0.026, 17, '#fef08a');
+  silk('J27', 0.142, 0.036, 18, '#ffffff');
+  silk('J24', 0.138, -0.032, 18, '#fef08a');
+  silk('L', 0.138, -0.062, 18);
+  silk('J28', 0.186, -0.032, 18, '#fef08a');
 
   silk('C1', 0.066, -0.036, 17);
-  silk('C2', 0.066, 0.010, 17);
+  silk('C2', 0.066, 0.034, 17);
   silk('C3', 0.098, -0.036, 17);
-  silk('C4', 0.098, 0.010, 17);
-  silk('C5 470µ', 0.176, -0.006, 17);
+  silk('C4', 0.098, 0.034, 17);
+  silk('C5 470µ', 0.178, 0.018, 16);
 
-  // Offset J29–J31 & R2–R4 slightly beside their vertical traces so text halos never cut the white lines
-  silk('J29', 0.200, -0.040, 17, '#fef08a');
-  silk('J30', 0.226, -0.040, 17, '#fef08a');
-  silk('J31', 0.252, -0.040, 17, '#fef08a');
-  silk('R2 1k', 0.197, 0.034, 16);
-  silk('R3 10k', 0.227, 0.046, 16);
-  silk('R4 2.2k', 0.278, 0.010, 16);
+  // Offset J29–J31 & R2–R4 cleanly beside their vertical traces (zero J28/J29 collision)
+  silk('J29', 0.196, -0.026, 17, '#fef08a');
+  silk('J30', 0.224, -0.026, 17, '#fef08a');
+  silk('J31', 0.252, -0.026, 17, '#fef08a');
+  silk('R2 1k', 0.194, 0.042, 16);
+  silk('R3 10k', 0.225, 0.042, 16);
+  silk('R4 2.2k', 0.280, 0.008, 16);
   silk('RV2', 0.266, 0.074, 18);
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -310,7 +314,9 @@ function createMCM3Texture() {
   return tex;
 }
 
-function Diode3D({ position, zener = false }) {
+function Diode3D({ position, zener = false, glass = false }) {
+  const bodyColor = zener ? '#f97316' : glass ? '#d97706' : '#18181b';
+  const bandColor = zener || glass ? '#111827' : '#e2e8f0';
   return (
     <group position={position} rotation={[Math.PI / 2, 0, 0]}>
       <mesh raycast={NO_RAYCAST}>
@@ -319,11 +325,11 @@ function Diode3D({ position, zener = false }) {
       </mesh>
       <mesh raycast={NO_RAYCAST}>
         <cylinderGeometry args={[0.0028, 0.0028, 0.011, 10]} />
-        <meshStandardMaterial color={zener ? '#f97316' : '#18181b'} roughness={0.35} />
+        <meshStandardMaterial color={bodyColor} roughness={glass ? 0.2 : 0.35} />
       </mesh>
       <mesh position={[0, -0.0036, 0]} raycast={NO_RAYCAST}>
         <cylinderGeometry args={[0.00295, 0.00295, 0.0018, 10]} />
-        <meshBasicMaterial color={zener ? '#111827' : '#e2e8f0'} />
+        <meshBasicMaterial color={bandColor} />
       </mesh>
     </group>
   );
@@ -412,12 +418,12 @@ function ModuleMCM3({
         <meshLambertMaterial map={pcbTex} emissive="#ffffff" emissiveMap={pcbTex} emissiveIntensity={0.26} />
       </mesh>
 
-      {/* 4 Brushed Aluminum Mounting Thumbscrews */}
+      {/* 4 Brushed Aluminum Mounting Thumbscrews (inset like real EV photo, clearing Labo 1 & POWER) */}
       {[
-        [-0.286, -0.162],
-        [0.286, -0.162],
-        [-0.286, 0.162],
-        [0.286, 0.162],
+        [-0.145, -0.162],
+        [0.145, -0.162],
+        [-0.145, 0.162],
+        [0.145, 0.162],
       ].map(([x, z], idx) => (
         <mesh key={idx} position={[x, 0.025, z]} raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.007, 0.007, 0.007, 14]} />
@@ -455,10 +461,10 @@ function ModuleMCM3({
       <group position={[-0.251, 0.025, -0.074]} scale={[0.70, 0.88, 0.88]}>
         <PowerResistor3D position={[0, 0, 0]} bodyColor="#d6b478" bands={['#dc2626', '#dc2626', '#dc2626', '#eab308']} />
       </group>
-      <Diode3D position={[-0.184, 0.025, -0.005]} />
-      <Diode3D position={[-0.154, 0.025, -0.005]} />
+      <Diode3D position={[-0.188, 0.025, -0.005]} glass />
+      <Diode3D position={[-0.154, 0.025, -0.005]} glass />
       <Diode3D position={[-0.124, 0.025, -0.005]} zener />
-      <group position={[-0.088, 0.027, 0.052]}>
+      <group position={[-0.088, 0.027, 0.032]}>
         <mesh raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.009, 0.009, 0.009, 14]} />
           <meshLambertMaterial color="#18181b" />
@@ -480,27 +486,27 @@ function ModuleMCM3({
       <Diode3D position={[0.018, 0.025, 0.022]} />
       <Diode3D position={[0.050, 0.025, -0.046]} />
 
-      {/* CCII Filter Capacitors C1–C5 aligned cleanly on their columns + Inductor L */}
+      {/* CCII Filter Capacitors C1–C5 (C2=C1=10µF, C4=C3=100µF, C2/C4 below mid-bus) + Inductor L */}
       <CapElectrolytic3D position={[0.082, 0, -0.036]} radius={0.0055} height={0.012} />
-      <CapElectrolytic3D position={[0.082, 0, 0.010]} radius={0.0068} height={0.014} />
+      <CapElectrolytic3D position={[0.082, 0, 0.034]} radius={0.0055} height={0.012} />
       <CapElectrolytic3D position={[0.114, 0, -0.036]} radius={0.0076} height={0.016} />
-      <CapElectrolytic3D position={[0.114, 0, 0.010]} radius={0.0082} height={0.017} />
-      <CapElectrolytic3D position={[0.146, 0, -0.006]} radius={0.0084} height={0.020} />
+      <CapElectrolytic3D position={[0.114, 0, 0.034]} radius={0.0076} height={0.016} />
+      <CapElectrolytic3D position={[0.162, 0, 0.018]} radius={0.0084} height={0.020} />
 
-      {/* Inductor L on top rail between C3 and C5 */}
-      <mesh position={[0.130, 0.026, -0.074]} rotation={[0, 0, Math.PI / 2]} raycast={NO_RAYCAST}>
+      {/* Inductor L on top rail between C3 (0.114) and P7/C5 (0.162) */}
+      <mesh position={[0.138, 0.026, -0.074]} rotation={[0, 0, Math.PI / 2]} raycast={NO_RAYCAST}>
         <cylinderGeometry args={[0.0046, 0.0046, 0.015, 10]} />
         <meshStandardMaterial color="#15803d" roughness={0.45} />
       </mesh>
 
-      {/* CCII Vertical Load Power Resistors R2 (1k), R3 (4.7k), R4 (10k) & slotted RV2 */}
-      <group position={[0.214, 0.026, 0.004]} rotation={[0, Math.PI / 2, 0]}>
+      {/* CCII Vertical Load Power Resistors R2 (1k), R3 (10k), R4 (2.2k) & slotted RV2 */}
+      <group position={[0.210, 0.026, 0.010]} rotation={[0, Math.PI / 2, 0]}>
         <PowerResistor3D position={[0, 0, 0]} bodyColor="#475569" bands={['#92400e', '#111827', '#dc2626', '#eab308']} />
       </group>
-      <group position={[0.240, 0.026, 0.004]} rotation={[0, Math.PI / 2, 0]}>
+      <group position={[0.238, 0.026, 0.010]} rotation={[0, Math.PI / 2, 0]}>
         <PowerResistor3D position={[0, 0, 0]} bodyColor="#d6b478" bands={['#92400e', '#111827', '#f97316', '#eab308']} />
       </group>
-      <group position={[0.266, 0.026, -0.006]} rotation={[0, Math.PI / 2, 0]}>
+      <group position={[0.266, 0.026, 0.004]} rotation={[0, Math.PI / 2, 0]}>
         <PowerResistor3D position={[0, 0, 0]} bodyColor="#475569" bands={['#dc2626', '#dc2626', '#dc2626', '#eab308']} />
       </group>
       <group position={[0.266, 0.027, 0.038]}>

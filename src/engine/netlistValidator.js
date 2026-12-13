@@ -66,9 +66,9 @@ function getInternalEquivalences(montageId, jumpers = {}) {
       return list;
     }
     case 'tp2_zener_xy': {
-      const list = [...common];
+      const list = [...common, ['module_mcm3:P2', 'module_mcm3:P5']];
       if (jumpers['module_mcm3:J7']) {
-        list.push(['module_mcm3:Z_B', 'module_mcm3:P2'], ['module_mcm3:P2', 'module_mcm3:P5']);
+        list.push(['module_mcm3:Z_B', 'module_mcm3:P2']);
       }
       return list;
     }
@@ -136,7 +136,7 @@ const TRAP_JUMPER_ERRORS = {
   },
   'module_mcm3:J20': {
     title: '⚠ Piège Graetz : Pontet J20 court-circuite le pont !',
-    message: 'En Pont de Graetz (double alternance), J20 doit rester OUVERT sinon il court-circuite la diode D6 vers 0V~. Retire J20 !',
+    message: 'En Pont de Graetz (double alternance), J20 doit rester OUVERT sinon il court-circuite la diode D6 vers AC2 (GBF GND). Retire J20 !',
   },
   'module_mcm3:J15': {
     title: '⚠ Diode D4 en trop (Montage Mono-Alternance) !',
@@ -187,6 +187,8 @@ export function validateMontage({
   jumpers = {},
   strictColors = false,
   theveninOpenCircuit = false,
+  ch2Invert = true,
+  forceXY = true,
 }) {
   if (!montage) {
     return {
@@ -351,42 +353,60 @@ export function validateMontage({
       'gbf_gfg8015g:OUT_SIG',
       'gbf_gfg8015g:OUT_GND',
     ];
-    let bestGraetz = null;
+    let hasComShort = false;
+    let hasOutNegShort = false;
+    const graetzPaths = [];
     for (const ac of acNodes) {
       if (uf.connected('oscillo_caltek:COM', ac)) {
+        hasComShort = true;
         const p = findFaultWireIds(wires, 'oscillo_caltek:COM', ac, internalEq);
-        if (!bestGraetz || p.length < bestGraetz.path.length) {
-          bestGraetz = {
-            code: 'GRAETZ_COM_SHORT',
-            title: '⚠ Court-circuit de masse (COM ≠ AC / GBF)',
-            message: 'Dans le pont de Graetz, la masse COM de l’oscilloscope ne doit JAMAIS être reliée à l’entrée AC (AC1/AC2 ou GBF : cela court-circuite la diode D6). Reliez COM uniquement à R2−.',
-            a: 'oscillo_caltek:COM',
-            b: ac,
-            path: p,
-          };
-        }
+        if (p.length > 0) graetzPaths.push(p);
       }
       if (uf.connected('module_mcm3:OUT_NEG', ac)) {
+        hasOutNegShort = true;
         const p = findFaultWireIds(wires, 'module_mcm3:OUT_NEG', ac, internalEq);
-        if (!bestGraetz || p.length < bestGraetz.path.length) {
-          bestGraetz = {
-            code: 'GRAETZ_OUTNEG_SHORT',
-            title: '⚠ Court-circuit Pont de Graetz (R2− relié à AC / GBF)',
-            message: 'La sortie négative R2− du pont de Graetz ne doit pas être reliée à l’entrée alternative (AC1/AC2 ou GBF : court-circuit de D6).',
-            a: 'module_mcm3:OUT_NEG',
-            b: ac,
-            path: p,
-          };
+        if (p.length > 0) graetzPaths.push(p);
+      }
+    }
+    if (graetzPaths.length > 0) {
+      const minLen = Math.min(...graetzPaths.map((p) => p.length));
+      for (const p of graetzPaths) {
+        if (p.length === minLen) {
+          for (const wid of p) culpritSet.add(wid);
         }
       }
     }
-    if (bestGraetz) {
-      addError(bestGraetz.code, bestGraetz.title, bestGraetz.message, bestGraetz.a, bestGraetz.b, false);
+    if (hasComShort) {
+      addError(
+        'GRAETZ_COM_SHORT',
+        '⚠ Court-circuit de masse (COM ≠ AC / GBF)',
+        'Dans le pont de Graetz, COM1 et COM sont reliés en interne dans l’oscilloscope CALTEK : ne reliez JAMAIS COM ou COM1 à l’entrée AC/GBF (cela court-circuite D6). Reliez COM uniquement à R2−.',
+        null,
+        null,
+        false
+      );
+    } else if (hasOutNegShort) {
+      addError(
+        'GRAETZ_OUTNEG_SHORT',
+        '⚠ Court-circuit Pont de Graetz (R2− relié à AC / GBF)',
+        'La sortie négative R2− du pont de Graetz ne doit pas être reliée à l’entrée alternative (AC1/AC2 ou GBF : court-circuit de D6). Retirez le câble rouge.',
+        null,
+        null,
+        false
+      );
     }
     const ch1Wires = wires.filter((w) => w.from === 'oscillo_caltek:CH1' || w.to === 'oscillo_caltek:CH1').map((w) => w.id);
     const ch2Wires = wires.filter((w) => w.from === 'oscillo_caltek:CH2' || w.to === 'oscillo_caltek:CH2').map((w) => w.id);
     const ch1OnOutPos = uf.connected('oscillo_caltek:CH1', 'module_mcm3:OUT_POS');
-    if (ch1Wires.length > 0 && (ch2Wires.length > 0 || !ch1OnOutPos)) {
+    const ch2OnOutPos = uf.connected('oscillo_caltek:CH2', 'module_mcm3:OUT_POS');
+    if (ch1OnOutPos && ch2Wires.length > 0 && !ch2OnOutPos) {
+      addWarning(
+        'GRAETZ_CH2_UNUSED',
+        'Voie CH2 inutile sur le Pont de Graetz',
+        'CH1 mesure déjà R2+ : retirez le câble parasite sur CH2 (une seule voie sur R2+ avec COM sur R2−).',
+        ch2Wires
+      );
+    } else if (ch1Wires.length > 0 && (ch2Wires.length > 0 || !ch1OnOutPos)) {
       addWarning(
         'GRAETZ_CH1_UNUSED',
         'Voie CH1 inutile sur le Pont de Graetz',
@@ -492,20 +512,27 @@ export function validateMontage({
       ['module_mcm1:50', 'module_mcm1:48', 'Branche R16/R18 court-circuitée à la masse (50 ↔ 48)'],
     ],
     tp2_mono_alternance: [
-      ['module_mcm3:OUT_POS', 'module_mcm3:OUT_NEG', 'Charge R2 court-circuitée (R2+ ↔ R2−)'],
-      ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (AC1 ↔ R2+)'],
-      ['module_mcm3:AC1', 'module_mcm3:OUT_NEG', 'Entrée AC1 court-circuitée à la masse (AC1 ↔ R2−)'],
+      ['module_mcm3:OUT_POS', 'module_mcm3:OUT_NEG', 'Charge R2 court-circuitée (R2+ ↔ R2−) — retirez le câble entre R2+ et R2−'],
+      ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (AC1 ↔ R2+) — ne reliez jamais AC1 directement à R2+'],
+      ['module_mcm3:AC2', 'module_mcm3:OUT_POS', 'Entrée AC2 court-circuitée sur R2+ (AC2 ↔ R2+) — retirez ce câble'],
+      ['module_mcm3:AC1', 'module_mcm3:OUT_NEG', 'Entrée AC1 court-circuitée à la masse (AC1 ↔ R2−) — retirez ce câble'],
+      ['gbf_gfg8015g:OUT_SIG', 'module_mcm3:OUT_POS', 'Sortie GBF reliée directement sur R2+ (diode D3 court-circuitée / condensateur polarisé en AC) — branchez GBF sur AC1/AC2'],
+      ['gbf_gfg8015g:OUT_GND', 'module_mcm3:OUT_POS', 'Masse GBF reliée directement sur R2+ — branchez GBF sur AC1/AC2'],
     ],
     tp2_pont_graetz: [
-      ['module_mcm3:OUT_POS', 'module_mcm3:OUT_NEG', 'Charge R2 court-circuitée (R2+ ↔ R2−)'],
-      ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (AC1 ↔ R2+)'],
-      ['module_mcm3:AC2', 'module_mcm3:OUT_POS', 'Diode D5 court-circuitée (AC2 ↔ R2+)'],
+      ['module_mcm3:OUT_POS', 'module_mcm3:OUT_NEG', 'Charge R2 court-circuitée (R2+ ↔ R2−) — retirez le câble entre R2+ et R2−'],
+      ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (AC1 ↔ R2+) — ne reliez jamais AC1 directement à R2+'],
+      ['module_mcm3:AC2', 'module_mcm3:OUT_POS', 'Diode D5 court-circuitée (AC2 ↔ R2+) — ne reliez jamais AC2 directement à R2+'],
+      ['gbf_gfg8015g:OUT_SIG', 'module_mcm3:OUT_POS', 'Sortie GBF reliée directement sur R2+ (pont de diodes court-circuité) — branchez GBF sur AC1/AC2'],
+      ['gbf_gfg8015g:OUT_GND', 'module_mcm3:OUT_POS', 'Masse GBF reliée directement sur R2+ — branchez GBF sur AC1/AC2'],
     ],
     tp2_zener_xy: [
-      ['module_mcm3:Z_A', 'module_mcm3:Z_B', 'Résistance R1 court-circuitée (A ↔ B)'],
-      ['module_mcm3:Z_B', 'module_mcm3:Z_C', 'Diode Zener Z1 court-circuitée (B ↔ C)'],
-      ['module_mcm3:Z_A', 'module_mcm3:Z_C', 'Sortie GBF court-circuitée (A ↔ C)'],
-      ['module_mcm3:Z_B', 'module_mcm3:P6', 'Branche Zener court-circuitée (B ↔ 6)'],
+      ['module_mcm3:Z_A', 'module_mcm3:Z_B', 'Résistance R1 court-circuitée (Borne 1 ↔ Borne 3) — retirez ce câble'],
+      ['module_mcm3:Z_B', 'module_mcm3:Z_C', 'Diode Zener Z1 court-circuitée (Borne 3 ↔ Borne 4) — retirez ce câble'],
+      ['module_mcm3:Z_A', 'module_mcm3:Z_C', 'Sortie GBF court-circuitée (Borne 1 ↔ Borne 4) — retirez ce câble'],
+      ['module_mcm3:Z_B', 'module_mcm3:P6', 'Branche Zener court-circuitée (Borne 3 ↔ Borne 6) — retirez ce câble'],
+      ['module_mcm3:Z_A', 'module_mcm3:P6', 'Potentiomètre RV1 (Borne 6) relié sur Borne 1 — retirez ce câble'],
+      ['module_mcm3:Z_C', 'module_mcm3:P6', 'Potentiomètre RV1 (Borne 6) relié sur Borne 4 — retirez ce câble'],
     ],
     tp3_statique_ec: [
       ['platine_transistor:B', 'platine_transistor:E', 'Jonction Base–Émetteur court-circuitée (B ↔ E)'],
@@ -696,26 +723,134 @@ export function validateMontage({
       (uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:AC2') &&
         uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:AC1')));
 
-  // FN fix: GBF directly across Zener Z1 (Z_B <-> Z_C) without limiting resistor R1
-  if (montage.id === 'tp2_zener_xy') {
-    const zenNorm =
-      uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:Z_B') &&
-      uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_C');
-    const zenSwap =
+  const gbfInverted =
+    ((montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') &&
+      uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:AC2') &&
+      uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:AC1')) ||
+    (montage.id === 'tp2_zener_xy' &&
       uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:Z_C') &&
-      uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_B');
-    if (zenNorm || zenSwap) {
-      for (const wid of findFaultWireIds(wires, zenNorm ? 'gbf_gfg8015g:OUT_SIG' : 'gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_B', internalEq)) {
+      uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_A'));
+
+  const monoChannelsSwapped =
+    montage.id === 'tp2_mono_alternance' &&
+    uf.connected('module_mcm3:AC1', 'oscillo_caltek:CH2') &&
+    uf.connected('module_mcm3:OUT_POS', 'oscillo_caltek:CH1');
+
+  const zenerChannelsSwapped =
+    montage.id === 'tp2_zener_xy' &&
+    uf.connected('module_mcm3:Z_A', 'oscillo_caltek:CH1') &&
+    uf.connected('module_mcm3:Z_C', 'oscillo_caltek:CH2');
+
+  if (zenerChannelsSwapped) {
+    const swappedWires = wires
+      .filter((w) => w.from.startsWith('oscillo_caltek:CH') || w.to.startsWith('oscillo_caltek:CH'))
+      .map((w) => w.id);
+    addWarning(
+      'ZENER_CHANNELS_SWAPPED',
+      'Voies CH1 / CH2 inversées (axes X/Y transposés)',
+      'CH1 est sur Borne 1 (A) et CH2 sur Borne 4 (C) : la caractéristique X-Y sera transposée (pour le schéma TP2, mettez CH1 sur 4 (C) et CH2 sur 1 (A)).',
+      swappedWires
+    );
+  }
+
+  // FN fix: GBF directly across Zener Z1 (Z_B / P2 / P5 <-> Z_C) without limiting resistor R1
+  if (montage.id === 'tp2_zener_xy') {
+    const zenerCathodeNodes = ['module_mcm3:Z_B', 'module_mcm3:P2', 'module_mcm3:P5'];
+    let hitCathode = null;
+    let hitGbfTerm = null;
+    for (const node of zenerCathodeNodes) {
+      if (uf.connected('gbf_gfg8015g:OUT_SIG', node) && uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_C')) {
+        hitCathode = node;
+        hitGbfTerm = 'gbf_gfg8015g:OUT_SIG';
+        break;
+      }
+      if (uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:Z_C') && uf.connected('gbf_gfg8015g:OUT_GND', node)) {
+        hitCathode = node;
+        hitGbfTerm = 'gbf_gfg8015g:OUT_GND';
+        break;
+      }
+    }
+    if (hitCathode) {
+      for (const wid of findFaultWireIds(wires, hitGbfTerm, hitCathode, internalEq)) {
         culpritSet.add(wid);
       }
       addError(
         'ZENER_DIRECT_NO_R1',
         '⚠ GBF branché directement sur la Zener Z1 sans résistance R1 !',
-        'Sans la résistance de limitation R1 (2.2 kΩ), le GBF détruit la diode Zener Z1. Branchez le GBF sur la borne 1 (Z_A) et non sur 2/3 (Z_B) !',
+        'Sans la résistance de limitation R1 (2.2 kΩ), le GBF détruit la diode Zener Z1. Branchez le GBF sur la Borne 1 (A) et non sur les bornes 2, 3 (B) ou 5 !',
         null,
         null,
         false
       );
+    }
+    if (ch2Invert === false) {
+      addWarning(
+        'ZENER_CH2_INV_OFF',
+        'Inversion CH2 (INV) désactivée',
+        'Ouvrez l’oscilloscope et activez CH2 INV pour afficher le courant ID dans le bon sens (vers le haut).'
+      );
+    }
+    if (forceXY === false) {
+      addWarning(
+        'ZENER_XY_MODE_OFF',
+        'Mode X-Y désactivé sur l’oscilloscope',
+        'Ouvrez l’oscilloscope et passez en mode X-Y pour tracer la caractéristique I(V) de la Zener.'
+      );
+    }
+  }
+
+  // FN fix: Unused-block MCM3 terminal guard
+  if (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') {
+    const forbiddenCciTerms = new Set(['Z_A', 'Z_B', 'Z_C', 'P2', 'P5', 'P6', 'PWR_DIN']);
+    const stray = wires.filter((w) => {
+      const a = w.from.startsWith('module_mcm3:') ? w.from.split(':')[1] : null;
+      const b = w.to.startsWith('module_mcm3:') ? w.to.split(':')[1] : null;
+      return (a && forbiddenCciTerms.has(a)) || (b && forbiddenCciTerms.has(b));
+    });
+    if (stray.length > 0) {
+      for (const sw of stray) culpritSet.add(sw.id);
+      addError(
+        'MCM3_WRONG_BLOCK_CCI',
+        '⚠ Câble branché sur le mauvais bloc MCM3 (CCI au lieu de CCII)',
+        'Le redressement se câble uniquement sur le bloc droit CCII (AC1, AC2, 7, 8, R2+, R2−). Retirez les câbles reliés au bloc CCI (bornes 1 à 6) ou POWER.',
+        null,
+        null,
+        false
+      );
+    }
+  } else if (montage.id === 'tp2_zener_xy') {
+    const forbiddenCciiTerms = new Set(['AC1', 'AC2', 'P7', 'P8', 'OUT_POS', 'OUT_NEG', 'PWR_DIN']);
+    const stray = wires.filter((w) => {
+      const a = w.from.startsWith('module_mcm3:') ? w.from.split(':')[1] : null;
+      const b = w.to.startsWith('module_mcm3:') ? w.to.split(':')[1] : null;
+      return (a && forbiddenCciiTerms.has(a)) || (b && forbiddenCciiTerms.has(b));
+    });
+    if (stray.length > 0) {
+      for (const sw of stray) culpritSet.add(sw.id);
+      addError(
+        'MCM3_WRONG_BLOCK_CCII',
+        '⚠ Câble branché sur le mauvais bloc MCM3 (CCII au lieu de CCI)',
+        'La caractéristique Zener se câble uniquement sur le bloc gauche CCI (bornes 1, 2, 3, 4, 5). Retirez les câbles reliés au bloc CCII ou POWER.',
+        null,
+        null,
+        false
+      );
+    }
+  }
+
+  // TP2 probe-to-COM short warning
+  if (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz' || montage.id === 'tp2_zener_xy') {
+    for (const ch of ['CH1', 'CH2']) {
+      const chTerm = `oscillo_caltek:${ch}`;
+      if (uf.connected(chTerm, 'oscillo_caltek:COM')) {
+        const pWires = findFaultWireIds(wires, chTerm, 'oscillo_caltek:COM', internalEq);
+        addWarning(
+          `SCOPE_${ch}_SHORTED_COM`,
+          `Sonde ${ch} reliée à la masse COM (0 V)`,
+          `La voie ${ch} est court-circuitée sur la masse COM de l’oscilloscope : elle affichera 0 V. Déplacez ${ch} sur la borne de mesure.`,
+          pWires
+        );
+      }
     }
   }
 
@@ -968,6 +1103,20 @@ export function validateMontage({
       return { ...item, done: true };
     }
     if (
+      montage.id === 'tp2_mono_alternance' &&
+      monoChannelsSwapped &&
+      ['w_ch1', 'w_ch2'].includes(item.id)
+    ) {
+      return { ...item, done: true };
+    }
+    if (
+      montage.id === 'tp2_zener_xy' &&
+      zenerChannelsSwapped &&
+      ['w_ch1_c', 'w_ch2_a'].includes(item.id)
+    ) {
+      return { ...item, done: true };
+    }
+    if (
       montage.id === 'tp2_pont_graetz' &&
       graetzUsesCh1Only &&
       item.id === 'w_ch2'
@@ -1000,12 +1149,20 @@ export function validateMontage({
   });
 
   const requiredJumpers = montage.getRequiredJumpers ? montage.getRequiredJumpers(variant) : [];
+  const dynamicJumpers = [];
   for (const jKey of requiredJumpers) {
     if (!checklist.some((c) => c.type === 'jumper' && c.jumper === jKey)) {
       const shortId = jKey.split(':')[1];
-      const silkMap = { C1: 'J21 (C1 10 µF)', C2: 'J22 (C2 47 µF)', C3: 'J23 (C3 100 µF)', C4: 'J26 (C4 220 µF)', C5: 'J25 (C5 470 µF)' };
+      const silkMap = {
+        C1: 'J21 (Filtre C1 = 10 µF)',
+        C2: 'J22 (Filtre C2 = 10 µF)',
+        C3: 'J23 (Filtre C3 = 100 µF)',
+        C4: 'J26 (Filtre C4 = 100 µF)',
+        C5: 'J25 (Filtre C5 = 470 µF)',
+        J27: 'J27 (Masse des filtres C1/C3 → R2−)',
+      };
       const labelTxt = silkMap[shortId] ? `Fermer ${silkMap[shortId]}` : `Insérer le pontet ${shortId}`;
-      checklist.push({
+      dynamicJumpers.push({
         id: `jmp_${shortId}`,
         type: 'jumper',
         jumper: jKey,
@@ -1013,6 +1170,11 @@ export function validateMontage({
         done: Boolean(jumpers[jKey]),
       });
     }
+  }
+  if (dynamicJumpers.length > 0) {
+    const j29Idx = checklist.findIndex((c) => c.jumper === 'module_mcm3:J29');
+    if (j29Idx >= 0) checklist.splice(j29Idx + 1, 0, ...dynamicJumpers);
+    else checklist.push(...dynamicJumpers);
   }
 
   const forbiddenJumpers = montage.getForbiddenJumpers ? montage.getForbiddenJumpers(variant) : [];
@@ -1092,6 +1254,9 @@ export function validateMontage({
     meterPolarities,
     ceWired,
     graetzUsesCh1Only,
+    monoChannelsSwapped,
+    zenerChannelsSwapped,
+    gbfInverted,
     tp3VoltmetersSwapped,
     scopeChannelsSwapped,
   };

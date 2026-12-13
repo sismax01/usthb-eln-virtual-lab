@@ -111,9 +111,18 @@ function CameraRig({
     const px = Math.max(-0.82, Math.min(0.82, panTargetPoint.x || 0));
     const pz = Math.max(-0.32, Math.min(0.42, panTargetPoint.z || 0));
     const curTarget = controlsRef.current?.target || desiredTarget.current;
-    const offX = camera.position.x - curTarget.x;
-    const offY = Math.max(0.48, camera.position.y - curTarget.y);
-    const offZ = camera.position.z - curTarget.z;
+    let offX = camera.position.x - curTarget.x;
+    let offY = Math.max(0.32, camera.position.y - curTarget.y);
+    let offZ = camera.position.z - curTarget.z;
+    if (panTargetPoint.dist) {
+      const curDist = Math.hypot(offX, offY, offZ) || 1;
+      if (curDist > panTargetPoint.dist) {
+        const s = panTargetPoint.dist / curDist;
+        offX *= s;
+        offY = Math.max(0.30, offY * s);
+        offZ *= s;
+      }
+    }
     desiredTarget.current.set(px, 0.04, pz);
     desiredPos.current.set(px + offX, 0.04 + offY, pz + offZ);
     isTransitioningRef.current = true;
@@ -216,6 +225,7 @@ export default function LabScene({
   onMoveInstrument,
   wires,
   culpritWireIds = [],
+  warningWireIds = [],
   culpritJumperIds = [],
   selectedTerminal,
   highlightedTerminals = [],
@@ -420,6 +430,8 @@ export default function LabScene({
         const { fromStack, toStack } = wireStacks[idx] || { fromStack: 0, toStack: 0 };
         const label = `${formatTerminalName(wire.from)} ⟷ ${formatTerminalName(wire.to)}`;
         const isCulprit = culpritWireIds.includes(wire.id);
+        const isWarning = !isCulprit && warningWireIds.includes(wire.id);
+        const hasAnyCulprit = culpritWireIds.length > 0;
         return (
           <BananaCable
             key={wire.id}
@@ -442,7 +454,8 @@ export default function LabScene({
             interactionMode={interactionMode}
             highlighted={hoveredWireId === wire.id}
             isCulprit={isCulprit}
-            dimmed={Boolean(hoveredWireId && hoveredWireId !== wire.id && !isCulprit)}
+            isWarning={isWarning}
+            dimmed={Boolean((hoveredWireId && hoveredWireId !== wire.id && !isCulprit) || (hasAnyCulprit && !isCulprit && hoveredWireId !== wire.id))}
             onHoverWire={onHoverWire}
             onUnplug={onUnplugWire}
           />

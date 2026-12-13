@@ -669,4 +669,74 @@ test('ELN v13 TP3 Audit: 4 FPs, 12 FNs, smooth monotonic VCE knee up to 10V & as
   assert.ok(maxNeg9 - maxPos9 > 1.0, `Expected asymmetric clipping at 9V (pos=${maxPos9.toFixed(2)}V, neg=${maxNeg9.toFixed(2)}V)`);
 });
 
+// 19. TP2 FN/FP Audit & Validator↔Solver Parity Regression Suite
+test('TP2 Audit: forbidden GBF→OUT_POS, Zener direct-no-R1 via P5, unused-block guard, swapped channels & X-Y warnings', () => {
+  const mono = MONTAGES_BY_ID.tp2_mono_alternance;
+  const graetz = MONTAGES_BY_ID.tp2_pont_graetz;
+  const zener = MONTAGES_BY_ID.tp2_zener_xy;
+  const monoJ = Object.fromEntries(mono.getRequiredJumpers('sans_filtre').map((k) => [k, true]));
+  const graetzJ = Object.fromEntries(graetz.getRequiredJumpers('sans_filtre').map((k) => [k, true]));
+  const zenerJ = Object.fromEntries(zener.getRequiredJumpers('default').map((k) => [k, true]));
+
+  // FN: GBF directly to OUT_POS bypasses rectifier diodes -> danger
+  const monoDirectOut = validateMontage({
+    montage: mono,
+    variant: 'sans_filtre',
+    wires: [...mono.getAutoWires('sans_filtre'), { id: 'bad-gbf-out', from: 'gbf_gfg8015g:OUT_SIG', to: 'module_mcm3:OUT_POS', color: '#ef4444' }],
+    jumpers: monoJ,
+  });
+  assert.equal(monoDirectOut.status, 'danger', 'GBF OUT_SIG -> OUT_POS must trigger danger');
+
+  // FN: Zener wired to P5 (instead of Z_A) bypasses R1 -> ZENER_DIRECT_NO_R1 danger
+  const zenerViaP5 = zener.getAutoWires('default').map((w) =>
+    w.to === 'module_mcm3:Z_A' ? { ...w, to: 'module_mcm3:P5' } : w
+  );
+  const vZenerP5 = validateMontage({ montage: zener, wires: zenerViaP5, jumpers: zenerJ });
+  assert.equal(vZenerP5.status, 'danger', 'Zener GBF on P5/Z_C without R1 must trigger danger');
+  assert.ok(vZenerP5.errors.some((e) => e.code === 'ZENER_DIRECT_NO_R1'));
+
+  // FN: Opposite-block forbidden jumper (J12 closed during Mono) -> danger
+  const monoWrongBlockJ = validateMontage({
+    montage: mono,
+    variant: 'sans_filtre',
+    wires: mono.getAutoWires('sans_filtre'),
+    jumpers: { ...monoJ, 'module_mcm3:J12': true },
+  });
+  assert.equal(monoWrongBlockJ.status, 'danger', 'Closing CCI jumper J12 during CCII Mono must trigger danger');
+
+  // FN: Unused-block wire (wire to Z_A during Graetz) -> danger
+  const graetzWrongBlockW = validateMontage({
+    montage: graetz,
+    variant: 'sans_filtre',
+    wires: [...graetz.getAutoWires('sans_filtre'), { id: 'bad-cci', from: 'module_mcm3:Z_A', to: 'module_mcm3:Z_C', color: '#3b82f6' }],
+    jumpers: graetzJ,
+  });
+  assert.equal(graetzWrongBlockW.status, 'danger', 'Wiring CCI terminals during CCII Graetz must trigger danger');
+
+  // Parity: Swapped CH1/CH2 on Mono validates and flips solver waveforms
+  const monoSwapCh = mono.getAutoWires('sans_filtre').map((w) => {
+    if (w.to === 'oscillo_caltek:CH1') return { ...w, to: 'oscillo_caltek:CH2' };
+    if (w.to === 'oscillo_caltek:CH2') return { ...w, to: 'oscillo_caltek:CH1' };
+    return w;
+  });
+  const vMonoSwap = validateMontage({ montage: mono, variant: 'sans_filtre', wires: monoSwapCh, jumpers: monoJ });
+  assert.equal(vMonoSwap.status, 'valid');
+  assert.equal(vMonoSwap.monoChannelsSwapped, true);
+  const sMonoSwap = solveMontageCircuit({ montage: mono, variant: 'sans_filtre', jumpers: monoJ, sourceVoltage: 20, powerOn: true, validation: vMonoSwap });
+  assert.ok(Math.min(...sMonoSwap.oscilloscopeData.ch1) >= -0.05, 'When Mono CH1/CH2 swapped, CH1 carries rectified signal (>=0)');
+  assert.ok(Math.min(...sMonoSwap.oscilloscopeData.ch2) < -5, 'When Mono CH1/CH2 swapped, CH2 carries AC input (<0)');
+
+  // Zener X-Y UI warnings when forceXY or ch2Invert is OFF
+  const vZenerWarn = validateMontage({
+    montage: zener,
+    wires: zener.getAutoWires('default'),
+    jumpers: zenerJ,
+    forceXY: false,
+    ch2Invert: false,
+  });
+  assert.equal(vZenerWarn.status, 'warning');
+  assert.ok(vZenerWarn.warnings.some((w) => w.code === 'ZENER_XY_MODE_OFF'));
+  assert.ok(vZenerWarn.warnings.some((w) => w.code === 'ZENER_CH2_INV_OFF'));
+});
+
 console.log(`\nALL ${passed} ENGINE TESTS PASSED!`);

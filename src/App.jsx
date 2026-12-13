@@ -484,8 +484,10 @@ export default function App() {
       });
 
       // Only auto-sync variant outside Mode Examen so exam requirements cannot be bypassed
-      if (!practiceMode && isTp2Cap && isTp2Rectifier && ['C1', 'C3', 'C5'].includes(jumperKey.split(':')[1])) {
-        setVariant(nextVal ? jumperKey.split(':')[1] : 'sans_filtre');
+      const capName = jumperKey.split(':')[1];
+      if (!practiceMode && isTp2Cap && isTp2Rectifier && ['C1', 'C3', 'C5'].includes(capName)) {
+        if (nextVal) setVariant(capName);
+        else if (capName === variant) setVariant('sans_filtre');
       }
       setHoveredWireId(null);
       setActiveFocusStepId(null);
@@ -731,8 +733,10 @@ export default function App() {
         jumpers,
         strictColors,
         theveninOpenCircuit,
+        ch2Invert,
+        forceXY: scopeSettings.forceXY,
       }),
-    [montage, variant, trainerWires, jumpers, strictColors, theveninOpenCircuit]
+    [montage, variant, trainerWires, jumpers, strictColors, theveninOpenCircuit, ch2Invert, scopeSettings.forceXY]
   );
 
   // Automatically trip power off if a critical fault is introduced while powered on
@@ -923,7 +927,7 @@ export default function App() {
       const p1 = getTerminalWorldPosition(fi, ft, activePositions);
       const p2 = getTerminalWorldPosition(ti, tt, activePositions);
       setFocusedMeterId(null);
-      setPanTargetPoint({ x: (p1[0] + p2[0]) / 2, z: (p1[2] + p2[2]) / 2, ts: Date.now() });
+      setPanTargetPoint({ x: (p1[0] + p2[0]) / 2, z: (p1[2] + p2[2]) / 2, dist: 0.72, ts: Date.now() });
     },
     [activePositions]
   );
@@ -934,7 +938,7 @@ export default function App() {
       const [instId, jmpId] = jKey.split(':');
       const p = getJumperWorldPosition(instId, jmpId, activePositions);
       setFocusedMeterId(null);
-      setPanTargetPoint({ x: p[0], z: p[2], ts: Date.now() });
+      setPanTargetPoint({ x: p[0], z: p[2], dist: 0.44, ts: Date.now() });
     },
     [activePositions]
   );
@@ -1000,7 +1004,9 @@ export default function App() {
   );
 
   const liveDanger = activeTab === 'trainer' && !practiceMode && validation.status === 'danger';
+  const liveWarning = activeTab === 'trainer' && !practiceMode && (validation.warnings?.length || 0) > 0;
   const activeCulpritWireIds = liveDanger ? validation.culpritWireIds || [] : [];
+  const activeWarningWireIds = liveWarning ? validation.warningCulpritWireIds || [] : [];
   const activeCulpritJumperIds = liveDanger ? validation.culpritJumperIds || [] : [];
 
   const activeJumperCount = Object.values(activeJumpers).filter(Boolean).length;
@@ -1070,6 +1076,7 @@ export default function App() {
           onMoveInstrument={handleMoveInstrument}
           wires={activeWires}
           culpritWireIds={activeCulpritWireIds}
+          warningWireIds={activeWarningWireIds}
           culpritJumperIds={activeCulpritJumperIds}
           selectedTerminal={selectedTerminal}
           highlightedTerminals={activeTab === 'trainer' && !practiceMode ? highlightedTerminals : []}
@@ -1109,6 +1116,10 @@ export default function App() {
             onToggleJumper={handleToggleJumper}
             onShowStep={handleFocusStep}
             onTurnPowerOn={handleTurnPowerOnFromOverlay}
+            onOpenScope={() => {
+              setVerificationResult(null);
+              setFocusedMeterId('oscillo_caltek');
+            }}
             onDismiss={() => setVerificationResult(null)}
           />
         )}

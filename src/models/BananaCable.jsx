@@ -387,6 +387,7 @@ function BananaCable({
   interactionMode = 'wire',
   highlighted = false,
   isCulprit = false,
+  isWarning = false,
   dimmed = false,
   onHoverWire,
   onUnplug,
@@ -399,8 +400,8 @@ function BananaCable({
     },
     []
   );
-  const isLit = hovered || highlighted || isCulprit;
-  const showTooltip = hovered || highlighted;
+  const isLit = hovered || highlighted || isCulprit || isWarning;
+  const showTooltip = hovered || highlighted || isCulprit;
 
   const fx = fromPos[0], fy = fromPos[1], fz = fromPos[2];
   const tx = toPos[0], ty = toPos[1], tz = toPos[2];
@@ -424,7 +425,7 @@ function BananaCable({
       toInstId,
     });
     const baseRadius = isDin ? 0.0054 : 0.0040;
-    const radius = isCulprit ? 0.0050 : baseRadius;
+    const radius = isCulprit ? 0.0054 : isWarning ? 0.0048 : baseRadius;
     const geo = new THREE.TubeGeometry(curve, 36, radius, 8, false);
     return { geometry: geo, midPoint: mp };
   }, [
@@ -442,6 +443,7 @@ function BananaCable({
     fromInstId,
     toInstId,
     isCulprit,
+    isWarning,
   ]);
 
   useEffect(() => {
@@ -482,16 +484,18 @@ function BananaCable({
     return [0, 0, 0];
   };
 
-  const wireColor = isCulprit ? '#ef4444' : isDin ? '#94a3b8' : color;
-  const bootColor = isCulprit ? '#ef4444' : isDin ? '#1e293b' : color;
+  const wireColor = isCulprit ? '#ef4444' : isWarning ? '#f59e0b' : isDin ? '#94a3b8' : color;
+  const bootColor = isCulprit ? '#ef4444' : isWarning ? '#f59e0b' : isDin ? '#1e293b' : color;
   const wireEmissive = isCulprit
     ? '#ef4444'
+    : isWarning
+    ? '#f59e0b'
     : isLit
     ? interactionMode === 'unplug'
       ? '#ef4444'
       : color
     : '#000000';
-  const wireEmissiveIntensity = isCulprit ? 0.95 : isLit ? 0.65 : 0;
+  const wireEmissiveIntensity = isCulprit ? 1.0 : isWarning ? 0.8 : isLit ? 0.65 : 0;
 
   return (
     <group>
@@ -533,8 +537,8 @@ function BananaCable({
             }`}
           >
             {label && (
-              <span className={`${isCulprit ? 'text-red-400' : 'text-amber-300'} mr-1.5`}>
-                {isCulprit ? '⚠ ' : ''}
+              <span className={`${isCulprit ? 'text-red-400 font-bold' : 'text-amber-300'} mr-1.5`}>
+                {isCulprit ? '⚠ À RETIRER · ' : isWarning ? '⚠ ' : ''}
                 {label}
               </span>
             )}
@@ -553,8 +557,8 @@ function BananaCable({
           <cylinderGeometry args={isDin ? [0.0095, 0.0105, 0.028, 14] : [0.0055, 0.0068, 0.020, 12]} />
           <meshStandardMaterial
             color={bootColor}
-            emissive={isCulprit ? '#ef4444' : isLit ? color : '#000000'}
-            emissiveIntensity={isCulprit ? 0.85 : isLit ? 0.5 : 0}
+            emissive={isCulprit ? '#ef4444' : isWarning ? '#f59e0b' : isLit ? color : '#000000'}
+            emissiveIntensity={isCulprit ? 0.9 : isWarning ? 0.7 : isLit ? 0.5 : 0}
             transparent={dimmed && !isLit}
             opacity={dimmed && !isLit ? 0.35 : 1}
             roughness={0.35}

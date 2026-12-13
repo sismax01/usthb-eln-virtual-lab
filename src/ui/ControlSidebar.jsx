@@ -83,8 +83,10 @@ export default function ControlSidebar({
 }) {
   const checklist = validation?.checklist || [];
   const culpritWireIds = !practiceMode ? validation?.culpritWireIds || [] : [];
+  const warningWireIds = !practiceMode ? validation?.warningCulpritWireIds || [] : [];
   const culpritJumperIds = !practiceMode ? validation?.culpritJumperIds || [] : [];
   const culpritWiresList = wires.filter((w) => culpritWireIds.includes(w.id));
+  const warningWiresList = wires.filter((w) => warningWireIds.includes(w.id));
   const doneCount = checklist.filter((c) => c.done).length;
   const pct = checklist.length > 0 ? Math.round((doneCount / checklist.length) * 100) : 0;
   const voltageUnit = getVoltageUnit(montage);
@@ -380,26 +382,48 @@ export default function ControlSidebar({
             {(culpritWiresList.length > 0 || culpritJumperIds.length > 0) && (
               <div className="flex flex-wrap gap-1 pt-1 border-t border-red-500/30">
                 {culpritWiresList.map((cw) => (
-                  <button
-                    key={cw.id}
-                    type="button"
-                    onClick={() => onLocateWire && onLocateWire(cw)}
-                    className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600/30 hover:bg-red-600/50 border border-red-400/50 text-[10px] font-semibold text-red-100 max-w-full truncate"
-                  >
-                    <Crosshair className="w-3 h-3 text-cyan-300 shrink-0" />
-                    <span className="truncate">{formatTerminalName(cw.from)} ⟷ {formatTerminalName(cw.to)}</span>
-                  </button>
+                  <div key={cw.id} className="flex items-center gap-1 max-w-full">
+                    <button
+                      type="button"
+                      onClick={() => onLocateWire && onLocateWire(cw)}
+                      className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600/30 hover:bg-red-600/50 border border-red-400/50 text-[10px] font-semibold text-red-100 truncate"
+                    >
+                      <Crosshair className="w-3 h-3 text-cyan-300 shrink-0" />
+                      <span className="truncate">{formatTerminalName(cw.from)} ⟷ {formatTerminalName(cw.to)}</span>
+                    </button>
+                    {onUnplugWire && (
+                      <button
+                        type="button"
+                        onClick={() => onUnplugWire(cw.id)}
+                        className="px-1.5 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold shrink-0"
+                        title="Retirer ce câble"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
                 ))}
                 {culpritJumperIds.map((jk) => (
-                  <button
-                    key={jk}
-                    type="button"
-                    onClick={() => onLocateJumper && onLocateJumper(jk)}
-                    className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600/30 hover:bg-red-600/50 border border-red-400/50 text-[10px] font-mono font-semibold text-red-100"
-                  >
-                    <Crosshair className="w-3 h-3 text-cyan-300" />
-                    {formatJumperName(jk)}
-                  </button>
+                  <div key={jk} className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => onLocateJumper && onLocateJumper(jk)}
+                      className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-red-600/30 hover:bg-red-600/50 border border-red-400/50 text-[10px] font-mono font-semibold text-red-100"
+                    >
+                      <Crosshair className="w-3 h-3 text-cyan-300" />
+                      {formatJumperName(jk)}
+                    </button>
+                    {onToggleJumper && (
+                      <button
+                        type="button"
+                        onClick={() => onToggleJumper(jk, true)}
+                        className="px-1.5 py-0.5 rounded bg-red-600 hover:bg-red-500 text-white text-[10px] font-bold"
+                        title="Retirer ce pontet"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
                 ))}
               </div>
             )}
@@ -408,7 +432,7 @@ export default function ControlSidebar({
 
         {/* Warning Banner (hidden in Mode Examen until Vérifier is clicked) */}
         {!practiceMode && validation?.warnings?.length > 0 && (
-          <div className="rounded-lg bg-amber-950/70 border border-amber-500/50 p-2 space-y-1">
+          <div className="rounded-lg bg-amber-950/70 border border-amber-500/50 p-2 space-y-1.5">
             {validation.warnings.map((w) => (
               <div key={w.code} className="flex items-start gap-1.5 text-[11px] text-amber-200">
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
@@ -417,6 +441,32 @@ export default function ControlSidebar({
                 </div>
               </div>
             ))}
+            {warningWiresList.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-1 border-t border-amber-500/30">
+                {warningWiresList.map((ww) => (
+                  <div key={ww.id} className="flex items-center gap-1 max-w-full">
+                    <button
+                      type="button"
+                      onClick={() => onLocateWire && onLocateWire(ww)}
+                      className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-[10px] font-semibold text-amber-100 truncate"
+                    >
+                      <Crosshair className="w-3 h-3 text-amber-300 shrink-0" />
+                      <span className="truncate">{formatTerminalName(ww.from)} ⟷ {formatTerminalName(ww.to)}</span>
+                    </button>
+                    {onUnplugWire && (
+                      <button
+                        type="button"
+                        onClick={() => onUnplugWire(ww.id)}
+                        className="px-1.5 py-0.5 rounded bg-amber-600 hover:bg-amber-500 text-slate-950 text-[10px] font-bold shrink-0"
+                        title="Retirer ce câble"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -634,6 +684,7 @@ export default function ControlSidebar({
           <ul className="space-y-1 sm:max-h-32 sm:overflow-y-auto pr-0.5">
             {wires.map((w) => {
               const isCulprit = culpritWireIds.includes(w.id);
+              const isWarnWire = !isCulprit && warningWireIds.includes(w.id);
               return (
                 <li
                   key={w.id}
@@ -642,6 +693,8 @@ export default function ControlSidebar({
                   className={`flex items-center justify-between gap-1.5 px-2 py-1 rounded-lg border text-[11px] ${
                     isCulprit
                       ? 'bg-red-950/60 border-red-500/70 text-red-100'
+                      : isWarnWire
+                      ? 'bg-amber-950/60 border-amber-500/60 text-amber-100'
                       : hoveredWireId === w.id
                       ? 'bg-slate-800 border-emerald-400/70 text-white'
                       : 'bg-slate-950 border-slate-800 text-slate-300'

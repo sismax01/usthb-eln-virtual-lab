@@ -82,7 +82,7 @@ function pushFilterCapBranches(paths, j) {
     paths.push({ pts: [[0.114, 0.014], [0.114, 0.058]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
   }
   if (j('C5')) {
-    paths.push({ pts: [[0.146, -0.074], [0.146, 0.058]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
+    paths.push({ pts: [[0.162, -0.074], [0.162, 0.058]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
   }
 }
 
@@ -105,10 +105,10 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
 
     if (showC2) {
       if (!j('J30') && !j('J31') && isCircuitsII) {
-        blocked.push([-0.212, 0.044], [-0.156, 0.036]);
+        blocked.push([-0.212, 0.044], [-0.164, 0.032]);
       }
       if (j('J30') && !j('J32')) {
-        blocked.push([-0.145, 0.068]);
+        blocked.push([-0.164, 0.068]);
       }
       if ((j('J31') || (j('J30') && j('J32'))) && !j('J34') && !j('J36')) {
         blocked.push([-0.034, 0.034]);
@@ -118,21 +118,21 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
         paths.push({ pts: [[-0.212, 0.018], [-0.212, 0.044]], color: COLOR_FEED });
         if (j('J30')) {
           paths.push({ pts: [[-0.212, 0.044], [-0.212, 0.122]], color: COLOR_FEED });
-          paths.push({ pts: [[-0.212, 0.122], [-0.212, 0.144], [-0.155, 0.144]], color: COLOR_GND });
-          paths.push({ pts: [[-0.200, 0.096], [-0.172, 0.096], [-0.172, 0.068], [-0.145, 0.068]], color: COLOR_FEED });
+          paths.push({ pts: [[-0.212, 0.122], [-0.212, 0.144], [-0.070, 0.144]], color: COLOR_GND });
+          paths.push({ pts: [[-0.200, 0.096], [-0.164, 0.096], [-0.164, 0.068]], color: COLOR_FEED });
           if (j('J32')) {
-            paths.push({ pts: [[-0.145, 0.068], [-0.118, 0.068], [-0.118, 0.018]], color: COLOR_FEED });
+            paths.push({ pts: [[-0.164, 0.068], [-0.164, 0.048], [-0.118, 0.048], [-0.118, 0.018]], color: COLOR_FEED });
           }
         }
         if (j('J31')) {
-          paths.push({ pts: [[-0.156, 0.018], [-0.156, 0.048], [-0.118, 0.048], [-0.118, 0.018]], color: COLOR_FEED });
+          paths.push({ pts: [[-0.164, 0.018], [-0.164, 0.048], [-0.118, 0.048], [-0.118, 0.018]], color: COLOR_FEED });
         }
 
         const feed45 = j('J31') || (j('J30') && j('J32'));
         const hasExt45_46 = hasWireOn(wires, `${prefix}:45`) && hasWireOn(wires, `${prefix}:46`);
         if (feed45 && (j('J33') || hasExt45_46)) {
           if (j('J33')) {
-            paths.push({ pts: [[-0.118, 0.018], [-0.118, 0.046], [-0.070, 0.046], [-0.070, 0.018]], color: COLOR_FEED });
+            paths.push({ pts: [[-0.118, 0.018], [-0.118, 0.048], [-0.070, 0.048], [-0.070, 0.018]], color: COLOR_FEED });
           }
           paths.push({ pts: [[-0.070, 0.018], [0.008, 0.018]], color: COLOR_FEED });
 
@@ -160,7 +160,7 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
       if (!j('J38')) {
         blocked.push([0.078, 0.030]);
       } else if (!j('J40') && !j('J41')) {
-        blocked.push([0.174, 0.038]);
+        blocked.push([0.160, 0.052]);
       }
 
       if (isEnergized && j('J38') && !j('J39')) {
@@ -169,16 +169,16 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
         paths.push({ pts: [[0.148, 0.018], [0.200, 0.018]], color: COLOR_GND });
         paths.push({ pts: [[0.078, 0.018], [0.078, 0.052], [0.120, 0.052]], color: COLOR_FEED });
         paths.push({ pts: [[0.120, 0.052], [0.120, 0.148]], color: COLOR_GND });
-        paths.push({ pts: [[0.120, 0.052], [0.156, 0.052], [0.156, 0.038], [0.174, 0.038]], color: COLOR_FEED });
+        paths.push({ pts: [[0.120, 0.052], [0.160, 0.052]], color: COLOR_FEED });
 
         if (j('J40')) {
-          paths.push({ pts: [[0.174, 0.038], [0.174, 0.064]], color: COLOR_FEED });
+          paths.push({ pts: [[0.160, 0.052], [0.174, 0.052], [0.174, 0.064]], color: COLOR_FEED });
         }
         if (j('J41')) {
           paths.push({
             pts: [
-              [0.148, 0.018], [0.148, 0.026], [0.236, 0.026], [0.236, 0.037],
-              [0.200, 0.037], [0.200, 0.064], [0.174, 0.064],
+              [0.148, 0.018], [0.148, 0.005], [0.244, 0.005], [0.244, 0.052],
+              [0.174, 0.052], [0.174, 0.064],
             ],
             color: COLOR_FEED,
           });
@@ -200,19 +200,19 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
   } else if (boardType === 'mcm3') {
     const isZener = montageId === 'tp2_zener_xy';
     if (isZener) {
-      if (!j('J7')) blocked.push([-0.214, -0.046]);
+      if (!j('J7')) blocked.push([-0.212, -0.046]);
       else if (!j('J12')) blocked.push([-0.124, -0.038]);
 
       if (isEnergized && j('J7') && j('J12')) {
-        paths.push({ pts: [[-0.236, -0.074], [-0.236, -0.046], [-0.194, -0.046], [-0.194, -0.074]], color: COLOR_AC, ac: true });
-        paths.push({ pts: [[-0.194, -0.074], [-0.124, -0.074]], color: COLOR_AC, ac: true });
+        paths.push({ pts: [[-0.236, -0.074], [-0.236, -0.046], [-0.188, -0.046], [-0.188, -0.074]], color: COLOR_AC, ac: true });
+        paths.push({ pts: [[-0.188, -0.074], [-0.124, -0.074]], color: COLOR_AC, ac: true });
         paths.push({ pts: [[-0.124, -0.074], [-0.124, 0.058]], color: COLOR_DC, ac: true });
         paths.push({ pts: [[-0.124, 0.058], [-0.236, 0.058]], color: COLOR_GND, ac: true });
       }
     } else {
       const isFullBridge = j('J14') && j('J15') && j('J16') && j('J17');
       const hasLoad = j('J29') || j('J30') || j('J31');
-      const maxRx = j('J31') ? 0.266 : j('J30') ? 0.240 : 0.214;
+      const maxRx = j('J31') ? 0.266 : j('J30') ? 0.238 : 0.210;
       const hasExt7_8 = hasWireOn(wires, `${prefix}:P7`) && hasWireOn(wires, `${prefix}:P8`);
       const canCross7_8 = j('J28') || hasExt7_8;
 
@@ -224,9 +224,9 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
       } else if (!isFullBridge && !j('J14') && !j('J16') && !j('J18')) {
         blocked.push([-0.014, -0.074]);
       }
-      if (!hasLoad) blocked.push([0.214, -0.048]);
+      if (!hasLoad) blocked.push([0.210, -0.026]);
       if (!isFullBridge && hasLoad && !j('J20') && !j('J15') && !j('J17')) {
-        blocked.push([0.050, 0.014]);
+        blocked.push([0.066, 0.014]);
       }
       if ((j('C1') || j('C3')) && !j('J27')) {
         blocked.push([0.130, 0.036]);
@@ -246,51 +246,49 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
         // Shared DC rail & load (cycleMask = 0, always flowing in same direction!)
         paths.push({ pts: [[0.018, -0.074], [0.114, -0.074]], color: COLOR_DC, cycleMask: 0 });
         if (j('J24')) {
-          paths.push({ pts: [[0.114, -0.074], [0.114, -0.046], [0.146, -0.046], [0.146, -0.074]], color: COLOR_DC, cycleMask: 0 });
+          paths.push({ pts: [[0.114, -0.074], [0.114, -0.046], [0.162, -0.046], [0.162, -0.074]], color: COLOR_DC, cycleMask: 0 });
         } else {
-          paths.push({ pts: [[0.114, -0.074], [0.146, -0.074]], color: COLOR_DC, cycleMask: 0 });
+          paths.push({ pts: [[0.114, -0.074], [0.162, -0.074]], color: COLOR_DC, cycleMask: 0 });
         }
-        paths.push({ pts: [[0.146, -0.074], [0.168, -0.074]], color: COLOR_DC, cycleMask: 0 });
 
         pushFilterCapBranches(paths, j);
 
         if (j('J28')) {
-          paths.push({ pts: [[0.168, -0.074], [0.168, -0.046], [0.208, -0.046], [0.208, -0.074]], color: COLOR_DC, cycleMask: 0 });
+          paths.push({ pts: [[0.162, -0.074], [0.162, -0.046], [0.210, -0.046], [0.210, -0.074]], color: COLOR_DC, cycleMask: 0 });
         }
-        if (j('J29')) paths.push({ pts: [[0.208, -0.074], [0.214, -0.074], [0.214, 0.058]], color: COLOR_DC, cycleMask: 0 });
-        if (j('J30')) paths.push({ pts: [[0.208, -0.074], [0.240, -0.074], [0.240, 0.058]], color: COLOR_DC, cycleMask: 0 });
-        if (j('J31')) paths.push({ pts: [[0.208, -0.074], [0.266, -0.074], [0.266, 0.058]], color: COLOR_DC, cycleMask: 0 });
+        if (j('J29')) paths.push({ pts: [[0.210, -0.074], [0.210, 0.058]], color: COLOR_DC, cycleMask: 0 });
+        if (j('J30')) paths.push({ pts: [[0.210, -0.074], [0.238, -0.074], [0.238, 0.058]], color: COLOR_DC, cycleMask: 0 });
+        if (j('J31')) paths.push({ pts: [[0.210, -0.074], [0.266, -0.074], [0.266, 0.058]], color: COLOR_DC, cycleMask: 0 });
       } else if (isEnergized && !isFullBridge) {
         const hasTopDiode = j('J14') || j('J16') || j('J18');
         const hasReturn = j('J20') || j('J15') || j('J17');
         if (hasTopDiode && hasLoad && hasReturn && canCross7_8) {
           paths.push({ pts: [[-0.044, -0.024], [-0.014, -0.024]], color: COLOR_AC, ac: true });
-          paths.push({ pts: [[-0.044, 0.014], [0.050, 0.014]], color: COLOR_AC, ac: true });
+          paths.push({ pts: [[-0.044, 0.014], [0.066, 0.014]], color: COLOR_AC, ac: true });
 
           if (j('J14')) paths.push({ pts: [[-0.014, -0.024], [-0.014, -0.074]], color: COLOR_DC });
           if (j('J16')) paths.push({ pts: [[0.018, 0.014], [0.018, -0.074]], color: COLOR_DC });
-          if (j('J18')) paths.push({ pts: [[0.050, 0.014], [0.050, -0.074]], color: COLOR_DC });
+          if (j('J18')) paths.push({ pts: [[0.050, -0.010], [0.050, -0.074]], color: COLOR_DC });
 
           const startX = j('J14') ? -0.014 : j('J16') ? 0.018 : 0.050;
           paths.push({ pts: [[startX, -0.074], [0.114, -0.074]], color: COLOR_DC });
           if (j('J24')) {
-            paths.push({ pts: [[0.114, -0.074], [0.114, -0.046], [0.146, -0.046], [0.146, -0.074]], color: COLOR_DC });
+            paths.push({ pts: [[0.114, -0.074], [0.114, -0.046], [0.162, -0.046], [0.162, -0.074]], color: COLOR_DC });
           } else {
-            paths.push({ pts: [[0.114, -0.074], [0.146, -0.074]], color: COLOR_DC });
+            paths.push({ pts: [[0.114, -0.074], [0.162, -0.074]], color: COLOR_DC });
           }
-          paths.push({ pts: [[0.146, -0.074], [0.168, -0.074]], color: COLOR_DC });
 
           pushFilterCapBranches(paths, j);
 
           if (j('J28')) {
-            paths.push({ pts: [[0.168, -0.074], [0.168, -0.046], [0.208, -0.046], [0.208, -0.074]], color: COLOR_DC });
+            paths.push({ pts: [[0.162, -0.074], [0.162, -0.046], [0.210, -0.046], [0.210, -0.074]], color: COLOR_DC });
           }
-          if (j('J29')) paths.push({ pts: [[0.208, -0.074], [0.214, -0.074], [0.214, 0.058]], color: COLOR_DC });
-          if (j('J30')) paths.push({ pts: [[0.208, -0.074], [0.240, -0.074], [0.240, 0.058]], color: COLOR_DC });
-          if (j('J31')) paths.push({ pts: [[0.208, -0.074], [0.266, -0.074], [0.266, 0.058]], color: COLOR_DC });
+          if (j('J29')) paths.push({ pts: [[0.210, -0.074], [0.210, 0.058]], color: COLOR_DC });
+          if (j('J30')) paths.push({ pts: [[0.210, -0.074], [0.238, -0.074], [0.238, 0.058]], color: COLOR_DC });
+          if (j('J31')) paths.push({ pts: [[0.210, -0.074], [0.266, -0.074], [0.266, 0.058]], color: COLOR_DC });
 
           if (j('J20')) {
-            paths.push({ pts: [[maxRx, 0.058], [0.130, 0.058], [0.130, 0.014], [0.050, 0.014]], color: COLOR_GND });
+            paths.push({ pts: [[maxRx, 0.058], [0.130, 0.058], [0.130, 0.014], [0.066, 0.014]], color: COLOR_GND });
           }
           if (j('J15')) {
             paths.push({ pts: [[maxRx, 0.058], [-0.014, 0.058], [-0.014, -0.024]], color: COLOR_GND });

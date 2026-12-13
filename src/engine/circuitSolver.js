@@ -137,10 +137,11 @@ export function buildMeterStatus({ id, base, label, signedVal, unit, customCalib
   };
 }
 
-function simulateRectifier({ vpp = 20, fullWave = false, capUf = 0, rLoad = 1000, secDiv = 0.005 }) {
+function simulateRectifier({ vpp = 20, fullWave = false, capUf = 0, rLoad = 1000, secDiv = 0.005, inverted = false }) {
   const freq = 50;
   const T = 1 / freq;
   const Em = vpp / 2;
+  const signE = inverted ? -1 : 1;
   const vd = fullWave ? 1.4 : 0.7;
   const sMax = Math.max(0, Em - vd);
   const duration = Math.max(0.001, secDiv * 10);
@@ -181,7 +182,7 @@ function simulateRectifier({ vpp = 20, fullWave = false, capUf = 0, rLoad = 1000
 
   for (let i = 0; i < N; i++) {
     const t = i * dt;
-    const e = Em * Math.sin(2 * Math.PI * freq * t);
+    const e = signE * Em * Math.sin(2 * Math.PI * freq * t);
     const rect = fullWave ? Math.max(0, Math.abs(e) - vd) : Math.max(0, e - vd);
     vc = tau > 0 ? Math.max(rect, vc * Math.exp(-dt / tau)) : rect;
     if (ch1) ch1.push(e);
@@ -388,9 +389,9 @@ export function solveMontageCircuit({
     const j27Closed = Boolean(jumpers['module_mcm3:J27']);
     const capUf =
       (jumpers['module_mcm3:C1'] && j27Closed ? 10 : 0) +
-      (jumpers['module_mcm3:C2'] ? 47 : 0) +
+      (jumpers['module_mcm3:C2'] ? 10 : 0) +
       (jumpers['module_mcm3:C3'] && j27Closed ? 100 : 0) +
-      (jumpers['module_mcm3:C4'] ? 220 : 0) +
+      (jumpers['module_mcm3:C4'] ? 100 : 0) +
       (jumpers['module_mcm3:C5'] ? 470 : 0);
     const gLoad =
       (jumpers['module_mcm3:J29'] ? 1 / 1000 : 0) +
@@ -398,11 +399,21 @@ export function solveMontageCircuit({
       (jumpers['module_mcm3:J31'] ? 1 / 2200 : 0);
     const rLoad = gLoad > 0 ? 1 / gLoad : 1000;
     const effectiveSecDiv = secDiv || 0.005;
-    const rect = simulateRectifier({ vpp: sourceVoltage, fullWave, capUf, rLoad, secDiv: effectiveSecDiv });
-    oscilloscopeData =
-      fullWave && validation?.graetzUsesCh1Only
-        ? { active, ...rect, ch1: rect.ch2, ch2: null, ch1DcOffset: rect.ch2DcOffset, ch2DcOffset: 0 }
-        : { active, ...rect };
+    const rect = simulateRectifier({
+      vpp: sourceVoltage,
+      fullWave,
+      capUf,
+      rLoad,
+      secDiv: effectiveSecDiv,
+      inverted: Boolean(validation?.gbfInverted),
+    });
+    if (fullWave && validation?.graetzUsesCh1Only) {
+      oscilloscopeData = { active, ...rect, ch1: rect.ch2, ch2: null, ch1DcOffset: rect.ch2DcOffset, ch2DcOffset: 0 };
+    } else if (!fullWave && validation?.monoChannelsSwapped) {
+      oscilloscopeData = { active, ...rect, ch1: rect.ch2, ch2: rect.ch1, ch1DcOffset: rect.ch2DcOffset, ch2DcOffset: rect.ch1DcOffset };
+    } else {
+      oscilloscopeData = { active, ...rect };
+    }
     if (active) {
       summary.push(
         { label: 'Smax (crête)', value: `${rect.sMax} V` },
@@ -413,7 +424,17 @@ export function solveMontageCircuit({
     }
   } else if (montage.id === 'tp2_zener_xy') {
     const zener = simulateZenerXY({ vpp: sourceVoltage, r1: 2200, vz: 6.2, vf: 0.7, ch2Invert, secDiv: secDiv || 0.005 });
-    oscilloscopeData = { active, ...zener };
+    if (validation?.zenerChannelsSwapped) {
+      oscilloscopeData = {
+        active,
+        ...zener,
+        ch1: zener.ch2,
+        ch2: zener.ch1,
+        xyPoints: (zener.xyPoints || []).map((pt) => ({ x: pt.y, y: pt.x })),
+      };
+    } else {
+      oscilloscopeData = { active, ...zener };
+    }
     if (active) {
       summary.push(
         { label: 'Tension Zener VZ', value: `${zener.vz.toFixed(1)} V` },

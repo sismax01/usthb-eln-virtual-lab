@@ -232,6 +232,7 @@ export const MONTAGES_LIST = [
       ...(v === 'C1' || v === 'C3' ? ['module_mcm3:J27'] : []),
     ],
     getForbiddenJumpers: (v) => [
+      ...['J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J7', 'J8', 'J9', 'J10', 'J11', 'J12', 'J13'].map((j) => `module_mcm3:${j}`),
       'module_mcm3:J15',
       'module_mcm3:J16',
       'module_mcm3:J17',
@@ -298,6 +299,7 @@ export const MONTAGES_LIST = [
       ...(v === 'C1' || v === 'C3' ? ['module_mcm3:J27'] : []),
     ],
     getForbiddenJumpers: (v) => [
+      ...['J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J7', 'J8', 'J9', 'J10', 'J11', 'J12', 'J13'].map((j) => `module_mcm3:${j}`),
       'module_mcm3:J18',
       'module_mcm3:J19',
       'module_mcm3:J20',
@@ -358,6 +360,7 @@ export const MONTAGES_LIST = [
       'module_mcm3:J10',
       'module_mcm3:J11',
       'module_mcm3:J13',
+      ...['J14', 'J15', 'J16', 'J17', 'J18', 'J19', 'J20', 'J24', 'J27', 'J28', 'J29', 'J30', 'J31', 'C1', 'C2', 'C3', 'C4', 'C5'].map((j) => `module_mcm3:${j}`),
     ],
     getInstruments: () => ['gbf_gfg8015g', 'module_mcm3', 'oscillo_caltek'],
     getDefaultPositions: () => ({
