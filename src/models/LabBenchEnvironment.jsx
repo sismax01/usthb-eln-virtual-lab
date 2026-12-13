@@ -6,8 +6,11 @@ const NO_RAYCAST = () => null;
 import { getBenchNumberTexture } from './dialTextures.js';
 
 
+const CAT_TEX_CACHE = {};
+
 function createCatStickerTexture(kind) {
   if (typeof document === 'undefined') return null;
+  if (CAT_TEX_CACHE[kind]) return CAT_TEX_CACHE[kind];
   const W = 512;
   const H = 580;
   const canvas = document.createElement('canvas');
@@ -264,6 +267,8 @@ function createCatStickerTexture(kind) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  CAT_TEX_CACHE[kind] = tex;
   return tex;
 }
 
@@ -275,13 +280,7 @@ function LabBenchEnvironment({ breakerTripped = false }) {
   const catSleepyTex = useMemo(() => createCatStickerTexture('sleepy'), []);
   const [bannerTex, setBannerTex] = useState(null);
 
-  useEffect(() => {
-    return () => {
-      if (catOrangeTex) catOrangeTex.dispose();
-      if (catBlackTex) catBlackTex.dispose();
-      if (catSleepyTex) catSleepyTex.dispose();
-    };
-  }, [catOrangeTex, catBlackTex, catSleepyTex]);
+
 
   useEffect(() => {
     let active = true;
@@ -345,23 +344,23 @@ function LabBenchEnvironment({ breakerTripped = false }) {
         <meshLambertMaterial color="#f1f3f2" />
       </mesh>
 
-      {/* Cute Polaroid Cat Stickers resting on open corners of the lab bench */}
+      {/* Cute Polaroid Cat Stickers resting cleanly on open spots of the lab bench */}
       {catOrangeTex && (
-        <mesh position={[-0.75, 0.0008, 0.30]} rotation={[-Math.PI / 2, 0, 0.16]} raycast={NO_RAYCAST}>
-          <planeGeometry args={[0.135, 0.153]} />
-          <meshBasicMaterial map={catOrangeTex} transparent toneMapped={false} />
+        <mesh position={[-0.66, 0.003, 0.25]} rotation={[-Math.PI / 2, 0, 0.14]} raycast={NO_RAYCAST}>
+          <planeGeometry args={[0.175, 0.198]} />
+          <meshBasicMaterial map={catOrangeTex} toneMapped={false} />
         </mesh>
       )}
       {catBlackTex && (
-        <mesh position={[0.75, 0.0008, 0.30]} rotation={[-Math.PI / 2, 0, -0.18]} raycast={NO_RAYCAST}>
-          <planeGeometry args={[0.135, 0.153]} />
-          <meshBasicMaterial map={catBlackTex} transparent toneMapped={false} />
+        <mesh position={[0.64, 0.003, 0.25]} rotation={[-Math.PI / 2, 0, -0.16]} raycast={NO_RAYCAST}>
+          <planeGeometry args={[0.175, 0.198]} />
+          <meshBasicMaterial map={catBlackTex} toneMapped={false} />
         </mesh>
       )}
       {catSleepyTex && (
-        <mesh position={[0.78, 0.0008, -0.22]} rotation={[-Math.PI / 2, 0, 0.12]} raycast={NO_RAYCAST}>
-          <planeGeometry args={[0.125, 0.142]} />
-          <meshBasicMaterial map={catSleepyTex} transparent toneMapped={false} />
+        <mesh position={[-0.14, 0.003, -0.20]} rotation={[-Math.PI / 2, 0, 0.08]} raycast={NO_RAYCAST}>
+          <planeGeometry args={[0.165, 0.186]} />
+          <meshBasicMaterial map={catSleepyTex} toneMapped={false} />
         </mesh>
       )}
 
