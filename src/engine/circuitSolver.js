@@ -172,7 +172,7 @@ function simulateRectifier({ vpp = 20, fullWave = false, capUf = 0, rLoad = 1000
   const dtMetric = T / M;
   for (let k = 0; k < M; k++) {
     const t = k * dtMetric;
-    const e = Em * Math.sin(2 * Math.PI * freq * t);
+    const e = signE * Em * Math.sin(2 * Math.PI * freq * t);
     const rect = fullWave ? Math.max(0, Math.abs(e) - vd) : Math.max(0, e - vd);
     vcMetric = tau > 0 ? Math.max(rect, vcMetric * Math.exp(-dtMetric / tau)) : rect;
     cycleSum += vcMetric;

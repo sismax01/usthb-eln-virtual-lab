@@ -278,7 +278,7 @@ export default function VerificationOverlay({
               </div>
             )}
 
-            {(!powerOn || (montage?.usesOscilloscope && onOpenScope)) && (
+            {(!powerOn || (usesScope && onOpenScope)) && (
               <div className="flex flex-wrap justify-end gap-2">
                 {!powerOn && (
                   <button
@@ -293,10 +293,11 @@ export default function VerificationOverlay({
                     Mettre sous tension ({shownV} {unit})
                   </button>
                 )}
-                {montage?.usesOscilloscope && onOpenScope && (
+                {usesScope && onOpenScope && (
                   <button
                     type="button"
                     onClick={() => {
+                      if (!powerOn) onTurnPowerOn();
                       onOpenScope();
                       onDismiss();
                     }}

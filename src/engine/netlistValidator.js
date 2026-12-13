@@ -56,6 +56,7 @@ function getInternalEquivalences(montageId, jumpers = {}) {
         ['module_mcm1:46', 'module_mcm1:49'],
       ];
       if (jumpers['module_mcm1:J32']) list.push(['module_mcm1:44', 'module_mcm1:45']);
+    if (jumpers['module_mcm1:J36']) list.push(['module_mcm1:49', 'module_mcm1:50']);
       return list;
     }
     case 'tp2_mono_alternance': {
@@ -672,6 +673,7 @@ export function validateMontage({
     ],
   };
   for (const [a, b, label] of loadParallelChecks[montage.id] || []) {
+    if (montage.id === 'tp1_loi_ohm' && a === 'module_mcm1:54' && b === 'module_mcm1:55' && uf.connected('module_mcm1:52', 'module_mcm1:55')) continue;
     if (!uf.connected(a, b) && lowZ.connected(a, b)) {
       addError(
         `AMMETER_LOAD_${a}_${b}`,
@@ -840,13 +842,14 @@ export function validateMontage({
       return forbiddenC2Terms.has(f) || forbiddenC2Terms.has(t);
     });
     if (stray.length > 0) {
+      for (const sw of stray) culpritSet.add(sw.id);
       addError(
         'MCM1_UNUSED_CIRCUIT2_WIRE',
         'Câble branché sur le bloc Circuits II (inutilisé)',
         'Ce montage utilise uniquement le bloc Circuits III (bornes 51–55). Retirez tout câble branché sur les bornes 41–50.',
         null,
         null,
-        stray.map((w) => w.id)
+        false
       );
     }
   } else if (montage.id === 'tp1_superposition') {
@@ -857,13 +860,14 @@ export function validateMontage({
       return forbiddenC3Terms.has(f) || forbiddenC3Terms.has(t);
     });
     if (stray.length > 0) {
+      for (const sw of stray) culpritSet.add(sw.id);
       addError(
         'MCM1_UNUSED_CIRCUIT3_WIRE',
         'Câble branché sur le bloc Circuits III (inutilisé)',
         'Le montage Superposition utilise uniquement le bloc Circuits II (bornes 41–50). Retirez tout câble sur 51–54.',
         null,
         null,
-        stray.map((w) => w.id)
+        false
       );
     }
   }

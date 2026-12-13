@@ -494,7 +494,7 @@ export default function App() {
       setHighlightedJumper(null);
       if (!forceFromUI) setVerificationResult(null);
     },
-    [interactionMode, jumpers, montage.id, practiceMode]
+    [interactionMode, jumpers, montage.id, practiceMode, variant]
   );
 
   const handleToggleSandboxJumper = useCallback(
@@ -809,6 +809,7 @@ export default function App() {
       needles[id] = 0;
     }
     return {
+      active: true,
       breakerTripped: false,
       needles,
       overloads: {},

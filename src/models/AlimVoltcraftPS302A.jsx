@@ -143,20 +143,20 @@ function createVoltcraftPanelTexture() {
 
   // Lower header bars: VOLT | AMPERE | OUTPUT
   ctx.fillStyle = '#5a92b8';
-  ctx.fillRect(24, 280, 280, 32);
-  ctx.fillRect(314, 280, 105, 32);
-  ctx.fillRect(429, 280, 315, 32);
+  ctx.fillRect(24, 272, 280, 30);
+  ctx.fillRect(314, 272, 105, 30);
+  ctx.fillRect(429, 272, 315, 30);
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 20px Inter, Arial, sans-serif';
-  ctx.fillText('VOLT', 135, 303);
-  ctx.fillText('AMPERE', 328, 303);
-  ctx.fillText('OUTPUT', 556, 303);
+  ctx.fillText('VOLT', 135, 294);
+  ctx.fillText('AMPERE', 328, 294);
+  ctx.fillText('OUTPUT', 556, 294);
 
   // COARSE / FINE labels above knobs & polarity markings above sockets
   ctx.fillStyle = '#3b7ea1';
   ctx.font = 'bold 16px Inter, Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('COARSE', 102, 319);
+  ctx.fillText('COARSE', 102, 320);
   ctx.fillText('FINE', 226, 319);
   ctx.fillText('LIMIT', 366, 319);
   ctx.fillText('0-30V / 2A', 586, 319);

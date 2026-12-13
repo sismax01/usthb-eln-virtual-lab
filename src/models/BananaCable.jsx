@@ -425,7 +425,7 @@ function BananaCable({
       toInstId,
     });
     const baseRadius = isDin ? 0.0054 : 0.0040;
-    const radius = isCulprit ? 0.0054 : isWarning ? 0.0048 : isLit ? Math.max(baseRadius, 0.0046) : baseRadius;
+    const radius = isCulprit ? 0.0054 : isWarning ? 0.0048 : baseRadius;
     const geo = new THREE.TubeGeometry(curve, 36, radius, 8, false);
     return { geometry: geo, midPoint: mp };
   }, [
@@ -444,7 +444,6 @@ function BananaCable({
     toInstId,
     isCulprit,
     isWarning,
-    isLit,
   ]);
 
   useEffect(() => {

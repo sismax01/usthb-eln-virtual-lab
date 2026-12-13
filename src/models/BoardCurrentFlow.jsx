@@ -345,7 +345,7 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
       // Statique EC: +EB -> RV -> RB -> B -> E (yellow IB), +EC -> RC1 (500Ω, x=0.062) -> C -> E (green IC)
       paths.push({ pts: [[-0.148, -0.104], [-0.148, -0.040]], color: COLOR_FEED, speed: 0.65, scale: 0.88 });
       paths.push({ pts: [[-0.054, 0.012], [0.008, 0.012], [0.036, 0.012]], color: COLOR_FEED, speed: 0.65, scale: 0.88 });
-      paths.push({ pts: [[0.184, -0.104], [0.062, -0.104], [0.062, -0.046]], color: COLOR_DC, speed: 1.35, scale: 1.15 });
+      paths.push({ pts: [[0.018, -0.104], [0.062, -0.104], [0.062, -0.046]], color: COLOR_DC, speed: 1.35, scale: 1.15 });
       paths.push({ pts: [[0.046, -0.012], [0.042, 0.012], [0.046, 0.038]], color: COLOR_DC, speed: 1.35, scale: 1.15 });
       paths.push({ pts: [[0.046, 0.038], [0.046, 0.114], [0.184, 0.114]], color: COLOR_GND, speed: 1.1 });
     }

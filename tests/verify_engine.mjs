@@ -953,4 +953,45 @@ test('TP3 Deep Audit: AC-only Statique guard, S4_0V, Voltcraft earth, CE_TOP->GN
   assert.ok(!vS5Short.errors.some((e) => e.code === 'TP3_PS1_S5_REVERSED'), 'Direct S5 short must not fire false TP3_PS1_S5_REVERSED');
 });
 
+// 23. Final Pre-Release Polish Regression Suite (J36=49-50, MCM1 culpritWireIds, 52-55 cascade, gbfInverted metric parity)
+test('Final Polish: TP1 J36 node-50 bypass, MCM1 unused-block culprits, 52-55 cascade isolation, gbfInverted metric parity', () => {
+  const ohm = MONTAGES_BY_ID.tp1_loi_ohm;
+  const sup = MONTAGES_BY_ID.tp1_superposition;
+  const mono = MONTAGES_BY_ID.tp2_mono_alternance;
+  const ohmJ = Object.fromEntries(ohm.getRequiredJumpers('default').map((k) => [k, true]));
+  const supJ = Object.fromEntries(sup.getRequiredJumpers('default').map((k) => [k, true]));
+  const monoJ = Object.fromEntries(mono.getRequiredJumpers('C1').map((k) => [k, true]));
+
+  // J36 -> 49 === 50 catches 45<->50 ammeter bypass
+  const vSup50 = validateMontage({
+    montage: sup,
+    wires: [...sup.getAutoWires('default'), { id: 'bad-50', from: 'module_mcm1:45', to: 'module_mcm1:50', color: '#ef4444' }],
+    jumpers: supJ,
+  });
+  assert.equal(vSup50.status, 'danger', 'Superposition 45<->50 bypass with J36 closed must be danger');
+
+  // MCM1_UNUSED_CIRCUIT2_WIRE populates culpritWireIds
+  const vUnused2 = validateMontage({
+    montage: ohm,
+    wires: [...ohm.getAutoWires('default'), { id: 'stray-c2', from: 'module_mcm1:45', to: 'module_mcm1:46', color: '#3b82f6' }],
+    jumpers: ohmJ,
+  });
+  assert.equal(vUnused2.status, 'danger');
+  assert.ok(vUnused2.culpritWireIds.includes('stray-c2'), 'MCM1_UNUSED_CIRCUIT2_WIRE must include stray-c2 in culpritWireIds');
+
+  // TP1 Loi d'Ohm 52<->55 short must NOT blame innocent ammeter auto-wires
+  const vShort52 = validateMontage({
+    montage: ohm,
+    wires: [...ohm.getAutoWires('default'), { id: 'evil-52-55', from: 'module_mcm1:52', to: 'module_mcm1:55', color: '#ef4444' }],
+    jumpers: ohmJ,
+  });
+  assert.equal(vShort52.status, 'danger');
+  assert.deepEqual(vShort52.culpritWireIds, ['evil-52-55'], 'Only evil-52-55 should be blamed on 52<->55 short');
+
+  // gbfInverted 1-cycle metrics match normal polarity on Mono C1
+  const sNorm = solveMontageCircuit({ montage: mono, variant: 'C1', validation: { status: 'valid', meterPolarities: {}, gbfInverted: false }, jumpers: monoJ, sourceVoltage: 20, powerOn: true });
+  const sInv = solveMontageCircuit({ montage: mono, variant: 'C1', validation: { status: 'valid', meterPolarities: {}, gbfInverted: true }, jumpers: monoJ, sourceVoltage: 20, powerOn: true });
+  assert.ok(Math.abs(sNorm.oscilloscopeData.deltaV - sInv.oscilloscopeData.deltaV) < 0.05, 'Inverted GBF Mono C1 deltaV must match normal polarity');
+});
+
 console.log(`\nALL ${passed} ENGINE TESTS PASSED!`);
