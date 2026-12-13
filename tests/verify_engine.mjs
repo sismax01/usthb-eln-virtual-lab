@@ -549,4 +549,109 @@ test('v12 TP3 PDF Fidelity + False Positive / False Negative Fixes', () => {
   assert.equal(validateMontage({ montage: th, wires: th51Load, jumpers: thJ, theveninOpenCircuit: true }).status, 'danger');
 });
 
+
+test('ELN v13 TP3 Audit: 4 FPs, 12 FNs, smooth monotonic VCE knee up to 10V & asymmetric clipping', () => {
+  const stat = MONTAGES_BY_ID.tp3_statique_ec;
+  const amp = MONTAGES_BY_ID.tp3_amplificateur_ec;
+  const statBase = stat.getAutoWires('default');
+  const ampBase = amp.getAutoWires('avec_CE');
+
+  // FP-1: Swapped scope CH1 <-> CH2 on tp3_amplificateur_ec must be valid & swap ch1/ch2
+  const ampSwapScope = ampBase.map((w) => {
+    if (w.to === 'oscillo_caltek:CH1') return { ...w, to: 'oscillo_caltek:CH2' };
+    if (w.to === 'oscillo_caltek:CH2') return { ...w, to: 'oscillo_caltek:CH1' };
+    return w;
+  });
+  const vFp1 = validateMontage({ montage: amp, variant: 'avec_CE', wires: ampSwapScope, jumpers: {} });
+  assert.equal(vFp1.status, 'valid', 'FP-1: swapped scope CH1/CH2 must be valid');
+  assert.equal(vFp1.scopeChannelsSwapped, true);
+  const sFp1 = solveMontageCircuit({ montage: amp, variant: 'avec_CE', validation: vFp1, sourceVoltage: 12, gbfAmplitudeMv: 20, powerOn: true });
+  assert.ok(Math.max(...sFp1.oscilloscopeData.ch1.map(Math.abs)) > 1.0, 'Swapped CH1 must carry amplified Vs');
+  assert.ok(Math.max(...sFp1.oscilloscopeData.ch2.map(Math.abs)) < 0.05, 'Swapped CH2 must carry Ve');
+
+  // FP-2: Swapped DC voltmeters (GANZ on VBE, PHYWE V on VCE) on tp3_statique_ec
+  const statSwapVm = statBase.map((w) => {
+    if (w.id === 'auto-5') return { ...w, to: 'voltmeter:V' };
+    if (w.id === 'auto-6') return { ...w, to: 'voltmeter:COM' };
+    if (w.id === 'auto-11') return { ...w, to: 'multimeter_phywe_v:POS' };
+    if (w.id === 'auto-12') return { ...w, to: 'multimeter_phywe_v:COM' };
+    return w;
+  });
+  const vFp2 = validateMontage({ montage: stat, wires: statSwapVm, jumpers: {} });
+  assert.equal(vFp2.status, 'valid', 'FP-2: swapped voltmeters on TP3 statique must be valid');
+  const sFp2 = solveMontageCircuit({ montage: stat, validation: vFp2, sourceVoltage: 10, baseCurrentUa: 30, powerOn: true });
+  const rPhyweV = sFp2.readings.find((r) => r.id === 'multimeter_phywe_v');
+  const rGanzV = sFp2.readings.find((r) => r.id === 'voltmeter');
+  assert.ok(rPhyweV && rPhyweV.value > 5, 'Swapped PHYWE V must read VCE');
+  assert.ok(rGanzV && rGanzV.value < 1, 'Swapped GANZ PDV must read VBE');
+
+  // FP-3: Low-side IC ammeter on Voltcraft return
+  const statLowIc = [
+    ...statBase.filter((w) => !['auto-8', 'auto-9', 'auto-10'].includes(w.id)),
+    { id: 'li1', from: 'platine_transistor:RC1_OUT', to: 'platine_transistor:C', color: '#ef4444' },
+    { id: 'li2', from: 'platine_transistor:GND', to: 'multimeter_phywe_a:POS', color: '#ef4444' },
+    { id: 'li3', from: 'multimeter_phywe_a:COM', to: 'alim_voltcraft:NEG', color: '#18181b' },
+  ];
+  assert.equal(validateMontage({ montage: stat, wires: statLowIc, jumpers: {} }).status, 'valid', 'FP-3: low-side IC ammeter must be valid');
+
+  // FP-4: Low-side IB galvanometer on PS1 S5 return
+  const statLowIb = [
+    ...statBase.filter((w) => !['auto-2', 'auto-3', 'auto-4'].includes(w.id)),
+    { id: 'lb1', from: 'platine_transistor:RV_OUT', to: 'platine_transistor:RB_IN', color: '#3b82f6' },
+    { id: 'lb2', from: 'platine_transistor:GND', to: 'galvano_jinling:UA150', color: '#ef4444' },
+    { id: 'lb3', from: 'galvano_jinling:COM', to: 'alim_ps1_psu:S5_NEG', color: '#18181b' },
+  ];
+  assert.equal(validateMontage({ montage: stat, wires: statLowIb, jumpers: {} }).status, 'valid', 'FP-4: low-side IB galvano must be valid');
+
+  // FN-1..FN-7: tp3_statique_ec forbidden shorts must all return danger
+  for (const [label, a, b] of [
+    ['FN-1 S5+->B', 'alim_ps1_psu:S5_POS', 'platine_transistor:B'],
+    ['FN-2 VCC->B', 'platine_transistor:VCC', 'platine_transistor:B'],
+    ['FN-3 RV_TOP->RV_OUT', 'platine_transistor:RV_TOP', 'platine_transistor:RV_OUT'],
+    ['FN-4 S5+->C', 'alim_ps1_psu:S5_POS', 'platine_transistor:C'],
+    ['FN-5 RC1_OUT->B', 'platine_transistor:RC1_OUT', 'platine_transistor:B'],
+    ['FN-6 RV_OUT->GND', 'platine_transistor:RV_OUT', 'platine_transistor:GND'],
+    ['FN-7 C1_IN->B', 'platine_transistor:C1_IN', 'platine_transistor:B'],
+  ]) {
+    const v = validateMontage({ montage: stat, wires: [...statBase, { id: 'bad', from: a, to: b, color: '#ef4444' }], jumpers: {} });
+    assert.equal(v.status, 'danger', `${label} must be danger`);
+  }
+
+  // FN-8..FN-12: tp3_amplificateur_ec forbidden shorts & static terminals must all return danger
+  for (const [label, a, b] of [
+    ['FN-8 VS_OUT->VCC', 'platine_transistor:VS_OUT', 'platine_transistor:VCC'],
+    ['FN-9 RB_IN->C', 'platine_transistor:RB_IN', 'platine_transistor:C'],
+    ['FN-10 RV_OUT->C', 'platine_transistor:RV_OUT', 'platine_transistor:C'],
+    ['FN-11 Voltcraft GND->VCC', 'alim_voltcraft:GND', 'platine_transistor:VCC'],
+  ]) {
+    const v = validateMontage({ montage: amp, variant: 'avec_CE', wires: [...ampBase, { id: 'bad', from: a, to: b, color: '#ef4444' }], jumpers: {} });
+    assert.equal(v.status, 'danger', `${label} must be danger`);
+  }
+  const ampGbfSwap = ampBase.map((w) => {
+    if (w.from === 'gbf_gfg8015g:OUT_SIG') return { ...w, to: 'platine_transistor:GND' };
+    if (w.from === 'gbf_gfg8015g:OUT_GND') return { ...w, to: 'platine_transistor:C1_IN' };
+    return w;
+  });
+  assert.equal(validateMontage({ montage: amp, variant: 'avec_CE', wires: ampGbfSwap, jumpers: {} }).status, 'danger', 'FN-12: swapped GBF leads must be danger');
+
+  // PDF-1: Smooth monotonic VCE knee and VCE >= 10V reachable at IB = 60 uA within maxVoltage=20V
+  const vStatOk = validateMontage({ montage: stat, wires: statBase, jumpers: {} });
+  let prevVce = -1;
+  for (const ec of [0, 0.2, 0.5, 1.0, 2.0, 5.0, 10.0, 15.0, 18.0]) {
+    const s = solveMontageCircuit({ montage: stat, validation: vStatOk, sourceVoltage: ec, baseCurrentUa: 60, powerOn: true });
+    const vceVal = s.readings.find((r) => r.id === 'voltmeter')?.value;
+    assert.ok(vceVal >= prevVce - 1e-9, `VCE must be monotonic at Ec=${ec}`);
+    prevVce = vceVal;
+  }
+  assert.ok(prevVce >= 10.0, 'VCE must reach >= 10V at IB=60uA within Ec <= 18V');
+
+  // PDF-2: Asymmetric cutoff vs saturation clipping at Vcc=9V (cutoff < saturation)
+  const vAmpOk = validateMontage({ montage: amp, variant: 'avec_CE', wires: ampBase, jumpers: {} });
+  const sClip9 = solveMontageCircuit({ montage: amp, variant: 'avec_CE', validation: vAmpOk, sourceVoltage: 9, gbfAmplitudeMv: 40, powerOn: true });
+  const maxPos9 = Math.max(...sClip9.oscilloscopeData.ch2);
+  const maxNeg9 = Math.abs(Math.min(...sClip9.oscilloscopeData.ch2));
+  assert.ok(sClip9.oscilloscopeData.clippedPos && !sClip9.oscilloscopeData.clippedNeg, 'At Vcc=9V, Ve=25mV, positive cutoff must clip before negative saturation');
+  assert.ok(maxNeg9 - maxPos9 > 1.0, `Expected asymmetric clipping at 9V (pos=${maxPos9.toFixed(2)}V, neg=${maxNeg9.toFixed(2)}V)`);
+});
+
 console.log(`\nALL ${passed} ENGINE TESTS PASSED!`);

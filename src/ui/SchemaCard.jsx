@@ -150,6 +150,12 @@ export default function SchemaCard({ montage, variant = 'default', practiceMode 
           </div>
         )}
 
+        {montage?.id === 'tp3_amplificateur_ec' && variant === 'sans_CE' && showingSolution && (
+          <div className="px-2 py-1 rounded-lg bg-amber-950/70 border border-amber-500/45 text-[10px] font-semibold text-amber-200">
+            Variante sans CE : ne PAS câbler le pont orange <span className="font-mono text-white">RE → CE+</span>.
+          </div>
+        )}
+
         <button
           type="button"
           onClick={() => setLightboxOpen(true)}

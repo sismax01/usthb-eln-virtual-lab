@@ -186,7 +186,7 @@ export default function App() {
   const [decadeR4, setDecadeR4] = useState(2);
   const [decadeR3, setDecadeR3] = useState(8);
   const [theveninOpenCircuit, setTheveninOpenCircuit] = useState(false);
-  const [baseCurrentUa, setBaseCurrentUa] = useState(45);
+  const [baseCurrentUa, setBaseCurrentUa] = useState(30);
   const [gbfAmplitudeMv, setGbfAmplitudeMv] = useState(20);
   const [showColorCodeModal, setShowColorCodeModal] = useState(false);
   const [ch2Invert, setCh2Invert] = useState(false);

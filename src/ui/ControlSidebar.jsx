@@ -184,7 +184,7 @@ export default function ControlSidebar({
             type="range"
             min={0}
             max={montage?.maxVoltage || 24}
-            step={0.5}
+            step={montage?.voltageStep || 0.5}
             value={sourceVoltage}
             onChange={(e) => onChangeSourceVoltage(Number(e.target.value))}
             className="w-full accent-emerald-400 cursor-pointer"
@@ -267,7 +267,7 @@ export default function ControlSidebar({
               <input
                 type="range"
                 min={0}
-                max={120}
+                max={175}
                 step={5}
                 value={baseCurrentUa}
                 onChange={(e) => onChangeBaseCurrentUa(Number(e.target.value))}

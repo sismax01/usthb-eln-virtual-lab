@@ -270,7 +270,7 @@ export function solveMontageCircuit({
   decadeR4 = 2,
   decadeR3 = 8,
   theveninOpenCircuit = false,
-  baseCurrentUa = 45,
+  baseCurrentUa = 30,
   gbfAmplitudeMv = 20,
   ch2Invert = true,
   secDiv = null,
@@ -432,27 +432,34 @@ export function solveMontageCircuit({
     const Va = 100;
 
     const vbe = Ib_uA > 0 ? 0.598 * (1 - Math.exp(-Ib_uA / 0.8)) + 0.026 * Math.log(1 + Ib_uA / 2) : 0;
-    const icActiveMa = (beta * Ib_uA) / 1000;
-    const icSatMaxMa = Math.max(0, ((Ec - 0.15) / Rc1) * 1000);
+    const icActiveA = (beta * Ib_uA) * 1e-6;
     let icMa = 0;
     let vce = Ec;
 
-    if (Ib_uA < 0.2 || Ec < 0.1) {
+    if (Ib_uA < 0.2 || Ec <= 0.001) {
       icMa = 0;
       vce = Ec;
-    } else if (icActiveMa >= icSatMaxMa) {
-      icMa = icSatMaxMa * (1 - Math.exp(-Ec / 0.18));
-      vce = Math.max(0.05, Ec - (icMa / 1000) * Rc1);
     } else {
-      const vceApprox = Math.max(0.2, Ec - (icActiveMa / 1000) * Rc1);
-      icMa = Math.min(icSatMaxMa, icActiveMa * (1 + vceApprox / Va));
-      vce = Math.max(0.15, Ec - (icMa / 1000) * Rc1);
+      // Smooth monotonic Ebers-Moll knee + Early effect load-line bisection:
+      // VCE + Rc1 * [icActive * tanh(VCE / Vknee) * (1 + VCE / Va)] = Ec
+      const vKnee = 0.14;
+      let lo = 0;
+      let hi = Ec;
+      for (let iter = 0; iter < 28; iter++) {
+        const mid = 0.5 * (lo + hi);
+        const icMid = icActiveA * Math.tanh(mid / vKnee) * (1 + mid / Va);
+        if (mid + Rc1 * icMid < Ec) lo = mid;
+        else hi = mid;
+      }
+      vce = 0.5 * (lo + hi);
+      icMa = ((Ec - vce) / Rc1) * 1000;
     }
 
+    const vmSwapped = Boolean(validation?.tp3VoltmetersSwapped);
     pushMeter('galvano_jinling', 'galvano_jinling', 'Galvano (IB)', Ib_uA, 'µA', true);
-    pushMeter('multimeter_phywe_v', 'multimeter_phywe_v', 'PHYWE V (VBE)', vbe, 'V');
+    pushMeter('multimeter_phywe_v', 'multimeter_phywe_v', vmSwapped ? 'PHYWE V (VCE)' : 'PHYWE V (VBE)', vmSwapped ? vce : vbe, 'V');
     pushMeter('multimeter_phywe_a', 'multimeter_phywe_a', 'PHYWE mA (IC)', icMa, 'mA');
-    pushMeter('voltmeter', 'voltmeter', 'GANZ PDV (VCE)', vce, 'V');
+    pushMeter('voltmeter', 'voltmeter', vmSwapped ? 'GANZ PDV (VBE)' : 'GANZ PDV (VCE)', vmSwapped ? vbe : vce, 'V');
 
     if (active) {
       const regime = Ib_uA < 0.2 || Ec < 0.1 ? 'Bloqué' : vce < 0.4 ? 'Saturé' : 'Linéaire actif';
@@ -494,38 +501,59 @@ export function solveMontageCircuit({
     const zsOhm = Rc;
 
     const vePeak = gbfAmplitudeMv / 1000;
-    const maxSwing = isBiased ? Math.max(0, Math.min(Vce0 - 0.2, Ic0 * rcParRl)) : 0;
+    // Asymmetric AC load-line clipping (tp3.pdf Fig. 5.2-5.3):
+    // Positive swing clips at cutoff (+Ic0 * (RC || RL)); negative swing clips at saturation (-(Vce0 - 0.2), scaled when RE unbypassed).
+    const maxPosSwing = isBiased ? Math.max(0, Ic0 * rcParRl) : 0;
+    const satScale = hasCe ? 1 : rcParRl / (rcParRl + Re);
+    const maxNegSwing = isBiased ? Math.max(0, (Vce0 - 0.2) * satScale) : 0;
     const effectiveSecDiv = secDiv || 0.0002;
     const freq = 1000;
     const duration = Math.max(0.0001, effectiveSecDiv * 10);
     const N = Math.min(1800, Math.max(200, Math.ceil(duration * freq * 32)));
-    const ch1 = [];
-    const ch2 = [];
+    const veArr = [];
+    const vsArr = [];
     for (let i = 0; i < N; i++) {
       const t = (i / (N - 1)) * duration;
       const theta = 2 * Math.PI * freq * t;
       const ve = vePeak * Math.sin(theta);
-      const vs = isBiased ? Math.max(-maxSwing, Math.min(maxSwing, av * ve)) : 0;
-      ch1.push(ve);
-      ch2.push(vs);
+      const vs = isBiased ? Math.max(-maxNegSwing, Math.min(maxPosSwing, av * ve)) : 0;
+      veArr.push(ve);
+      vsArr.push(vs);
     }
-    const clipped = isBiased && Math.abs(av * vePeak) > maxSwing;
+    const idealPeak = Math.abs(av * vePeak);
+    const clippedPos = isBiased && idealPeak > maxPosSwing;
+    const clippedNeg = isBiased && idealPeak > maxNegSwing;
+    const clipped = clippedPos || clippedNeg;
+    const chSwapped = Boolean(validation?.scopeChannelsSwapped);
 
     oscilloscopeData = {
       active,
       mode: 'YT',
-      ch1,
-      ch2,
+      ch1: chSwapped ? vsArr : veArr,
+      ch2: chSwapped ? veArr : vsArr,
       secDiv: effectiveSecDiv,
       av: Number(av.toFixed(1)),
       clipped,
+      clippedPos,
+      clippedNeg,
+      maxPosSwing: Number(maxPosSwing.toFixed(2)),
+      maxNegSwing: Number(maxNegSwing.toFixed(2)),
     };
     if (active) {
+      const vsPosPeak = Math.min(maxPosSwing, idealPeak);
+      const vsNegPeak = Math.min(maxNegSwing, idealPeak);
+      const clipTag = clippedPos && clippedNeg
+        ? ' (Écrêté ±!)'
+        : clippedPos
+        ? ' (Écrêté blocage +!)'
+        : clippedNeg
+        ? ' (Écrêté sat −!)'
+        : '';
       summary.push(
-        { label: 'Point Q (IB0, IC0, VCE0)', value: `${(Ib0 * 1e6).toFixed(1)} µA · ${(Ic0 * 1000).toFixed(2)} mA · ${Vce0.toFixed(2)} V` },
+        { label: 'Point Q (IB0, IC0, VCE0, VBE0)', value: `${(Ib0 * 1e6).toFixed(1)} µA · ${(Ic0 * 1000).toFixed(2)} mA · ${Vce0.toFixed(2)} V · ${isBiased ? '0.65' : '0.00'} V` },
         { label: 'Gain Av = Vs/Ve', value: isBiased ? `${av.toFixed(1)} (180°)` : '0 (Bloqué)' },
         { label: 'Impédances Ze / Zs', value: `${zeOhm >= 1000 ? `${(zeOhm / 1000).toFixed(2)} kΩ` : `${zeOhm.toFixed(0)} Ω`} · ${(zsOhm / 1000).toFixed(1)} kΩ` },
-        { label: 'Sortie Vs crête', value: `${Math.min(maxSwing, Math.abs(av * vePeak)).toFixed(2)} V${clipped ? ' (Écrêté!)' : ''}` }
+        { label: 'Sortie Vs crête', value: `${Math.max(vsPosPeak, vsNegPeak).toFixed(2)} V${clipTag}` }
       );
     }
   }
