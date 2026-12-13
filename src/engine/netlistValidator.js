@@ -293,6 +293,7 @@ export function validateMontage({
     const frontRailTerms = isTp3Stat
       ? [
           ['alim_ps1_psu:S4_P12', 'PS1 S4 (+12V)'],
+          ['alim_ps1_psu:S4_0V', 'PS1 S4 (0V)'],
           ['alim_ps1_psu:S2_AC1', 'PS1 S2 (24V~)'],
           ['alim_ps1_psu:S2_AC2', 'PS1 S2 (24V~)'],
         ]
@@ -624,8 +625,10 @@ export function validateMontage({
       ['platine_transistor:CE_TOP', 'platine_transistor:VS_OUT', 'Condensateur CE relié à la sortie Vs (court-circuit AC)'],
       ['platine_transistor:CE_TOP', 'platine_transistor:C1_IN', 'Condensateur CE relié à l’entrée GBF (court-circuit AC)'],
       ['platine_transistor:CE_TOP', 'platine_transistor:VCC', 'Condensateur CE relié à +Vcc'],
+      ['platine_transistor:CE_TOP', 'platine_transistor:GND', 'Condensateur CE court-circuité à la masse (CE+ ↔ GND)'],
       ['platine_transistor:VS_OUT', 'platine_transistor:VCC', 'Sortie AC Vs court-circuitée sur le rail +Vcc'],
       ['gbf_gfg8015g:OUT_SIG', 'platine_transistor:GND', 'Sortie GBF (OUT) court-circuitée à la masse (fils GBF inversés ?)'],
+      ['gbf_gfg8015g:OUT_GND', 'platine_transistor:C1_IN', 'Masse GBF (GND) reliée sur l’entrée Ve (fils GBF inversés ?)'],
       ['alim_voltcraft:GND', 'alim_voltcraft:POS', 'Borne terre châssis Voltcraft (⏚) court-circuitée sur +12V'],
       ['alim_voltcraft:GND', 'platine_transistor:VCC', 'Borne terre châssis Voltcraft (⏚) court-circuitée sur +Vcc'],
     ],
@@ -633,7 +636,7 @@ export function validateMontage({
 
   for (const [a, b, title] of forbiddenMerges[montage.id] || []) {
     if (uf.connected(a, b)) {
-      addError(`MERGE_${a}_${b}`, title, 'Ces nœuds ne doivent pas être reliés directement.', a, b, false);
+      addError(`MERGE_${a}_${b}`, title, 'Retirez le câble qui relie directement ces deux bornes.', a, b, false);
     }
   }
 
@@ -660,9 +663,12 @@ export function validateMontage({
     tp3_statique_ec: [
       ['platine_transistor:C', 'platine_transistor:E', 'C–E du transistor'],
       ['platine_transistor:B', 'platine_transistor:E', 'la jonction B–E du transistor'],
+      ['platine_transistor:B', 'platine_transistor:C', 'la jonction B–C du transistor'],
       ['platine_transistor:RC1_TOP', 'platine_transistor:RC1_OUT', 'la résistance collecteur RC1'],
+      ['platine_transistor:RC1_OUT', 'platine_transistor:GND', 'la sortie RC1 et la masse'],
       ['platine_transistor:RB_IN', 'platine_transistor:B', 'la résistance de base RB'],
       ['platine_transistor:RV_TOP', 'platine_transistor:RV_OUT', 'le potentiomètre RV'],
+      ['platine_transistor:RV_OUT', 'platine_transistor:GND', 'la sortie RV et la masse'],
     ],
   };
   for (const [a, b, label] of loadParallelChecks[montage.id] || []) {
@@ -902,7 +908,7 @@ export function validateMontage({
   }
 
   // TP2 probe-to-COM short warning
-  if (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz' || montage.id === 'tp2_zener_xy') {
+  if (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz' || montage.id === 'tp2_zener_xy' || montage.id === 'tp3_amplificateur_ec') {
     for (const ch of ['CH1', 'CH2']) {
       const chTerm = `oscillo_caltek:${ch}`;
       if (uf.connected(chTerm, 'oscillo_caltek:COM')) {
@@ -917,10 +923,60 @@ export function validateMontage({
     }
   }
 
-  // FN fix: Reversed power supply polarity on TP3 (destroys NPN 2N2222A & electrolytic caps)
+  // FN fix: Voltcraft chassis earth (⏚) must not be tied to active signal/bias nodes
   if (montage.id === 'tp3_statique_ec' || montage.id === 'tp3_amplificateur_ec') {
-    const vcPosGnd = uf.connected('alim_voltcraft:POS', 'platine_transistor:GND');
-    const vcNegVcc = uf.connected('alim_voltcraft:NEG', 'platine_transistor:VCC');
+    const vcGndBadWires = wires
+      .filter((w) => {
+        if (w.from !== 'alim_voltcraft:GND' && w.to !== 'alim_voltcraft:GND') return false;
+        const other = w.from === 'alim_voltcraft:GND' ? w.to : w.from;
+        return !['alim_voltcraft:NEG', 'platine_transistor:GND', 'platine_transistor:GND_L', 'oscillo_caltek:COM', 'oscillo_caltek:COM1'].includes(other);
+      })
+      .map((w) => w.id);
+    if (vcGndBadWires.length > 0) {
+      for (const wid of vcGndBadWires) culpritSet.add(wid);
+      addError(
+        'TP3_VOLTCRAFT_EARTH_STRAY',
+        'Borne terre châssis Voltcraft (⏚) reliée au circuit',
+        'Utilisez la borne noire (−) pour la masse du circuit, pas la borne jaune terre châssis (⏚).',
+        null,
+        null,
+        false
+      );
+    }
+  }
+
+  // FN fix: Symmetric AC-only terminal guard in TP3 Statique EC
+  if (montage.id === 'tp3_statique_ec') {
+    const acOnlyTerms = [
+      'platine_transistor:C1_IN',
+      'platine_transistor:C1_OUT',
+      'platine_transistor:C2_IN',
+      'platine_transistor:VS_OUT',
+      'platine_transistor:RE_TOP',
+      'platine_transistor:CE_TOP',
+      'platine_transistor:RL_TOP',
+    ];
+    const acOnlyWires = wires
+      .filter((w) => acOnlyTerms.includes(w.from) || acOnlyTerms.includes(w.to))
+      .map((w) => w.id);
+    if (acOnlyWires.length > 0) {
+      for (const wid of acOnlyWires) culpritSet.add(wid);
+      addError(
+        'TP3_AC_TERMINAL_IN_STATIQUE',
+        'Borne d’amplificateur AC (C1 / C2 / RE / CE / RL) câblée en étude statique',
+        'Les bornes AC (C1, C2, RE, CE, RL) ne servent qu’au montage Amplificateur EC (M2). Retirez ce câble en étude statique.',
+        null,
+        null,
+        false
+      );
+    }
+  }
+
+  // FN fix: Reversed power supply polarity on TP3 (skip when PSU itself is already dead-shorted)
+  if (montage.id === 'tp3_statique_ec' || montage.id === 'tp3_amplificateur_ec') {
+    const vcShorted = uf.connected('alim_voltcraft:POS', 'alim_voltcraft:NEG');
+    const vcPosGnd = !vcShorted && uf.connected('alim_voltcraft:POS', 'platine_transistor:GND');
+    const vcNegVcc = !vcShorted && uf.connected('alim_voltcraft:NEG', 'platine_transistor:VCC');
     if (vcPosGnd || vcNegVcc) {
       if (vcPosGnd) for (const wid of findFaultWireIds(wires, 'alim_voltcraft:POS', 'platine_transistor:GND', internalEq)) culpritSet.add(wid);
       if (vcNegVcc) for (const wid of findFaultWireIds(wires, 'alim_voltcraft:NEG', 'platine_transistor:VCC', internalEq)) culpritSet.add(wid);
@@ -934,8 +990,9 @@ export function validateMontage({
       );
     }
     if (montage.id === 'tp3_statique_ec') {
-      const s5PosGnd = uf.connected('alim_ps1_psu:S5_POS', 'platine_transistor:GND');
-      const s5NegRv = uf.connected('alim_ps1_psu:S5_NEG', 'platine_transistor:RV_TOP');
+      const s5Shorted = uf.connected('alim_ps1_psu:S5_POS', 'alim_ps1_psu:S5_NEG');
+      const s5PosGnd = !s5Shorted && uf.connected('alim_ps1_psu:S5_POS', 'platine_transistor:GND');
+      const s5NegRv = !s5Shorted && uf.connected('alim_ps1_psu:S5_NEG', 'platine_transistor:RV_TOP');
       if (s5PosGnd || s5NegRv) {
         if (s5PosGnd) for (const wid of findFaultWireIds(wires, 'alim_ps1_psu:S5_POS', 'platine_transistor:GND', internalEq)) culpritSet.add(wid);
         if (s5NegRv) for (const wid of findFaultWireIds(wires, 'alim_ps1_psu:S5_NEG', 'platine_transistor:RV_TOP', internalEq)) culpritSet.add(wid);

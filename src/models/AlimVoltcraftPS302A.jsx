@@ -156,18 +156,18 @@ function createVoltcraftPanelTexture() {
   ctx.fillStyle = '#3b7ea1';
   ctx.font = 'bold 16px Inter, Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('COARSE', 102, 336);
-  ctx.fillText('FINE', 226, 336);
-  ctx.fillText('LIMIT', 366, 336);
-  ctx.fillText('0-30V / 2A', 586, 334);
+  ctx.fillText('COARSE', 102, 319);
+  ctx.fillText('FINE', 226, 319);
+  ctx.fillText('LIMIT', 366, 319);
+  ctx.fillText('0-30V / 2A', 586, 319);
 
-  // Socket polarity markings (- , ⏚ , +) aligned over x = 0.026, 0.056, 0.086
+  // Socket polarity markings (- , ⏚ , +) placed cleanly below sockets (y=418)
   ctx.fillStyle = '#0f172a';
-  ctx.font = 'bold 22px Inter, Arial, sans-serif';
-  ctx.fillText('−', 478, 362);
-  ctx.fillText('⏚', 587, 362);
+  ctx.font = 'bold 24px Inter, Arial, sans-serif';
+  ctx.fillText('−', 478, 418);
+  ctx.fillText('⏚', 587, 418);
   ctx.fillStyle = '#dc2626';
-  ctx.fillText('+', 696, 362);
+  ctx.fillText('+', 696, 418);
   ctx.textAlign = 'left';
 
   const tex = new THREE.CanvasTexture(canvas);

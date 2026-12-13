@@ -425,7 +425,7 @@ function BananaCable({
       toInstId,
     });
     const baseRadius = isDin ? 0.0054 : 0.0040;
-    const radius = isCulprit ? 0.0054 : isWarning ? 0.0048 : baseRadius;
+    const radius = isCulprit ? 0.0054 : isWarning ? 0.0048 : isLit ? Math.max(baseRadius, 0.0046) : baseRadius;
     const geo = new THREE.TubeGeometry(curve, 36, radius, 8, false);
     return { geometry: geo, midPoint: mp };
   }, [
@@ -444,6 +444,7 @@ function BananaCable({
     toInstId,
     isCulprit,
     isWarning,
+    isLit,
   ]);
 
   useEffect(() => {
@@ -484,18 +485,28 @@ function BananaCable({
     return [0, 0, 0];
   };
 
-  const wireColor = isCulprit ? '#ef4444' : isWarning ? '#f59e0b' : isDin ? '#94a3b8' : color;
-  const bootColor = isCulprit ? '#ef4444' : isWarning ? '#f59e0b' : isDin ? '#1e293b' : color;
-  const wireEmissive = isCulprit
+  const isDarkCable = color.toLowerCase() === '#18181b' || isDin;
+  const hoverAccent = interactionMode === 'unplug' ? '#ef4444' : isDarkCable ? '#38bdf8' : color;
+  const wireColor = isCulprit
     ? '#ef4444'
     : isWarning
     ? '#f59e0b'
-    : isLit
-    ? interactionMode === 'unplug'
-      ? '#ef4444'
-      : color
-    : '#000000';
-  const wireEmissiveIntensity = isCulprit ? 1.0 : isWarning ? 0.8 : isLit ? 0.65 : 0;
+    : isLit && isDarkCable
+    ? (interactionMode === 'unplug' ? '#ef4444' : '#334155')
+    : isDin
+    ? '#94a3b8'
+    : color;
+  const bootColor = isCulprit
+    ? '#ef4444'
+    : isWarning
+    ? '#f59e0b'
+    : isLit && isDarkCable
+    ? (interactionMode === 'unplug' ? '#ef4444' : '#334155')
+    : isDin
+    ? '#1e293b'
+    : color;
+  const wireEmissive = isCulprit ? '#ef4444' : isWarning ? '#f59e0b' : isLit ? hoverAccent : '#000000';
+  const wireEmissiveIntensity = isCulprit ? 1.0 : isWarning ? 0.8 : isLit ? (isDarkCable ? 0.9 : 0.65) : 0;
 
   return (
     <group>
@@ -557,8 +568,8 @@ function BananaCable({
           <cylinderGeometry args={isDin ? [0.0095, 0.0105, 0.028, 14] : [0.0055, 0.0068, 0.020, 12]} />
           <meshStandardMaterial
             color={bootColor}
-            emissive={isCulprit ? '#ef4444' : isWarning ? '#f59e0b' : isLit ? color : '#000000'}
-            emissiveIntensity={isCulprit ? 0.9 : isWarning ? 0.7 : isLit ? 0.5 : 0}
+            emissive={isCulprit ? '#ef4444' : isWarning ? '#f59e0b' : isLit ? hoverAccent : '#000000'}
+            emissiveIntensity={isCulprit ? 0.9 : isWarning ? 0.7 : isLit ? (isDarkCable ? 0.85 : 0.55) : 0}
             transparent={dimmed && !isLit}
             opacity={dimmed && !isLit ? 0.35 : 1}
             roughness={0.35}

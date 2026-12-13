@@ -278,19 +278,33 @@ export default function VerificationOverlay({
               </div>
             )}
 
-            {!powerOn && (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => {
-                    onTurnPowerOn();
-                    onDismiss();
-                  }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition"
-                >
-                  <Power className="w-3.5 h-3.5" />
-                  Mettre sous tension ({shownV} {unit})
-                </button>
+            {(!powerOn || (montage?.usesOscilloscope && onOpenScope)) && (
+              <div className="flex flex-wrap justify-end gap-2">
+                {!powerOn && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onTurnPowerOn();
+                      onDismiss();
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold transition"
+                  >
+                    <Power className="w-3.5 h-3.5" />
+                    Mettre sous tension ({shownV} {unit})
+                  </button>
+                )}
+                {montage?.usesOscilloscope && onOpenScope && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onOpenScope();
+                      onDismiss();
+                    }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-bold transition"
+                  >
+                    Ouvrir Oscilloscope (CRT)
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -428,8 +442,12 @@ export default function VerificationOverlay({
                 <div className="flex-1 min-w-0">
                   <h3 className="text-sm font-bold text-cyan-200">
                     {practiceMode
-                      ? `Montage incomplet (${missingWires.length} câble${missingWires.length > 1 ? 's' : ''} et ${missingJumpers.length} pontet${missingJumpers.length > 1 ? 's' : ''} manquant${missingItems.length > 1 ? 's' : ''})`
-                      : `Câblage incomplet (${missingJumpers.length} pontet${missingJumpers.length > 1 ? 's' : ''}, ${missingWires.length} câble${missingWires.length > 1 ? 's' : ''}) :`}
+                      ? missingJumpers.length > 0
+                        ? `Montage incomplet (${missingWires.length} câble${missingWires.length > 1 ? 's' : ''} et ${missingJumpers.length} pontet${missingJumpers.length > 1 ? 's' : ''} manquant${missingItems.length > 1 ? 's' : ''})`
+                        : `Montage incomplet (${missingWires.length} câble${missingWires.length > 1 ? 's' : ''} manquant${missingWires.length > 1 ? 's' : ''})`
+                      : missingJumpers.length > 0
+                        ? `Câblage incomplet (${missingJumpers.length} pontet${missingJumpers.length > 1 ? 's' : ''}, ${missingWires.length} câble${missingWires.length > 1 ? 's' : ''}) :`
+                        : `Câblage incomplet (${missingWires.length} câble${missingWires.length > 1 ? 's' : ''}) :`}
                   </h3>
                   {practiceMode ? (
                     <p className="text-xs text-slate-300 mt-1">

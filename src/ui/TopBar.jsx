@@ -59,7 +59,7 @@ export default function TopBar({
             value={variant}
             onChange={(e) => onChangeVariant(e.target.value)}
             aria-label="Variante du montage"
-            className="min-w-0 max-w-[82px] sm:max-w-[185px] truncate px-1.5 sm:px-2 py-1.5 rounded-xl bg-slate-900 border border-emerald-500/40 text-[10px] sm:text-xs font-semibold text-emerald-300 focus:outline-none focus:border-emerald-400 cursor-pointer"
+            className="min-w-0 max-w-[126px] sm:max-w-[195px] truncate px-1.5 sm:px-2 py-1.5 rounded-xl bg-slate-900 border border-emerald-500/40 text-[10px] sm:text-xs font-semibold text-emerald-300 focus:outline-none focus:border-emerald-400 cursor-pointer"
             title="Variante du montage"
           >
             {montage.variants.map((v) => (

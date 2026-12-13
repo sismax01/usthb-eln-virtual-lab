@@ -130,6 +130,28 @@ function createJinlingDialTexture() {
   return tex;
 }
 
+function createJinlingHeaderTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#18181b';
+  ctx.fillRect(0, 0, 512, 64);
+  ctx.font = 'bold 26px Inter, Arial, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f87171';
+  ctx.fillText('±25 mA', 88, 34);
+  ctx.fillStyle = '#34d399';
+  ctx.fillText('±150 µA', 256, 34);
+  ctx.fillStyle = '#e2e8f0';
+  ctx.fillText('COM', 424, 34);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 export default function GalvanometerJinling({
   instrumentId = 'galvano_jinling',
   needleValue = 0, // Signed -1..+1 (0 = straight up center-zero!)
@@ -145,6 +167,8 @@ export default function GalvanometerJinling({
   const spec = INSTRUMENT_CATALOG.galvano_jinling;
   const needleRef = useRef();
   const { invalidate } = useThree();
+  const headerTex = useMemo(() => createJinlingHeaderTexture(), []);
+  useEffect(() => () => headerTex.dispose(), [headerTex]);
   const dialTex = useMemo(() => createJinlingDialTexture(), []);
 
   // Determine active red jack (±25 mA at x = -0.048 vs ±150 µA at x = 0)
@@ -226,10 +250,14 @@ export default function GalvanometerJinling({
         <meshLambertMaterial color="#ffffff" transparent opacity={0.14} />
       </mesh>
 
-      {/* Black Horizontal Header Bar Above Bottom Terminals */}
+      {/* Black Horizontal Header Bar Above Bottom Terminals with ±25mA / ±150µA / COM Silkscreen */}
       <mesh position={[0, 0.086, 0.045]} raycast={NO_RAYCAST}>
         <boxGeometry args={[0.146, 0.002, 0.014]} />
         <meshLambertMaterial color="#18181b" />
+      </mesh>
+      <mesh position={[0, 0.0872, 0.045]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
+        <planeGeometry args={[0.144, 0.013]} />
+        <meshBasicMaterial map={headerTex} />
       </mesh>
 
       {/* Active Red Jack Indicator Ring (±150 µA vs ±25 mA) */}

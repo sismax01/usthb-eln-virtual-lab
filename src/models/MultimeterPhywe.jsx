@@ -328,15 +328,15 @@ export default function MultimeterPhywe({
       )}
 
       {/* Zero-Adjust Screw */}
-      <mesh position={[0, 0.076, 0.026]} raycast={NO_RAYCAST}>
+      <mesh position={[0, 0.076, 0.021]} raycast={NO_RAYCAST}>
         <cylinderGeometry args={[0.0045, 0.0045, 0.003, 12]} />
         <meshLambertMaterial color="#334155" />
       </mesh>
 
       {/* Rotary Calibre Silkscreen Plate */}
       {selectorTex && (
-        <mesh position={[0, 0.0754, 0.062]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
-          <planeGeometry args={[0.112, 0.092]} />
+        <mesh position={[0, 0.0754, 0.064]} rotation={[-Math.PI / 2, 0, 0]} raycast={NO_RAYCAST}>
+          <planeGeometry args={[0.112, 0.072]} />
           <meshLambertMaterial map={selectorTex} />
         </mesh>
       )}

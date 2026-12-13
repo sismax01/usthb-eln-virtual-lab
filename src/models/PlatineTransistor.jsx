@@ -305,8 +305,8 @@ function PlatineTransistor({
   }, [topTex]);
 
   useEffect(() => {
-    const clamped = Math.max(0, Math.min(120, Number(baseCurrentUa) || 0));
-    const targetAngle = -(clamped / 120) * (Math.PI * 1.5);
+    const clamped = Math.max(0, Math.min(175, Number(baseCurrentUa) || 0));
+    const targetAngle = -(clamped / 175) * (Math.PI * 1.5);
     if (shaftRef.current && shaftRef.current.userData.init == null) {
       currentAngleRef.current = targetAngle;
       shaftRef.current.rotation.y = targetAngle;
@@ -318,8 +318,8 @@ function PlatineTransistor({
   // Smoothly rotate RV potentiometer shaft as baseCurrentUa changes (0..120 µA -> 270° sweep)
   useFrame((state, delta) => {
     if (!shaftRef.current) return;
-    const clamped = Math.max(0, Math.min(120, Number(baseCurrentUa) || 0));
-    const targetAngle = -(clamped / 120) * (Math.PI * 1.5);
+    const clamped = Math.max(0, Math.min(175, Number(baseCurrentUa) || 0));
+    const targetAngle = -(clamped / 175) * (Math.PI * 1.5);
     const diff = targetAngle - currentAngleRef.current;
     if (Math.abs(diff) > 0.002) {
       const dt = Math.min(delta, 0.05);

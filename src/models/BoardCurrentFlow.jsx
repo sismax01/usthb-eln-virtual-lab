@@ -326,23 +326,28 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
   } else if (boardType === 'platine' && isEnergized) {
     const isAmp = montageId === 'tp3_amplificateur_ec';
     if (isAmp) {
+      const hasCeBypass = hasWireOn(wires, `${prefix}:CE_TOP`);
+      // Bias divider R1/R2 -> GND
       paths.push({ pts: [[0.184, -0.104], [-0.094, -0.104], [-0.094, 0.012]], color: COLOR_FEED, speed: 0.65, scale: 0.88 });
-      paths.push({ pts: [[-0.094, 0.012], [-0.094, 0.114]], color: COLOR_GND, speed: 0.65, scale: 0.88 });
-      paths.push({ pts: [[-0.054, 0.012], [0.008, 0.012], [0.036, 0.012]], color: COLOR_FEED, speed: 0.65, scale: 0.88 });
+      paths.push({ pts: [[-0.094, 0.012], [-0.094, 0.114], [0.184, 0.114]], color: COLOR_GND, speed: 0.75, scale: 0.88 });
+      // Collector DC: +Vcc -> RC (2.2k, x=0.018) -> C-E -> RE (x=0.076) -> GND
       paths.push({ pts: [[0.184, -0.104], [0.018, -0.104], [0.018, -0.046]], color: COLOR_DC, speed: 1.35, scale: 1.15 });
       paths.push({ pts: [[0.046, -0.012], [0.042, 0.012], [0.046, 0.038]], color: COLOR_DC, speed: 1.35, scale: 1.15 });
       paths.push({ pts: [[0.076, 0.062], [0.076, 0.114], [0.184, 0.114]], color: COLOR_GND, speed: 1.2 });
-      paths.push({ pts: [[0.076, 0.114], [-0.094, 0.114]], color: COLOR_GND, speed: 0.9 });
+      // AC input via C1, AC output via C2 -> RL, and CE decoupling bypass when wired
       paths.push({ pts: [[-0.148, 0.012], [-0.094, 0.012]], color: COLOR_SIG, ac: true, speed: 1.25 });
       paths.push({ pts: [[0.108, -0.004], [0.184, -0.004]], color: COLOR_SIG, ac: true, speed: 1.35, scale: 1.15 });
       paths.push({ pts: [[0.184, 0.062], [0.184, 0.114]], color: COLOR_SIG, ac: true, speed: 1.2 });
+      if (hasCeBypass) {
+        paths.push({ pts: [[0.076, 0.062], [0.130, 0.062], [0.130, 0.114]], color: COLOR_SIG, ac: true, speed: 1.3, scale: 0.95 });
+      }
     } else {
+      // Statique EC: +EB -> RV -> RB -> B -> E (yellow IB), +EC -> RC1 (500Ω, x=0.062) -> C -> E (green IC)
       paths.push({ pts: [[-0.148, -0.104], [-0.148, -0.040]], color: COLOR_FEED, speed: 0.65, scale: 0.88 });
       paths.push({ pts: [[-0.054, 0.012], [0.008, 0.012], [0.036, 0.012]], color: COLOR_FEED, speed: 0.65, scale: 0.88 });
-      paths.push({ pts: [[0.018, -0.104], [0.018, -0.046]], color: COLOR_DC, speed: 1.35, scale: 1.15 });
+      paths.push({ pts: [[0.184, -0.104], [0.062, -0.104], [0.062, -0.046]], color: COLOR_DC, speed: 1.35, scale: 1.15 });
       paths.push({ pts: [[0.046, -0.012], [0.042, 0.012], [0.046, 0.038]], color: COLOR_DC, speed: 1.35, scale: 1.15 });
-      paths.push({ pts: [[0.076, 0.114], [0.184, 0.114]], color: COLOR_GND, speed: 1.1 });
-      paths.push({ pts: [[0.076, 0.114], [-0.094, 0.114]], color: COLOR_GND, speed: 0.9 });
+      paths.push({ pts: [[0.046, 0.038], [0.046, 0.114], [0.184, 0.114]], color: COLOR_GND, speed: 1.1 });
     }
   }
 
@@ -468,12 +473,12 @@ export function describeCurrentFlow({
   if (montageId === 'tp3_amplificateur_ec') {
     return {
       status: 'flowing',
-      text: 'Jaune IB (µA) : Base → E · Vert IC (mA ≈ 100×IB) : +VCC → RC → C–E → RE → GND · Violet AC : GBF → C1 → B → C2 → RL',
+      text: 'Jaune : Pont R1/R2 · Vert IC (mA, β≈110) : +VCC → RC (2.2k) → C–E → RE → GND · Violet AC : GBF → C1 → B → C2 → RL (+ CE si découplée)',
     };
   }
   return {
     status: 'flowing',
-    text: 'Jaune IB (µA) : RV → Base → Émetteur · Vert IC (mA ≈ 100×IB) : +EC → RC → Collecteur–Émetteur → GND',
+    text: 'Jaune IB (µA) : +EB → RV → RB (8k) → B–E · Vert IC (mA, β≈150) : +EC → RC1 (500 Ω) → C–E → GND',
   };
 }
 

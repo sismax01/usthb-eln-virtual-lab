@@ -890,4 +890,67 @@ test('TP2 Deep Audit: P7 & Zener P2/P5 shorts with J28/J7 open, P7-P8 wire parit
   assert.ok(minInv > 1.8, `Inverted GBF C1 warm-up must not droop below 1.8V, got ${minInv.toFixed(3)}V`);
 });
 
+// 22. TP3 Deep Audit Regression Suite (AC-only guard in Statique, S4_0V, Voltcraft earth, CE_TOP->GND, 3 parallel ammeters, Scope COM warning, culprit cleanup)
+test('TP3 Deep Audit: AC-only Statique guard, S4_0V, Voltcraft earth, CE_TOP->GND, parallel B-C/RC1/RV, Amp scope COM warning', () => {
+  const stat = MONTAGES_BY_ID.tp3_statique_ec;
+  const amp = MONTAGES_BY_ID.tp3_amplificateur_ec;
+  const statBase = stat.getAutoWires('default');
+  const ampBase = amp.getAutoWires('avec_CE');
+  const ampSansBase = amp.getAutoWires('sans_CE');
+
+  // FN-1: PS1 S4_0V on Platine in Statique -> danger
+  assert.equal(
+    validateMontage({ montage: stat, wires: [...statBase, { id: 'bad-s4', from: 'alim_ps1_psu:S4_0V', to: 'platine_transistor:GND', color: '#18181b' }], jumpers: {} }).status,
+    'danger',
+    'PS1 S4_0V -> GND in TP3 Statique must be danger'
+  );
+
+  // FN-2: Voltcraft chassis GND (⏚) to B/C/C1_IN/VS_OUT -> danger in both Statique & Amp
+  assert.equal(
+    validateMontage({ montage: stat, wires: [...statBase, { id: 'bad-vcg', from: 'alim_voltcraft:GND', to: 'platine_transistor:B', color: '#eab308' }], jumpers: {} }).status,
+    'danger',
+    'Voltcraft GND -> B in Statique must be danger'
+  );
+  assert.equal(
+    validateMontage({ montage: amp, variant: 'avec_CE', wires: [...ampBase, { id: 'bad-vcga', from: 'alim_voltcraft:GND', to: 'platine_transistor:VS_OUT', color: '#eab308' }], jumpers: {} }).status,
+    'danger',
+    'Voltcraft GND -> VS_OUT in Amp must be danger'
+  );
+
+  // FN-3: AC-only terminals wired in Statique -> danger
+  for (const [a, b] of [['C', 'C2_IN'], ['B', 'RL_TOP'], ['E', 'RE_TOP'], ['RV_OUT', 'C1_OUT']]) {
+    const v = validateMontage({
+      montage: stat,
+      wires: [...statBase, { id: `bad-ac-${a}`, from: `platine_transistor:${a}`, to: `platine_transistor:${b}`, color: '#3b82f6' }],
+      jumpers: {},
+    });
+    assert.equal(v.status, 'danger', `AC-only terminal wire ${a}->${b} in Statique must be danger`);
+  }
+
+  // FN-4: Parallel ammeter across B-C, RC1_OUT-GND, RV_OUT-GND -> danger
+  const statParBC = statBase.map((w) => {
+    if (w.to === 'multimeter_phywe_a:POS') return { ...w, from: 'platine_transistor:B' };
+    if (w.from === 'multimeter_phywe_a:COM') return { ...w, to: 'platine_transistor:C' };
+    return w;
+  });
+  assert.equal(validateMontage({ montage: stat, wires: statParBC, jumpers: {} }).status, 'danger', 'Ammeter across B-C must be danger');
+
+  // FN-5: CE_TOP -> GND in sans_CE -> danger
+  assert.equal(
+    validateMontage({ montage: amp, variant: 'sans_CE', wires: [...ampSansBase, { id: 'bad-ceg', from: 'platine_transistor:CE_TOP', to: 'platine_transistor:GND', color: '#18181b' }], jumpers: {} }).status,
+    'danger',
+    'CE_TOP -> GND in sans_CE must be danger'
+  );
+
+  // FN-6: CH1 -> GND in TP3 Amp triggers SCOPE_CH1_SHORTED_COM warning
+  const ampCh1Gnd = ampBase.map((w) => (w.to === 'oscillo_caltek:CH1' ? { ...w, from: 'platine_transistor:GND' } : w));
+  const vCh1 = validateMontage({ montage: amp, variant: 'avec_CE', wires: ampCh1Gnd, jumpers: {} });
+  assert.ok(vCh1.warnings.some((w) => w.code === 'SCOPE_CH1_SHORTED_COM'), 'CH1 shorted to GND in TP3 Amp must emit SCOPE_CH1_SHORTED_COM warning');
+
+  // Culprit cleanup: S5_POS -> GND short must NOT fire false TP3_PS1_S5_REVERSED
+  const vS5Short = validateMontage({ montage: stat, wires: [...statBase, { id: 'bad-s5s', from: 'alim_ps1_psu:S5_POS', to: 'platine_transistor:GND', color: '#ef4444' }], jumpers: {} });
+  assert.equal(vS5Short.status, 'danger');
+  assert.ok(!vS5Short.errors.some((e) => e.code === 'TP3_PS1_S5_REVERSED'), 'Direct S5 short must not fire false TP3_PS1_S5_REVERSED');
+});
+
 console.log(`\nALL ${passed} ENGINE TESTS PASSED!`);
