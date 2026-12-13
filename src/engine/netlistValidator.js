@@ -47,13 +47,17 @@ function getInternalEquivalences(montageId, jumpers = {}) {
         ['module_mcm1:48', 'module_mcm1:55'],
         ['module_mcm1:53', 'module_mcm1:54'],
       ];
-    case 'tp1_superposition':
-      return [
+    case 'tp1_superposition': {
+      const list = [
         ...common,
         ['module_mcm1:43', 'module_mcm1:48'],
         ['module_mcm1:48', 'module_mcm1:55'],
         ['module_mcm1:46', 'module_mcm1:47'],
+        ['module_mcm1:46', 'module_mcm1:49'],
       ];
+      if (jumpers['module_mcm1:J32']) list.push(['module_mcm1:44', 'module_mcm1:45']);
+      return list;
+    }
     case 'tp2_mono_alternance': {
       const list = [...common, ['module_mcm3:P8', 'module_mcm3:OUT_POS']];
       if (jumpers['module_mcm3:J28']) list.push(['module_mcm3:P7', 'module_mcm3:P8']);
@@ -294,7 +298,9 @@ export function validateMontage({
         ]
       : [
           ['alim_ps1_psu:S4_P12', 'PS1 S4 (+12V)'],
+          ['alim_ps1_psu:S4_0V', 'PS1 S4 (0V)'],
           ['alim_ps1_psu:S5_POS', 'PS1 S5 (+)'],
+          ['alim_ps1_psu:S5_NEG', 'PS1 S5 (−)'],
           ['alim_ps1_psu:S2_AC1', 'PS1 S2 (24V~)'],
           ['alim_ps1_psu:S2_AC2', 'PS1 S2 (24V~)'],
         ];
@@ -486,6 +492,7 @@ export function validateMontage({
       ['module_mcm1:51', 'module_mcm1:55', 'Nœud 51 court-circuité à la masse (51 ↔ 55)'],
       ['module_mcm1:51', 'module_mcm1:53', 'Nœud interne 51 relié à R22 (51 ↔ 53)'],
       ['module_mcm1:51', 'module_mcm1:54', 'Nœud interne 51 relié à R22 (51 ↔ 54)'],
+      ['module_mcm1:54', 'module_mcm1:55', 'Résistance R22 court-circuitée (54 ↔ 55)'],
       ['decade_psy_r4:E1', 'decade_psy_r4:E2', 'Boîte R4 court-circuitée (E1 ↔ E2)'],
       ['decade_psy_r3:E1', 'decade_psy_r3:E2', 'Boîte R3 court-circuitée (E1 ↔ E2)'],
     ],
@@ -508,6 +515,11 @@ export function validateMontage({
       ['module_mcm1:44', 'module_mcm1:48', 'Curseur RV5 court-circuité à la masse (44 ↔ 48)'],
       ['module_mcm1:42', 'module_mcm1:45', 'Potentiomètre RV5 shunté (42 ↔ 45)'],
       ['module_mcm1:41', 'module_mcm1:46', 'RV5 et ampèremètre court-circuités (41 ↔ 46)'],
+      ['module_mcm1:42', 'module_mcm1:48', 'Court-circuit direct +12V ↔ masse via J30 (42 ↔ 48)'],
+      ['module_mcm1:42', 'module_mcm1:46', 'RV5 et ampèremètre court-circuités (42 ↔ 46)'],
+      ['module_mcm1:44', 'module_mcm1:46', 'Ampèremètre court-circuité via curseur RV5 (44 ↔ 46)'],
+      ['module_mcm1:41', 'module_mcm1:49', 'RV5 et ampèremètre court-circuités (41 ↔ 49)'],
+      ['module_mcm1:45', 'module_mcm1:49', 'Ampèremètre court-circuité entre 45 et 49'],
       ['module_mcm1:49', 'module_mcm1:48', 'Branche R16/R18 court-circuitée à la masse (49 ↔ 48)'],
       ['module_mcm1:50', 'module_mcm1:48', 'Branche R16/R18 court-circuitée à la masse (50 ↔ 48)'],
     ],
@@ -632,6 +644,9 @@ export function validateMontage({
     tp1_superposition: [
       ['module_mcm1:46', 'module_mcm1:48', 'la charge R15/R16/R18'],
       ['module_mcm1:45', 'module_mcm1:48', 'la sortie RV5 (45–48)'],
+      ['module_mcm1:41', 'module_mcm1:48', 'l’alimentation +12V (41–48)'],
+      ['module_mcm1:42', 'module_mcm1:48', 'le haut de RV5 (42–48)'],
+      ['module_mcm1:44', 'module_mcm1:48', 'le curseur RV5 (44–48)'],
     ],
     tp3_statique_ec: [
       ['platine_transistor:C', 'platine_transistor:E', 'C–E du transistor'],
@@ -691,7 +706,8 @@ export function validateMontage({
           uf.connected(r3[1 - j], B) &&
           !uf.connected(r4[1 - i], A) &&
           !uf.connected(r4[1 - i], B) &&
-          !uf.connected(r4[1 - i], 'module_mcm1:53')
+          !uf.connected(r4[1 - i], 'module_mcm1:53') &&
+          !uf.connected(r4[1 - i], 'module_mcm1:51')
         ) {
           return true;
         }
@@ -701,7 +717,8 @@ export function validateMontage({
           uf.connected(r4[1 - j], B) &&
           !uf.connected(r3[1 - i], A) &&
           !uf.connected(r3[1 - i], B) &&
-          !uf.connected(r3[1 - i], 'module_mcm1:53')
+          !uf.connected(r3[1 - i], 'module_mcm1:53') &&
+          !uf.connected(r3[1 - i], 'module_mcm1:51')
         ) {
           return true;
         }
@@ -795,6 +812,43 @@ export function validateMontage({
         'ZENER_XY_MODE_OFF',
         'Mode X-Y désactivé sur l’oscilloscope',
         'Ouvrez l’oscilloscope et passez en mode X-Y pour tracer la caractéristique I(V) de la Zener.'
+      );
+    }
+  }
+
+  // FN fix: Unused-block MCM1 terminal guard (Circuits II vs Circuits III; common GND 43/48/55 remains allowed)
+  if (montage.id === 'tp1_loi_ohm' || montage.id === 'tp1_thevenin' || montage.id === 'tp1_norton') {
+    const forbiddenC2Terms = new Set(['41', '42', '44', '45', '46', '47', '49', '50']);
+    const stray = wires.filter((w) => {
+      const f = w.from.startsWith('module_mcm1:') ? w.from.split(':')[1] : '';
+      const t = w.to.startsWith('module_mcm1:') ? w.to.split(':')[1] : '';
+      return forbiddenC2Terms.has(f) || forbiddenC2Terms.has(t);
+    });
+    if (stray.length > 0) {
+      addError(
+        'MCM1_UNUSED_CIRCUIT2_WIRE',
+        'Câble branché sur le bloc Circuits II (inutilisé)',
+        'Ce montage utilise uniquement le bloc Circuits III (bornes 51–55). Retirez tout câble branché sur les bornes 41–50.',
+        null,
+        null,
+        stray.map((w) => w.id)
+      );
+    }
+  } else if (montage.id === 'tp1_superposition') {
+    const forbiddenC3Terms = new Set(['51', '52', '53', '54']);
+    const stray = wires.filter((w) => {
+      const f = w.from.startsWith('module_mcm1:') ? w.from.split(':')[1] : '';
+      const t = w.to.startsWith('module_mcm1:') ? w.to.split(':')[1] : '';
+      return forbiddenC3Terms.has(f) || forbiddenC3Terms.has(t);
+    });
+    if (stray.length > 0) {
+      addError(
+        'MCM1_UNUSED_CIRCUIT3_WIRE',
+        'Câble branché sur le bloc Circuits III (inutilisé)',
+        'Le montage Superposition utilise uniquement le bloc Circuits II (bornes 41–50). Retirez tout câble sur 51–54.',
+        null,
+        null,
+        stray.map((w) => w.id)
       );
     }
   }

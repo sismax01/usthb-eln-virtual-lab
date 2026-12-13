@@ -96,7 +96,7 @@ function createMCM1Texture() {
   // Crisp white silkscreen text with solder-mask halo (never obscures traces!)
   const silk = (text, lx, lz, size = 22, color = '#ffffff', align = 'center') => {
     const isDimmed = typeof color === 'string' && color.startsWith('rgba(');
-    const crispColor = isDimmed ? 'rgba(255,255,255,0.84)' : '#ffffff';
+    const crispColor = isDimmed ? 'rgba(255,255,255,0.84)' : (color || '#ffffff');
     const mult = size >= 18 ? 1.50 : 1.38;
     const scaledSize = Math.max(isDimmed ? 21 : 27, Math.round(size * mult));
     ctx.save();
@@ -192,25 +192,25 @@ function createMCM1Texture() {
   dot(-0.118, 0.018);
 
   // Ammeter 45 — (A) — 46 horizontal (z=0.018) + J33 shunt below (z=0.048)
-  trace([[-0.118, 0.018], [-0.070, 0.018]], true);
-  meterCircle(-0.094, 0.018, 'A');
-  trace([[-0.118, 0.048], [-0.070, 0.048], [-0.070, 0.018]]);
-  dot(-0.070, 0.018);
+  trace([[-0.118, 0.018], [-0.074, 0.018]], true);
+  meterCircle(-0.096, 0.018, 'A');
+  trace([[-0.118, 0.048], [-0.074, 0.048], [-0.074, 0.018]]);
+  dot(-0.074, 0.018);
 
-  // Voltmeter 47 — (V) — 48 strictly collinear on x=-0.070 directly below 46 (zero Z-dogleg!)
-  trace([[-0.070, 0.018], [-0.070, 0.106]]);
-  trace([[-0.070, 0.106], [-0.070, 0.144]], true);
-  meterCircle(-0.070, 0.125, 'V');
-  dot(-0.070, 0.144);
+  // Voltmeter 47 — (V) — 48 strictly collinear on x=-0.074 directly below 46 (zero Z-dogleg, >=23mm clear of J35!)
+  trace([[-0.074, 0.018], [-0.074, 0.106]]);
+  trace([[-0.074, 0.106], [-0.074, 0.144]], true);
+  meterCircle(-0.074, 0.125, 'V');
+  dot(-0.074, 0.144);
 
   // Top rail 46 -> J34 (x=-0.034) -> 49 (x=0.008)
-  trace([[-0.070, 0.018], [0.008, 0.018]]);
+  trace([[-0.074, 0.018], [0.008, 0.018]]);
   dot(-0.034, 0.018);
 
-  // Branch R15 & R17 (x=-0.034) with J35 shunting R17 on left (x=-0.056)
+  // Branch R15 & R17 (x=-0.034) with J35 shunting R17 on left (x=-0.052, centered at z=0.098)
   trace([[-0.034, 0.018], [-0.034, 0.112]]);
-  trace([[-0.034, 0.090], [-0.056, 0.090], [-0.056, 0.112], [-0.034, 0.112]]);
-  dot(-0.034, 0.090);
+  trace([[-0.034, 0.086], [-0.052, 0.086], [-0.052, 0.112], [-0.034, 0.112]]);
+  dot(-0.034, 0.086);
   dot(-0.034, 0.112);
 
   // Branch 49 -> J36 (dashed circle) -> 50 -> R16 -> common node (z=0.112)
@@ -225,34 +225,34 @@ function createMCM1Texture() {
   dot(-0.014, 0.112);
   dot(-0.014, 0.144);
   trace([[-0.212, 0.144], [0.016, 0.144]]);
-  gndSymbol(-0.070, 0.144);
+  gndSymbol(-0.074, 0.144);
 
-  // Crisp high-visibility silkscreen labels — Circuits II (clear of block divider & GND rail)
+  // Crisp high-visibility silkscreen labels — Circuits II (zero overlap with resistors, rings, or divider)
   silk('41', -0.236, 0.018, 22);
   silk('42', -0.236, 0.070, 22);
   silk('43', -0.236, 0.122, 22);
   silk('44', -0.164, 0.114, 22);
   silk('45', -0.118, 0.003, 22);
-  silk('46', -0.070, 0.003, 22);
-  silk('47', -0.088, 0.106, 22);
-  silk('48', -0.088, 0.158, 22);
+  silk('46', -0.074, 0.003, 22);
+  silk('47', -0.092, 0.106, 22);
+  silk('48', -0.092, 0.156, 22);
   silk('49', 0.023, 0.018, 22);
   silk('50', 0.023, 0.074, 22);
 
   silk('J30', -0.193, 0.044, 20, '#fef08a');
   silk('J31', -0.146, 0.032, 20, '#fef08a');
   silk('J32', -0.146, 0.068, 20, '#fef08a');
-  silk('J33', -0.094, 0.062, 20, '#fef08a');
+  silk('J33', -0.096, 0.062, 20, '#fef08a');
   silk('J34', -0.016, 0.034, 20, '#fef08a');
-  silk('J35', -0.056, 0.081, 20, '#fef08a');
-  silk('J36', 0.025, 0.046, 20, '#fef08a');
-  silk('J37', 0.028, 0.130, 20, '#fef08a');
+  silk('J35', -0.052, 0.076, 18, '#fef08a');
+  silk('J36', 0.025, 0.046, 19, '#fef08a');
+  silk('J37', 0.029, 0.134, 17, '#fef08a');
 
   silk('RV5', -0.132, 0.114, 20);
-  silk('R15 1k', -0.054, 0.062, 18);
-  silk('R17 1k', -0.016, 0.101, 18);
-  silk('R16 1.5k', 0.024, 0.094, 17);
-  silk('R18 2.2k', -0.042, 0.132, 18);
+  silk('R15 1k', -0.055, 0.058, 17);
+  silk('R16 1.5k', -0.011, 0.076, 16);
+  silk('R17 1k', -0.014, 0.101, 17);
+  silk('R18 2.2k', -0.042, 0.132, 17);
 
   // =========================================================================
   // ACTIVE BLOCK 2: PARALLEL AND SERIES RESISTIVE CIRCUITS III (Ohm / Thévenin / Norton)
@@ -266,29 +266,29 @@ function createMCM1Texture() {
   dot(0.078, 0.018);
 
   trace([[0.078, 0.018], [0.078, 0.148]]);
-  dot(0.078, 0.052);
-  // R19–R21 horizontal path runs straight through inline H J40 (0.160, 0.052) to midpoint (0.174, 0.052) -> 52
-  trace([[0.078, 0.052], [0.228, 0.052]]);
-  trace([[0.174, 0.052], [0.174, 0.064]]);
-  dot(0.174, 0.052);
-  trace([[0.120, 0.052], [0.120, 0.148]]);
-  dot(0.120, 0.052);
+  dot(0.078, 0.046);
+  // R19–R21 horizontal path runs straight at z=0.046 through inline H J40 (0.158) to midpoint (0.174, 0.046) -> 52 (0.174, 0.068)
+  trace([[0.078, 0.046], [0.228, 0.046]]);
+  trace([[0.174, 0.046], [0.174, 0.068]]);
+  dot(0.174, 0.046);
+  trace([[0.120, 0.046], [0.120, 0.148]]);
+  dot(0.120, 0.046);
 
-  // Socket 51 (0.148, 0.018) routes UP above R24 (z=0.005) -> RV6 (0.244, 0.034) -> inline H J41 (0.188, 0.052) -> midpoint (0.174, 0.052)
+  // Socket 51 (0.148, 0.018) routes UP above R24 (z=0.005) -> RV6 (0.244, 0.044) -> inline H J41 (0.190, 0.046) -> midpoint (0.174, 0.046)
   dot(0.148, 0.018);
-  trace([[0.148, 0.018], [0.148, 0.005], [0.244, 0.005], [0.244, 0.052], [0.228, 0.052]]);
+  trace([[0.148, 0.018], [0.148, 0.005], [0.244, 0.005], [0.244, 0.046], [0.228, 0.046]]);
   // Potentiometer RV6 silkscreen box clear of 3D knob
   ctx.save();
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 4;
-  ctx.strokeRect(px(0.236), py(0.016), px(0.252) - px(0.236), py(0.030) - py(0.016));
+  ctx.strokeRect(px(0.236), py(0.014), px(0.252) - px(0.236), py(0.028) - py(0.014));
   ctx.restore();
-  dot(0.174, 0.064);
+  dot(0.174, 0.068);
 
   // Vertical Ammeter 52 — (A) — 53 (x=0.174) + vertical J42 shunt left (x=0.146)
-  trace([[0.174, 0.064], [0.174, 0.104]], true);
-  meterCircle(0.174, 0.084, 'A');
-  trace([[0.174, 0.064], [0.146, 0.064], [0.146, 0.104], [0.174, 0.104]]);
+  trace([[0.174, 0.068], [0.174, 0.104]], true);
+  meterCircle(0.174, 0.086, 'A');
+  trace([[0.174, 0.068], [0.146, 0.068], [0.146, 0.104], [0.174, 0.104]]);
   dot(0.174, 0.104);
 
   // Vertical Voltmeter 54 — (V) — 55 collinear with J42 on x=0.146!
@@ -305,27 +305,27 @@ function createMCM1Texture() {
   trace([[0.078, 0.148], [0.206, 0.148]]);
   gndSymbol(0.100, 0.148);
 
-  // Crisp high-visibility silkscreen labels — Circuits III
-  silk('51', 0.136, 0.003, 22);
-  silk('52', 0.190, 0.064, 22);
-  silk('53', 0.190, 0.104, 22);
-  silk('54', 0.131, 0.116, 22);
-  silk('55', 0.146, 0.162, 22);
+  // Crisp high-visibility silkscreen labels — Circuits III (zero overlaps!)
+  silk('51', 0.136, 0.003, 21);
+  silk('52', 0.192, 0.068, 21);
+  silk('53', 0.192, 0.104, 21);
+  silk('54', 0.131, 0.116, 21);
+  silk('55', 0.128, 0.156, 21);
 
-  silk('J38', 0.058, 0.030, 20, '#fef08a');
-  silk('J39', 0.058, 0.098, 20, '#fef08a');
-  silk('J40', 0.160, 0.037, 20, '#ffffff');
-  silk('J41', 0.188, 0.037, 20, '#fef08a');
-  silk('J42', 0.130, 0.084, 20, '#fef08a');
-  silk('J43', 0.236, 0.128, 20, '#fef08a');
+  silk('J38', 0.058, 0.030, 19, '#fef08a');
+  silk('J39', 0.058, 0.098, 19, '#fef08a');
+  silk('J40', 0.158, 0.033, 18, '#fef08a');
+  silk('J41', 0.190, 0.033, 18, '#fef08a');
+  silk('J42', 0.130, 0.086, 19, '#fef08a');
+  silk('J43', 0.236, 0.128, 19, '#fef08a');
 
-  silk('R23 1k', 0.110, 0.003, 18);
-  silk('R24 1k', 0.184, 0.030, 18);
-  silk('R19 1k', 0.100, 0.068, 18);
-  silk('R20 1.5k', 0.096, 0.106, 18);
-  silk('R21 2.2k', 0.136, 0.037, 18);
-  silk('R22 (?)', 0.174, 0.162, 20, '#fef08a');
-  silk('RV6', 0.244, 0.066, 20);
+  silk('R23 1k', 0.110, 0.003, 17);
+  silk('R24 1k', 0.180, 0.010, 16);
+  silk('R19 1k', 0.100, 0.062, 17);
+  silk('R20 1.5k', 0.100, 0.122, 17);
+  silk('R21 2.2k', 0.134, 0.062, 16);
+  silk('R22 (?)', 0.186, 0.160, 19, '#fef08a');
+  silk('RV6', 0.244, 0.066, 19);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -402,12 +402,12 @@ function ModuleMCM1({
         <meshLambertMaterial map={pcbTex} emissive="#ffffff" emissiveMap={pcbTex} emissiveIntensity={0.26} />
       </mesh>
 
-      {/* 4 Symmetric Brushed Aluminum Mounting Thumbscrews (inset to clear Labo 1 & POWER) */}
+      {/* 4 Brushed Aluminum Mounting Thumbscrews (zero collision with Labo 1, POWER, or Socket 55!) */}
       {[
         [-0.145, -0.154],
-        [0.145, -0.154],
-        [-0.145, 0.154],
-        [0.145, 0.154],
+        [0.165, -0.154],
+        [-0.258, 0.154],
+        [0.258, 0.154],
       ].map(([x, z], idx) => (
         <mesh key={idx} position={[x, 0.025, z]} raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.007, 0.007, 0.007, 14]} />
@@ -433,9 +433,9 @@ function ModuleMCM1({
         <meshLambertMaterial color="#18181b" />
       </mesh>
 
-      {/* Top-right Black DIN POWER Socket Housing (sized to clear white POWER & +12V silkscreen) */}
-      <mesh position={[0.254, 0.0275, -0.136]} raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.030, 0.015, 0.020]} />
+      {/* Top-right Black DIN POWER Socket Housing (centered on PWR_DIN z=-0.138, zero overhang) */}
+      <mesh position={[0.254, 0.0275, -0.138]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.030, 0.015, 0.024]} />
         <meshLambertMaterial color="#111827" />
       </mesh>
 
@@ -497,9 +497,9 @@ function ModuleMCM1({
       <Resistor3D position={[-0.014, 0.025, 0.128]} rotation={[Math.PI / 2, 0, 0]} bands={['#dc2626', '#dc2626', '#dc2626', '#eab308']} />
 
       {/* Circuits III 3D Resistors (horizontal R19/R21/R23/R24, vertical R20/R22?) */}
-      <Resistor3D position={[0.100, 0.025, 0.052]} rotation={[0, 0, Math.PI / 2]} bands={['#92400e', '#111827', '#dc2626', '#eab308']} />
+      <Resistor3D position={[0.100, 0.025, 0.046]} rotation={[0, 0, Math.PI / 2]} bands={['#92400e', '#111827', '#dc2626', '#eab308']} />
       <Resistor3D position={[0.120, 0.025, 0.098]} rotation={[Math.PI / 2, 0, 0]} bands={['#92400e', '#16a34a', '#dc2626', '#eab308']} />
-      <Resistor3D position={[0.138, 0.025, 0.052]} rotation={[0, 0, Math.PI / 2]} bands={['#dc2626', '#dc2626', '#dc2626', '#eab308']} />
+      <Resistor3D position={[0.136, 0.025, 0.046]} rotation={[0, 0, Math.PI / 2]} bands={['#dc2626', '#dc2626', '#dc2626', '#eab308']} />
       <Resistor3D position={[0.174, 0.025, 0.128]} rotation={[Math.PI / 2, 0, 0]} bands={['#92400e', '#111827', '#dc2626', '#eab308']} />
       <Resistor3D position={[0.114, 0.025, 0.018]} rotation={[0, 0, Math.PI / 2]} bands={['#92400e', '#111827', '#dc2626', '#eab308']} />
       <Resistor3D position={[0.178, 0.025, 0.018]} rotation={[0, 0, Math.PI / 2]} bands={['#92400e', '#111827', '#dc2626', '#eab308']} />

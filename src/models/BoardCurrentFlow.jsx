@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { useThree } from '@react-three/fiber';
+import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 
 const NO_RAYCAST = () => null;
@@ -110,7 +110,14 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
       if (j('J30') && !j('J32')) {
         blocked.push([-0.164, 0.068]);
       }
-      if ((j('J31') || (j('J30') && j('J32'))) && !j('J34') && !j('J36')) {
+      const feed45 = j('J31') || (j('J30') && j('J32'));
+      const hasExt45_46 =
+        (hasWireOn(wires, `${prefix}:45`) || (j('J32') && hasWireOn(wires, `${prefix}:44`))) &&
+        (hasWireOn(wires, `${prefix}:46`) || hasWireOn(wires, `${prefix}:49`));
+      if (feed45 && !j('J33') && !hasExt45_46) {
+        blocked.push([-0.096, 0.048]);
+      }
+      if (feed45 && !j('J34') && !j('J36')) {
         blocked.push([-0.034, 0.034]);
       }
 
@@ -118,7 +125,7 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
         paths.push({ pts: [[-0.212, 0.018], [-0.212, 0.044]], color: COLOR_FEED });
         if (j('J30')) {
           paths.push({ pts: [[-0.212, 0.044], [-0.212, 0.122]], color: COLOR_FEED });
-          paths.push({ pts: [[-0.212, 0.122], [-0.212, 0.144], [-0.070, 0.144]], color: COLOR_GND });
+          paths.push({ pts: [[-0.212, 0.122], [-0.212, 0.144], [-0.074, 0.144]], color: COLOR_GND });
           paths.push({ pts: [[-0.200, 0.096], [-0.164, 0.096], [-0.164, 0.068]], color: COLOR_FEED });
           if (j('J32')) {
             paths.push({ pts: [[-0.164, 0.068], [-0.164, 0.048], [-0.118, 0.048], [-0.118, 0.018]], color: COLOR_FEED });
@@ -128,71 +135,76 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
           paths.push({ pts: [[-0.164, 0.018], [-0.164, 0.048], [-0.118, 0.048], [-0.118, 0.018]], color: COLOR_FEED });
         }
 
-        const feed45 = j('J31') || (j('J30') && j('J32'));
-        const hasExt45_46 = hasWireOn(wires, `${prefix}:45`) && hasWireOn(wires, `${prefix}:46`);
         if (feed45 && (j('J33') || hasExt45_46)) {
           if (j('J33')) {
-            paths.push({ pts: [[-0.118, 0.018], [-0.118, 0.048], [-0.070, 0.048], [-0.070, 0.018]], color: COLOR_FEED });
+            paths.push({ pts: [[-0.118, 0.018], [-0.118, 0.048], [-0.074, 0.048], [-0.074, 0.018]], color: COLOR_FEED });
           }
-          paths.push({ pts: [[-0.070, 0.018], [0.008, 0.018]], color: COLOR_FEED });
+          const topEndX = j('J36') ? 0.008 : -0.034;
+          paths.push({ pts: [[-0.074, 0.018], [topEndX, 0.018]], color: COLOR_FEED });
 
           let hasLoad = false;
           if (j('J34')) {
             hasLoad = true;
-            paths.push({ pts: [[-0.034, 0.018], [-0.034, 0.112]], color: COLOR_FEED });
+            if (j('J35')) {
+              paths.push({ pts: [[-0.034, 0.018], [-0.034, 0.086], [-0.052, 0.086], [-0.052, 0.112], [-0.014, 0.112]], color: COLOR_FEED });
+            } else {
+              paths.push({ pts: [[-0.034, 0.018], [-0.034, 0.112], [-0.014, 0.112]], color: COLOR_FEED });
+            }
           }
           if (j('J36')) {
             hasLoad = true;
-            paths.push({ pts: [[0.008, 0.018], [0.008, 0.112]], color: COLOR_FEED });
+            paths.push({ pts: [[0.008, 0.018], [0.008, 0.112], [-0.014, 0.112]], color: COLOR_FEED });
           }
           if (hasLoad) {
-            paths.push({ pts: [[0.008, 0.112], [-0.014, 0.112], [-0.014, 0.144]], color: COLOR_GND });
             if (j('J37')) {
-              paths.push({ pts: [[0.008, 0.112], [0.016, 0.112], [0.016, 0.144]], color: COLOR_GND });
+              paths.push({ pts: [[-0.014, 0.112], [0.016, 0.112], [0.016, 0.144], [-0.074, 0.144]], color: COLOR_GND });
+            } else {
+              paths.push({ pts: [[-0.014, 0.112], [-0.014, 0.144], [-0.074, 0.144]], color: COLOR_GND });
             }
-            paths.push({ pts: [[0.016, 0.144], [-0.155, 0.144]], color: COLOR_GND });
           }
         }
       }
     }
 
     if (showC3) {
+      const isExternalLoad = montageId === 'tp1_thevenin' || montageId === 'tp1_norton';
+      const hasExt52_53 = hasWireOn(wires, `${prefix}:52`) && hasWireOn(wires, `${prefix}:53`);
       if (!j('J38')) {
         blocked.push([0.078, 0.030]);
       } else if (!j('J40') && !j('J41')) {
-        blocked.push([0.160, 0.052]);
+        blocked.push([0.158, 0.046]);
+      } else if (!isExternalLoad && !j('J42') && !hasExt52_53) {
+        blocked.push([0.146, 0.086]);
       }
 
       if (isEnergized && j('J38') && !j('J39')) {
-        const isExternalLoad = montageId === 'tp1_thevenin' || montageId === 'tp1_norton';
         paths.push({ pts: [[0.078, 0.018], [0.148, 0.018]], color: COLOR_FEED });
         paths.push({ pts: [[0.148, 0.018], [0.200, 0.018]], color: COLOR_GND });
-        paths.push({ pts: [[0.078, 0.018], [0.078, 0.052], [0.120, 0.052]], color: COLOR_FEED });
-        paths.push({ pts: [[0.120, 0.052], [0.120, 0.148]], color: COLOR_GND });
-        paths.push({ pts: [[0.120, 0.052], [0.160, 0.052]], color: COLOR_FEED });
+        paths.push({ pts: [[0.078, 0.018], [0.078, 0.046], [0.120, 0.046]], color: COLOR_FEED });
+        paths.push({ pts: [[0.120, 0.046], [0.120, 0.148], [0.100, 0.148]], color: COLOR_GND });
+        paths.push({ pts: [[0.120, 0.046], [0.158, 0.046]], color: COLOR_FEED });
 
         if (j('J40')) {
-          paths.push({ pts: [[0.160, 0.052], [0.174, 0.052], [0.174, 0.064]], color: COLOR_FEED });
+          paths.push({ pts: [[0.158, 0.046], [0.174, 0.046], [0.174, 0.068]], color: COLOR_FEED });
         }
         if (j('J41')) {
           paths.push({
             pts: [
-              [0.148, 0.018], [0.148, 0.005], [0.244, 0.005], [0.244, 0.052],
-              [0.174, 0.052], [0.174, 0.064],
+              [0.148, 0.018], [0.148, 0.005], [0.244, 0.005], [0.244, 0.046],
+              [0.174, 0.046], [0.174, 0.068],
             ],
             color: COLOR_FEED,
           });
         }
 
-        const hasExt52_53 = hasWireOn(wires, `${prefix}:52`) && hasWireOn(wires, `${prefix}:53`);
         if ((j('J40') || j('J41')) && !isExternalLoad && (j('J42') || hasExt52_53)) {
           if (j('J42')) {
-            paths.push({ pts: [[0.174, 0.064], [0.146, 0.064], [0.146, 0.104], [0.174, 0.104]], color: COLOR_FEED });
+            paths.push({ pts: [[0.174, 0.068], [0.146, 0.068], [0.146, 0.104], [0.174, 0.104]], color: COLOR_FEED });
           }
           if (j('J43')) {
-            paths.push({ pts: [[0.174, 0.104], [0.206, 0.104], [0.206, 0.148], [0.120, 0.148]], color: COLOR_GND });
+            paths.push({ pts: [[0.174, 0.104], [0.174, 0.114], [0.206, 0.114], [0.206, 0.148], [0.100, 0.148]], color: COLOR_GND });
           } else {
-            paths.push({ pts: [[0.174, 0.104], [0.174, 0.148], [0.120, 0.148]], color: COLOR_GND });
+            paths.push({ pts: [[0.174, 0.104], [0.174, 0.148], [0.100, 0.148]], color: COLOR_GND });
           }
         }
       }
@@ -394,9 +406,9 @@ export function describeCurrentFlow({
 
     const filterCaps = [];
     if (j('C1') && j('J27')) filterCaps.push('C1 10µF');
-    if (j('C2')) filterCaps.push('C2 47µF');
+    if (j('C2')) filterCaps.push('C2 10µF');
     if (j('C3') && j('J27')) filterCaps.push('C3 100µF');
-    if (j('C4')) filterCaps.push('C4 220µF');
+    if (j('C4')) filterCaps.push('C4 100µF');
     if (j('C5')) filterCaps.push('C5 470µF');
     const filterNote = filterCaps.length ? ` · Filtrage ${filterCaps.join('+')}` : '';
     const bridgeNote = `${j('J24') ? 'J24 shunt L, ' : ''}${j('J28') ? 'J28 shunt 7–8' : 'ampèremètre 7–8'}`;
@@ -628,43 +640,32 @@ function BoardCurrentFlow({
     invalidate();
   }, [beads, y, dummy, invalidate]);
 
-  // Vsync-aligned demand-mode ticker (~12.5 FPS) with visibility pause & zero-re-render Graetz alternation
+  // Smooth R3F-native ticker (single scheduler, opaque 2-draw-call GPU path, auto-pauses when hidden)
+  useFrame((state, delta) => {
+    if (!isEnergized || beads.length === 0 || document.hidden) return;
+    const dt = Math.min(delta, 0.08);
+    phaseRef.current = (phaseRef.current + dt * 0.46) % 1000;
+    const now = performance.now();
+    if (hasCycleSplit && now - lastSwitchRef.current >= 2600) {
+      halfCycleRef.current = halfCycleRef.current === 0 ? 1 : 0;
+      lastSwitchRef.current = now;
+      updateRibbonMatrices(halfCycleRef.current);
+    }
+    updateBeadMatrices(phaseRef.current, halfCycleRef.current);
+    state.invalidate();
+  });
+
+  // Kick-start demand loop when energized and resume cleanly on tab focus
   useEffect(() => {
     if (!isEnergized || beads.length === 0) return undefined;
-    let cancelled = false;
-    let rafId = null;
-    let lastDraw = performance.now();
-    lastSwitchRef.current = lastDraw;
-    const FRAME_INTERVAL_MS = 80;
-
-    const loop = (now) => {
-      if (cancelled) return;
-      rafId = requestAnimationFrame(loop);
-      if (document.hidden) {
-        lastDraw = now;
-        return;
-      }
-      const elapsed = now - lastDraw;
-      if (elapsed < FRAME_INTERVAL_MS) return;
-      const dt = Math.min(elapsed / 1000, 0.12);
-      lastDraw = now;
-
-      phaseRef.current = (phaseRef.current + dt * 0.42) % 1000;
-      if (hasCycleSplit && now - lastSwitchRef.current >= 2600) {
-        halfCycleRef.current = halfCycleRef.current === 0 ? 1 : 0;
-        lastSwitchRef.current = now;
-        updateRibbonMatrices(halfCycleRef.current);
-      }
-      updateBeadMatrices(phaseRef.current, halfCycleRef.current);
-      invalidate();
+    lastSwitchRef.current = performance.now();
+    invalidate();
+    const onVis = () => {
+      if (!document.hidden) invalidate();
     };
-
-    rafId = requestAnimationFrame(loop);
-    return () => {
-      cancelled = true;
-      if (rafId !== null) cancelAnimationFrame(rafId);
-    };
-  }, [isEnergized, beads, ribbons, hasCycleSplit, y, invalidate]);
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [isEnergized, beads.length, invalidate]);
 
   return (
     <group>
@@ -674,7 +675,7 @@ function BoardCurrentFlow({
         frustumCulled={false}
         raycast={NO_RAYCAST}
       >
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.84} depthWrite={false} />
+        <meshBasicMaterial color="#ffffff" />
       </instancedMesh>
 
       <instancedMesh

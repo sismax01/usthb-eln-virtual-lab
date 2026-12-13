@@ -739,4 +739,73 @@ test('TP2 Audit: forbidden GBF→OUT_POS, Zener direct-no-R1 via P5, unused-bloc
   assert.ok(vZenerWarn.warnings.some((w) => w.code === 'ZENER_CH2_INV_OFF'));
 });
 
+// 20. TP1 FN/FP Audit & J35 Physics Regression Suite
+test('TP1 Audit: opposite-block jumpers/wires, shorts, parallel ammeter, cross-rail, Thévenin leaks, 46=49 & J32=44=45 FP fixes, J35 solver', () => {
+  const ohm = MONTAGES_BY_ID.tp1_loi_ohm;
+  const th = MONTAGES_BY_ID.tp1_thevenin;
+  const nor = MONTAGES_BY_ID.tp1_norton;
+  const sup = MONTAGES_BY_ID.tp1_superposition;
+
+  const ohmJ = Object.fromEntries(ohm.getRequiredJumpers('default').map((k) => [k, true]));
+  const thJ = Object.fromEntries(th.getRequiredJumpers('charge').map((k) => [k, true]));
+  const norJ = Object.fromEntries(nor.getRequiredJumpers('default').map((k) => [k, true]));
+  const supJ = Object.fromEntries(sup.getRequiredJumpers('default').map((k) => [k, true]));
+
+  // FN-1: Opposite-block jumpers must trigger danger
+  assert.equal(validateMontage({ montage: ohm, wires: ohm.getAutoWires('default'), jumpers: { ...ohmJ, 'module_mcm1:J34': true } }).status, 'danger', 'J34 in Circuits III Loi Ohm -> danger');
+  assert.equal(validateMontage({ montage: th, variant: 'charge', wires: th.getAutoWires('charge'), jumpers: { ...thJ, 'module_mcm1:J31': true } }).status, 'danger', 'J31 in Circuits III Thevenin -> danger');
+  assert.equal(validateMontage({ montage: nor, wires: nor.getAutoWires('default'), jumpers: { ...norJ, 'module_mcm1:J35': true } }).status, 'danger', 'J35 in Circuits III Norton -> danger');
+  assert.equal(validateMontage({ montage: sup, wires: sup.getAutoWires('default'), jumpers: { ...supJ, 'module_mcm1:J38': true } }).status, 'danger', 'J38 in Circuits II Superposition -> danger');
+
+  // FN-2: Opposite-block stray wires must trigger danger (while common GND 43/48/55 remains allowed)
+  assert.equal(validateMontage({ montage: ohm, wires: [...ohm.getAutoWires('default'), { id: 'bad-c2', from: 'module_mcm1:45', to: 'module_mcm1:46', color: '#3b82f6' }], jumpers: ohmJ }).status, 'danger', 'Stray Circuits II wire in Loi Ohm -> danger');
+  assert.equal(validateMontage({ montage: sup, wires: [...sup.getAutoWires('default'), { id: 'bad-c3', from: 'module_mcm1:52', to: 'module_mcm1:53', color: '#3b82f6' }], jumpers: supJ }).status, 'danger', 'Stray Circuits III wire in Superposition -> danger');
+
+  // FN-3: Superposition forbidden shorts (42-48, 42-46, 44-46, 41-49, 45-49) -> danger
+  for (const [a, b] of [['42', '48'], ['42', '46'], ['44', '46'], ['41', '49'], ['45', '49']]) {
+    const v = validateMontage({ montage: sup, wires: [...sup.getAutoWires('default'), { id: `sh-${a}-${b}`, from: `module_mcm1:${a}`, to: `module_mcm1:${b}`, color: '#ef4444' }], jumpers: supJ });
+    assert.equal(v.status, 'danger', `Superposition short ${a}<->${b} must be danger`);
+  }
+
+  // FN-4: Superposition ammeter in parallel across 41/42/44 <-> 48 -> danger
+  for (const node of ['41', '42', '44']) {
+    const wires = sup.getAutoWires('default').map((w) => {
+      if (w.from === 'module_mcm1:45' && w.to.startsWith('multimeter_phywe_a')) return { ...w, from: `module_mcm1:${node}` };
+      if (w.to === 'module_mcm1:46' && w.from.startsWith('multimeter_phywe_a')) return { ...w, to: 'module_mcm1:48' };
+      return w;
+    });
+    const v = validateMontage({ montage: sup, wires, jumpers: supJ });
+    assert.equal(v.status, 'danger', `Ammeter across ${node}<->48 must be danger`);
+  }
+
+  // FN-5: Front-panel cross-rail danger on S4_0V and S5_NEG
+  const vS4 = validateMontage({ montage: ohm, wires: [...ohm.getAutoWires('default'), { id: 'bad-s4', from: 'alim_ps1_psu:S4_0V', to: 'module_mcm1:52', color: '#ef4444' }], jumpers: ohmJ });
+  assert.equal(vS4.status, 'danger', 'Cross-rail wire from S4_0V to MCM1 must be danger');
+  const vS5 = validateMontage({ montage: ohm, wires: [...ohm.getAutoWires('default'), { id: 'bad-s5', from: 'alim_ps1_psu:S5_NEG', to: 'module_mcm1:55', color: '#18181b' }], jumpers: ohmJ });
+  assert.equal(vS5.status, 'danger', 'Cross-rail wire from S5_NEG to MCM1 must be danger');
+
+  // FN-6: Thévenin 54<->55 short & R4-R3 midpoint tied to 51 -> danger
+  const vTh54 = validateMontage({ montage: th, variant: 'charge', wires: [...th.getAutoWires('charge'), { id: 'bad-54', from: 'module_mcm1:54', to: 'module_mcm1:55', color: '#18181b' }], jumpers: thJ });
+  assert.equal(vTh54.status, 'danger', 'Thevenin 54<->55 short must be danger');
+  const vThMid51 = validateMontage({ montage: th, variant: 'charge', wires: [...th.getAutoWires('charge'), { id: 'bad-mid51', from: 'decade_psy_r4:E2', to: 'module_mcm1:51', color: '#f59e0b' }], jumpers: thJ });
+  assert.notEqual(vThMid51.status, 'valid', 'Thevenin R4-R3 midpoint shorted to 51 must not be valid');
+
+  // FP-1: Superposition ammeter return connected to 49 (same trace as 46) -> valid
+  const supVia49 = sup.getAutoWires('default').map((w) => (w.to === 'module_mcm1:46' ? { ...w, to: 'module_mcm1:49' } : w));
+  assert.equal(validateMontage({ montage: sup, wires: supVia49, jumpers: supJ }).status, 'valid', 'FP-1: Ammeter COM on 49 (=46) must be valid');
+
+  // FP-2: Superposition ammeter + connected to 44 when J32 closed (=45) -> valid
+  const supVia44 = sup.getAutoWires('default').map((w) => (w.from === 'module_mcm1:45' ? { ...w, from: 'module_mcm1:44' } : w));
+  assert.equal(validateMontage({ montage: sup, wires: supVia44, jumpers: supJ }).status, 'valid', 'FP-2: Ammeter + on 44 (=45 via J32) must be valid');
+
+  // Physics: J35 open adds R17 (1k) in series with R15 (1k) => R_branch = 2k || 1.5k = 857.14Ω => R_eq = 3057.14Ω => I = 3.925 mA
+  const vSupOk = { status: 'valid', meterPolarities: {} };
+  const sJ35Closed = solveMontageCircuit({ montage: sup, validation: vSupOk, jumpers: supJ, sourceVoltage: 12, powerOn: true });
+  const sJ35Open = solveMontageCircuit({ montage: sup, validation: vSupOk, jumpers: { ...supJ, 'module_mcm1:J35': false }, sourceVoltage: 12, powerOn: true });
+  const iClosed = sJ35Closed.readings.find((r) => r.id === 'multimeter_phywe_a')?.value;
+  const iOpen = sJ35Open.readings.find((r) => r.id === 'multimeter_phywe_a')?.value;
+  assert.ok(Math.abs(iClosed - 4.2857) < 0.05, `J35 closed expected ~4.29 mA, got ${iClosed}`);
+  assert.ok(Math.abs(iOpen - 3.9252) < 0.05, `J35 open expected ~3.93 mA, got ${iOpen}`);
+});
+
 console.log(`\nALL ${passed} ENGINE TESTS PASSED!`);

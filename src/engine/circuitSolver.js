@@ -366,9 +366,12 @@ export function solveMontageCircuit({
   } else if (montage.id === 'tp1_superposition') {
     const supplyClosed = Boolean(jumpers['module_mcm1:J30']) && Boolean(jumpers['module_mcm1:J32']);
     const E = supplyClosed ? sourceVoltage : 0;
-    const r15Ok = Boolean(jumpers['module_mcm1:J34']) && Boolean(jumpers['module_mcm1:J35']);
-    const r16Ok = Boolean(jumpers['module_mcm1:J36']);
-    const rPar = r15Ok && r16Ok ? 600 : r15Ok ? 1000 : r16Ok ? 1500 : Infinity;
+    const j34 = Boolean(jumpers['module_mcm1:J34']);
+    const j35 = Boolean(jumpers['module_mcm1:J35']);
+    const r15Branch = j34 ? (j35 ? 1000 : 2000) : Infinity; // J35 shunts R17 (1k) in series with R15 (1k)
+    const r16Branch = Boolean(jumpers['module_mcm1:J36']) ? 1500 : Infinity;
+    const gPar = (Number.isFinite(r15Branch) ? 1 / r15Branch : 0) + (Number.isFinite(r16Branch) ? 1 / r16Branch : 0);
+    const rPar = gPar > 0 ? 1 / gPar : Infinity;
     const Req = rPar + 2200;
     const I_mA = Number.isFinite(Req) ? (E / Req) * 1000 : 0;
     const U_R18 = (I_mA / 1000) * 2200;

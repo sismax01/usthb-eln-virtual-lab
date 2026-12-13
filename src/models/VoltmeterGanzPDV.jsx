@@ -24,7 +24,7 @@ function createGanzSelectorTexture() {
   ctx.fillStyle = '#0f172a';
   ctx.font = 'bold 26px Inter, Arial, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('CALIBRE V', 128, 256);
+  ctx.fillText('CALIBRE V', 128, 286);
 
   const cx = 128;
   const cy = 382;
@@ -214,7 +214,7 @@ export default function VoltmeterGanzPDV({
       </mesh>
 
       {/* Animated Rotary Calibre Selector Knob */}
-      <group ref={knobRef} position={[0.088, 0.076, 0.048]}>
+      <group ref={knobRef} position={[0.088, 0.076, 0.0453]}>
         <mesh raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.016, 0.018, 0.022, 16]} />
           <meshLambertMaterial color="#18181b" />
