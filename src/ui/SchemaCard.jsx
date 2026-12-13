@@ -87,6 +87,18 @@ export default function SchemaCard({ montage, variant = 'default', practiceMode 
                   Variante active : <span className="text-white">{activeVariantObj.label}</span>
                 </div>
               )}
+              {(montage?.id === 'tp2_mono_alternance' || montage?.id === 'tp2_pont_graetz') &&
+                variant === 'sans_filtre' &&
+                showingSolution && (
+                  <div className="px-2.5 py-1 rounded-lg bg-amber-950/75 border border-amber-500/45 text-[11px] font-semibold text-amber-200">
+                    Variante Sans filtre : laisser <span className="font-mono text-white">J21, J23, J25, J27</span> OUVERTS.
+                  </div>
+                )}
+              {montage?.id === 'tp3_amplificateur_ec' && variant === 'sans_CE' && showingSolution && (
+                <div className="px-2.5 py-1 rounded-lg bg-amber-950/75 border border-amber-500/45 text-[11px] font-semibold text-amber-200">
+                  Variante sans CE : ne PAS câbler le fil <span className="font-mono text-white">RE → CE+</span>.
+                </div>
+              )}
               <div className="rounded-xl bg-white p-3 flex items-center justify-center max-h-[78vh] overflow-auto">
                 <img
                   src={activeSrc}
@@ -160,9 +172,17 @@ export default function SchemaCard({ montage, variant = 'default', practiceMode 
           </div>
         )}
 
+        {(montage?.id === 'tp2_mono_alternance' || montage?.id === 'tp2_pont_graetz') &&
+          variant === 'sans_filtre' &&
+          showingSolution && (
+            <div className="px-2 py-1 rounded-lg bg-amber-950/70 border border-amber-500/45 text-[10px] font-semibold text-amber-200">
+              Variante Sans filtre : laisser <span className="font-mono text-white">J21, J23, J25, J27</span> OUVERTS.
+            </div>
+          )}
+
         {montage?.id === 'tp3_amplificateur_ec' && variant === 'sans_CE' && showingSolution && (
           <div className="px-2 py-1 rounded-lg bg-amber-950/70 border border-amber-500/45 text-[10px] font-semibold text-amber-200">
-            Variante sans CE : ne PAS câbler le pont orange <span className="font-mono text-white">RE → CE+</span>.
+            Variante sans CE : ne PAS câbler le fil <span className="font-mono text-white">RE → CE+</span>.
           </div>
         )}
 

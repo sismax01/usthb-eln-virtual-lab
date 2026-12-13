@@ -1023,8 +1023,9 @@ export default function App() {
       powerOn: activePowerOn,
       simulationActive: Boolean(activeSimulation?.active),
       activeInstrumentIds,
+      wires: activeWires,
     });
-  }, [showCurrentFlow, activeTab, practiceMode, montageId, activeJumpers, activePowerOn, activeSimulation?.active, activeInstrumentIds]);
+  }, [showCurrentFlow, activeTab, practiceMode, montageId, activeJumpers, activePowerOn, activeSimulation?.active, activeInstrumentIds, activeWires]);
 
   return (
     <div className="flex flex-col w-screen h-dvh overflow-hidden bg-slate-950">
@@ -1184,23 +1185,31 @@ export default function App() {
         {currentFlowInfo && !verificationResult && !focusedMeterId && (
           <div
             className={`pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-20 flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-950/95 border shadow-lg text-[11px] leading-snug max-w-[calc(100%-20px)] sm:max-w-[700px] ${
-              currentFlowInfo.status === 'blocked'
-                ? 'border-red-500/60 text-red-200'
-                : currentFlowInfo.status === 'flowing'
-                  ? 'border-emerald-400/50 text-emerald-100'
-                  : 'border-amber-400/45 text-amber-100'
+              currentFlowInfo.status === 'short'
+                ? 'border-red-500/80 text-red-100 bg-red-950/95'
+                : currentFlowInfo.status === 'blocked'
+                  ? 'border-amber-500/65 text-amber-100'
+                  : currentFlowInfo.status === 'flowing'
+                    ? 'border-emerald-400/50 text-emerald-100'
+                    : 'border-slate-600/60 text-slate-200'
             }`}
           >
             <span
               className={`px-1.5 py-0.5 rounded-md font-bold shrink-0 ${
-                currentFlowInfo.status === 'blocked'
-                  ? 'bg-red-500/20 text-red-300'
-                  : currentFlowInfo.status === 'flowing'
-                    ? 'bg-emerald-500/20 text-emerald-300'
-                    : 'bg-amber-500/20 text-amber-300'
+                currentFlowInfo.status === 'short'
+                  ? 'bg-red-500/30 text-red-200'
+                  : currentFlowInfo.status === 'blocked'
+                    ? 'bg-amber-500/25 text-amber-300'
+                    : currentFlowInfo.status === 'flowing'
+                      ? 'bg-emerald-500/20 text-emerald-300'
+                      : 'bg-slate-700/60 text-slate-200'
               }`}
             >
-              {currentFlowInfo.status === 'blocked' ? '⛔ Bloqué' : '⚡ Courant'}
+              {currentFlowInfo.status === 'short'
+                ? '🔴 Court-circuit'
+                : currentFlowInfo.status === 'blocked'
+                  ? '⛔ Bloqué'
+                  : '⚡ Courant'}
             </span>
             <span className="font-medium">{currentFlowInfo.text}</span>
           </div>
@@ -1328,7 +1337,7 @@ export default function App() {
           showLabels={showLabels}
           onToggleLabels={() => setShowLabels((s) => !s)}
           showCurrentFlow={activeTab === 'trainer' && practiceMode ? false : showCurrentFlow}
-          onToggleCurrentFlow={() => setShowCurrentFlow((s) => !s)}
+          onToggleCurrentFlow={() => { if (activeTab === 'trainer' && practiceMode) return; setShowCurrentFlow((s) => !s); }}
           showNavPad={showNavPad}
           onToggleNavPad={() => setShowNavPad((v) => !v)}
           practiceMode={activeTab === 'trainer' && practiceMode}

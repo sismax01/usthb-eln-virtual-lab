@@ -265,7 +265,7 @@ export default function BottomToolDock({
             title={
               practiceMode
                 ? 'Indisponible en Mode Examen'
-                : 'Visualiser le trajet réel du courant (actif quand le montage est valide et sous tension)'
+                : 'Visualiser le trajet réel du courant (trace le courant et les points bloqués en direct)'
             }
             className={`flex items-center gap-1 px-2 py-1.5 sm:py-1 rounded-full text-xs font-medium border transition shrink-0 ${
               practiceMode
