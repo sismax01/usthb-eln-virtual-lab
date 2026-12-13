@@ -137,10 +137,10 @@ export function buildMeterStatus({ id, base, label, signedVal, unit, customCalib
   };
 }
 
-function simulateRectifier({ rmsV = 24, fullWave = false, capUf = 0, rLoad = 1000, secDiv = 0.005 }) {
+function simulateRectifier({ vpp = 20, fullWave = false, capUf = 0, rLoad = 1000, secDiv = 0.005 }) {
   const freq = 50;
   const T = 1 / freq;
-  const Em = rmsV * Math.SQRT2;
+  const Em = vpp / 2;
   const vd = fullWave ? 1.4 : 0.7;
   const sMax = Math.max(0, Em - vd);
   const duration = Math.max(0.001, secDiv * 10);
@@ -398,7 +398,7 @@ export function solveMontageCircuit({
       (jumpers['module_mcm3:J31'] ? 1 / 2200 : 0);
     const rLoad = gLoad > 0 ? 1 / gLoad : 1000;
     const effectiveSecDiv = secDiv || 0.005;
-    const rect = simulateRectifier({ rmsV: sourceVoltage, fullWave, capUf, rLoad, secDiv: effectiveSecDiv });
+    const rect = simulateRectifier({ vpp: sourceVoltage, fullWave, capUf, rLoad, secDiv: effectiveSecDiv });
     oscilloscopeData =
       fullWave && validation?.graetzUsesCh1Only
         ? { active, ...rect, ch1: rect.ch2, ch2: null, ch1DcOffset: rect.ch2DcOffset, ch2DcOffset: 0 }

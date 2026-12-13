@@ -97,6 +97,7 @@ function createGFGPanelTexture() {
 export default function GbfGFG8015G({
   instrumentId = 'gbf_gfg8015g',
   powerOn = false,
+  sourceVoltage = 20,
   gbfAmplitudeMv = 20,
   montageId = '',
   selectedTerminal,
@@ -117,8 +118,10 @@ export default function GbfGFG8015G({
   const activeRangeIdx = isTp3 ? 3 : 4;
   const activeWaveIdx = 10; // Sine wave (∿)
 
-  // Map amplitude 5..50 mV -> knob angle
-  const amplFrac = Math.max(0, Math.min(1, (Number(gbfAmplitudeMv) - 5) / 45));
+  // Map amplitude: TP3 uses 5..50 mV (gbfAmplitudeMv), TP2 uses 0..24 Vpp (sourceVoltage)
+  const amplFrac = isTp3
+    ? Math.max(0, Math.min(1, (Number(gbfAmplitudeMv) - 5) / 45))
+    : Math.max(0, Math.min(1, Number(sourceVoltage) / 24));
   const targetAmplAngle = (1 - 2 * amplFrac) * 2.2;
   // Vernier dial: match painted .2..2.0 arc (0.72*PI .. 2.28*PI)
   const targetFreqVal = isTp3 ? 1.0 : 0.5;
@@ -135,7 +138,7 @@ export default function GbfGFG8015G({
       freqRef.current.userData.init = true;
     }
     invalidate();
-  }, [gbfAmplitudeMv, montageId, powerOn, targetAmplAngle, targetFreqAngle, invalidate]);
+  }, [sourceVoltage, gbfAmplitudeMv, montageId, powerOn, targetAmplAngle, targetFreqAngle, invalidate]);
 
   useEffect(() => {
     return () => {

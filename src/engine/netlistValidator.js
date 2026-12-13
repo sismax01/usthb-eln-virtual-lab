@@ -247,7 +247,7 @@ export function validateMontage({
     ['alim_ps1_psu:S4_P12', 'alim_ps1_psu:S4_0V', 'Alimentation PS1 (+12V / 0V)'],
     ['alim_ps1_psu:S5_POS', 'alim_ps1_psu:S5_NEG', 'Alimentation PS1 S5 (+ / −)'],
     ['alim_ps1_psu:S2_AC1', 'alim_ps1_psu:S2_AC2', 'Secondaire 24V~ (PS1 S2)'],
-    ['module_mcm3:AC1', 'module_mcm3:AC2', 'Secondaire 24V~ (MCM3)'],
+    ['module_mcm3:AC1', 'module_mcm3:AC2', 'Entrée AC (MCM3 AC1 / AC2)'],
     ['alim_voltcraft:POS', 'alim_voltcraft:NEG', 'Alimentation Voltcraft (+ / −)'],
     ['gbf_gfg8015g:OUT_SIG', 'gbf_gfg8015g:OUT_GND', 'Sortie GBF (OUT / GND)'],
     ['platine_transistor:VCC', 'platine_transistor:GND', 'Rail Platine (+Vcc / GND)'],
@@ -281,8 +281,6 @@ export function validateMontage({
     uf.connected('alim_ps1_psu:DIN_OUT', 'module_mcm3:PWR_DIN');
   if (
     montage.id.startsWith('tp1_') ||
-    montage.id === 'tp2_mono_alternance' ||
-    montage.id === 'tp2_pont_graetz' ||
     montage.id === 'tp3_statique_ec'
   ) {
     const isTp3Stat = montage.id === 'tp3_statique_ec';
@@ -322,19 +320,7 @@ export function validateMontage({
         for (const w of wires) {
           if (w.from === railTerm || w.to === railTerm) culpritSet.add(w.id);
         }
-        const isS2OnMcm3 =
-          (railTerm === 'alim_ps1_psu:S2_AC1' || railTerm === 'alim_ps1_psu:S2_AC2') &&
-          (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz');
-        if (isS2OnMcm3 && !dinWired) {
-          addError(
-            'TP2_USE_DIN_NOT_S2',
-            '⚠ Mauvaise alimentation : utilisez le câble DIN POWER (pas S2 24V~)',
-            'Sur le banc USTHB, la carte MCM3 est alimentée en 24V~ uniquement par le câble DIN latéral (PS1 Côté Droit → MCM3 POWER). Retire les câbles sur S2 !',
-            null,
-            null,
-            false
-          );
-        } else if (isTp3Stat) {
+        if (isTp3Stat) {
           addError(
             `CROSS_RAIL_${railTerm}`,
             `⚠ Conflit d’alimentation : ${railLabel} branchée sur la Platine BJT !`,
@@ -357,13 +343,13 @@ export function validateMontage({
     }
   }
 
-  // TP2 Graetz critical checks: COM ≠ 24V~ & CH1 warning
+  // TP2 Graetz critical checks: COM ≠ AC1/AC2/GBF & CH1 warning
   if (montage.id === 'tp2_pont_graetz') {
     const acNodes = [
       'module_mcm3:AC1',
       'module_mcm3:AC2',
-      'alim_ps1_psu:S2_AC1',
-      'alim_ps1_psu:S2_AC2',
+      'gbf_gfg8015g:OUT_SIG',
+      'gbf_gfg8015g:OUT_GND',
     ];
     let bestGraetz = null;
     for (const ac of acNodes) {
@@ -372,8 +358,8 @@ export function validateMontage({
         if (!bestGraetz || p.length < bestGraetz.path.length) {
           bestGraetz = {
             code: 'GRAETZ_COM_SHORT',
-            title: '⚠ Court-circuit de masse (COM ≠ 24V~)',
-            message: 'Dans le pont de Graetz, la masse COM de l’oscilloscope ne doit JAMAIS être reliée au secondaire 24V~ (cela court-circuite la diode D6). Reliez COM uniquement à R2−.',
+            title: '⚠ Court-circuit de masse (COM ≠ AC / GBF)',
+            message: 'Dans le pont de Graetz, la masse COM de l’oscilloscope ne doit JAMAIS être reliée à l’entrée AC (AC1/AC2 ou GBF : cela court-circuite la diode D6). Reliez COM uniquement à R2−.',
             a: 'oscillo_caltek:COM',
             b: ac,
             path: p,
@@ -385,8 +371,8 @@ export function validateMontage({
         if (!bestGraetz || p.length < bestGraetz.path.length) {
           bestGraetz = {
             code: 'GRAETZ_OUTNEG_SHORT',
-            title: '⚠ Court-circuit Pont de Graetz (R2− relié à 24V~)',
-            message: 'La sortie négative R2− du pont de Graetz ne doit pas être reliée à l’entrée alternative 24V~ (court-circuit de D6).',
+            title: '⚠ Court-circuit Pont de Graetz (R2− relié à AC / GBF)',
+            message: 'La sortie négative R2− du pont de Graetz ne doit pas être reliée à l’entrée alternative (AC1/AC2 ou GBF : court-circuit de D6).',
             a: 'module_mcm3:OUT_NEG',
             b: ac,
             path: p,
@@ -507,13 +493,13 @@ export function validateMontage({
     ],
     tp2_mono_alternance: [
       ['module_mcm3:OUT_POS', 'module_mcm3:OUT_NEG', 'Charge R2 court-circuitée (R2+ ↔ R2−)'],
-      ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (24V~ ↔ R2+)'],
-      ['module_mcm3:AC1', 'module_mcm3:OUT_NEG', 'Secondaire 24V~ court-circuité à la masse (24V~ ↔ R2−)'],
+      ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (AC1 ↔ R2+)'],
+      ['module_mcm3:AC1', 'module_mcm3:OUT_NEG', 'Entrée AC1 court-circuitée à la masse (AC1 ↔ R2−)'],
     ],
     tp2_pont_graetz: [
       ['module_mcm3:OUT_POS', 'module_mcm3:OUT_NEG', 'Charge R2 court-circuitée (R2+ ↔ R2−)'],
-      ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (24V~ ↔ R2+)'],
-      ['module_mcm3:AC2', 'module_mcm3:OUT_POS', 'Diode D5 court-circuitée (24V~ ↔ R2+)'],
+      ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (AC1 ↔ R2+)'],
+      ['module_mcm3:AC2', 'module_mcm3:OUT_POS', 'Diode D5 court-circuitée (AC2 ↔ R2+)'],
     ],
     tp2_zener_xy: [
       ['module_mcm3:Z_A', 'module_mcm3:Z_B', 'Résistance R1 court-circuitée (A ↔ B)'],
@@ -702,6 +688,13 @@ export function validateMontage({
       uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_C')) ||
     (uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:Z_C') &&
       uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:Z_A'));
+
+  const tp2RectifierGbfWired =
+    (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') &&
+    ((uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:AC1') &&
+      uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:AC2')) ||
+      (uf.connected('gbf_gfg8015g:OUT_SIG', 'module_mcm3:AC2') &&
+        uf.connected('gbf_gfg8015g:OUT_GND', 'module_mcm3:AC1')));
 
   // FN fix: GBF directly across Zener Z1 (Z_B <-> Z_C) without limiting resistor R1
   if (montage.id === 'tp2_zener_xy') {
@@ -978,6 +971,13 @@ export function validateMontage({
       montage.id === 'tp2_pont_graetz' &&
       graetzUsesCh1Only &&
       item.id === 'w_ch2'
+    ) {
+      return { ...item, done: true };
+    }
+    if (
+      (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') &&
+      ['w_gbf_ac1', 'w_gbf_ac2'].includes(item.id) &&
+      tp2RectifierGbfWired
     ) {
       return { ...item, done: true };
     }

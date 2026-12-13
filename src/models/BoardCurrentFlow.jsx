@@ -407,7 +407,7 @@ export function describeCurrentFlow({
       if (!loadLabel) return { status: 'blocked', text: 'Bloqué avant la charge : fermez J29 pour relier R2 (1k).' };
       return {
         status: 'flowing',
-        text: `Alt + : 24V~ → D3(J14) → ${loadLabel} → D6(J17)  |  Alt − : 24V~ → D5(J16) → ${loadLabel} → D4(J15) (${bridgeNote}${filterNote})`,
+        text: `Alt + : GBF(AC1) → D3(J14) → ${loadLabel} → D6(J17)  |  Alt − : GBF(AC2) → D5(J16) → ${loadLabel} → D4(J15) (${bridgeNote}${filterNote})`,
       };
     }
 
@@ -415,7 +415,7 @@ export function describeCurrentFlow({
     const retJmp = j('J20') ? 'J20' : j('J17') ? 'J17' : 'J15';
     return {
       status: 'flowing',
-      text: `24V~ → ${topDiode} → rail + (${bridgeNote}) → ${loadLabel || 'charge'} → retour ${retJmp} → 24V~${filterNote}`,
+      text: `GBF(AC1) → ${topDiode} → rail + (${bridgeNote}) → ${loadLabel || 'charge'} → retour ${retJmp} → AC2${filterNote}`,
     };
   }
 
@@ -630,36 +630,41 @@ function BoardCurrentFlow({
     invalidate();
   }, [beads, y, dummy, invalidate]);
 
-  // Lightweight ~20 FPS demand-mode ticker with visibility pause & zero-re-render Graetz alternation
+  // Vsync-aligned demand-mode ticker (~12.5 FPS) with visibility pause & zero-re-render Graetz alternation
   useEffect(() => {
     if (!isEnergized || beads.length === 0) return undefined;
     let cancelled = false;
-    let timerId = null;
-    let last = performance.now();
-    lastSwitchRef.current = last;
+    let rafId = null;
+    let lastDraw = performance.now();
+    lastSwitchRef.current = lastDraw;
+    const FRAME_INTERVAL_MS = 80;
 
-    const tick = () => {
+    const loop = (now) => {
       if (cancelled) return;
-      const now = performance.now();
-      if (!document.hidden) {
-        const dt = Math.min((now - last) / 1000, 0.08);
-        phaseRef.current = (phaseRef.current + dt * 0.42) % 1000;
-        if (hasCycleSplit && now - lastSwitchRef.current >= 2600) {
-          halfCycleRef.current = halfCycleRef.current === 0 ? 1 : 0;
-          lastSwitchRef.current = now;
-          updateRibbonMatrices(halfCycleRef.current);
-        }
-        updateBeadMatrices(phaseRef.current, halfCycleRef.current);
-        invalidate();
+      rafId = requestAnimationFrame(loop);
+      if (document.hidden) {
+        lastDraw = now;
+        return;
       }
-      last = now;
-      timerId = setTimeout(tick, 50);
+      const elapsed = now - lastDraw;
+      if (elapsed < FRAME_INTERVAL_MS) return;
+      const dt = Math.min(elapsed / 1000, 0.12);
+      lastDraw = now;
+
+      phaseRef.current = (phaseRef.current + dt * 0.42) % 1000;
+      if (hasCycleSplit && now - lastSwitchRef.current >= 2600) {
+        halfCycleRef.current = halfCycleRef.current === 0 ? 1 : 0;
+        lastSwitchRef.current = now;
+        updateRibbonMatrices(halfCycleRef.current);
+      }
+      updateBeadMatrices(phaseRef.current, halfCycleRef.current);
+      invalidate();
     };
 
-    timerId = setTimeout(tick, 50);
+    rafId = requestAnimationFrame(loop);
     return () => {
       cancelled = true;
-      if (timerId) clearTimeout(timerId);
+      if (rafId !== null) cancelAnimationFrame(rafId);
     };
   }, [isEnergized, beads, ribbons, hasCycleSplit, y, invalidate]);
 
@@ -680,7 +685,7 @@ function BoardCurrentFlow({
         frustumCulled={false}
         raycast={NO_RAYCAST}
       >
-        <meshBasicMaterial color="#ffffff" transparent opacity={0.98} depthWrite={false} />
+        <meshBasicMaterial color="#ffffff" />
       </instancedMesh>
 
       {blocked.map(([bx, bz], idx) => (

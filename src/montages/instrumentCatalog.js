@@ -114,8 +114,8 @@ export const INSTRUMENT_CATALOG = {
       { id: 'P5', label: 'CCI Borne 5 (mA Z1+)', shortLabel: '5', socketColor: '#d4af37', localPos: [-0.088, 0.024, -0.074], labelOffset: [0, 0.024, -0.008] },
       { id: 'P6', label: 'CCI Borne 6 (mA Z1−)', shortLabel: '6', socketColor: '#d4af37', localPos: [-0.088, 0.024, -0.018], labelOffset: [0, 0.024, 0.008] },
       // CCII sockets 24V~, 24V~, inline 7–8, R2+, R2−
-      { id: 'AC1', label: 'CCII Point 24V~ (Milieu D3–D4)', shortLabel: '24V~', socketColor: '#eab308', localPos: [-0.044, 0.024, -0.024], labelOffset: [-0.010, 0.024, -0.008] },
-      { id: 'AC2', label: 'CCII Point 24V~ (Milieu D5–D6)', shortLabel: '24V~', socketColor: '#eab308', localPos: [-0.044, 0.024, 0.014], labelOffset: [-0.010, 0.024, 0.010] },
+      { id: 'AC1', label: 'CCII Entrée AC1 (Milieu D3–D4)', shortLabel: 'AC1', socketColor: '#eab308', localPos: [-0.044, 0.024, -0.024], labelOffset: [-0.010, 0.024, -0.008] },
+      { id: 'AC2', label: 'CCII Entrée AC2 (Milieu D5–D6)', shortLabel: 'AC2', socketColor: '#eab308', localPos: [-0.044, 0.024, 0.014], labelOffset: [-0.010, 0.024, 0.010] },
       { id: 'P7', label: 'CCII Borne 7 (Amont R2)', shortLabel: '7', socketColor: '#d4af37', localPos: [0.168, 0.024, -0.074], labelOffset: [0, 0.024, -0.008] },
       { id: 'P8', label: 'CCII Borne 8 (Aval mA)', shortLabel: '8', socketColor: '#d4af37', localPos: [0.208, 0.024, -0.074], labelOffset: [0, 0.024, -0.008] },
       { id: 'OUT_POS', label: 'CCII Sortie + R2 (Haut R2)', shortLabel: 'R2+', socketColor: '#dc2626', polarity: 'pos', localPos: [0.288, 0.024, -0.074], labelOffset: [0.010, 0.024, -0.008] },

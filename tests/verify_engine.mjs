@@ -127,10 +127,19 @@ test('TP2 Mono vs Graetz RC Filtering + COM1/COM equivalence + CH1 null on Graet
   // Graetz J20 trap must trigger danger!
   const vGraetzTrap = validateMontage({ montage: graetz, variant: 'C3', wires: graetz.getAutoWires('C3'), jumpers: { ...graetzJumpers, 'module_mcm3:J20': true } });
   assert.equal(vGraetzTrap.status, 'danger');
-  const sMono = solveMontageCircuit({ montage: mono, variant: 'C3', jumpers: { 'module_mcm3:C3': true, 'module_mcm3:J27': true }, sourceVoltage: 24, powerOn: true, validation: vMono });
-  const sGraetz = solveMontageCircuit({ montage: graetz, variant: 'C3', jumpers: { 'module_mcm3:C3': true, 'module_mcm3:J27': true }, sourceVoltage: 24, powerOn: true, validation: vGraetz });
+  // Swapped GBF polarity on Mono (OUT_SIG->AC2, OUT_GND->AC1) must also validate
+  const monoSwapped = mono.getAutoWires('C3').map((w) =>
+    w.from === 'gbf_gfg8015g:OUT_SIG' ? { ...w, to: 'module_mcm3:AC2' } : w.from === 'gbf_gfg8015g:OUT_GND' ? { ...w, to: 'module_mcm3:AC1' } : w
+  );
+  assert.equal(validateMontage({ montage: mono, variant: 'C3', wires: monoSwapped, jumpers: monoJumpers }).status, 'valid');
+  const sMono = solveMontageCircuit({ montage: mono, variant: 'C3', jumpers: { 'module_mcm3:C3': true, 'module_mcm3:J27': true }, sourceVoltage: 20, powerOn: true, validation: vMono });
+  const sGraetz = solveMontageCircuit({ montage: graetz, variant: 'C3', jumpers: { 'module_mcm3:C3': true, 'module_mcm3:J27': true }, sourceVoltage: 20, powerOn: true, validation: vGraetz });
+  assert.ok(Math.abs(sMono.oscilloscopeData.sMax - 9.3) < 0.1, `Expected Mono Smax ≈ 9.3 V at 20 Vpp, got ${sMono.oscilloscopeData.sMax}`);
+  assert.ok(Math.abs(sGraetz.oscilloscopeData.sMax - 8.6) < 0.1, `Expected Graetz Smax ≈ 8.6 V at 20 Vpp, got ${sGraetz.oscilloscopeData.sMax}`);
   assert.ok(sGraetz.oscilloscopeData.deltaV < sMono.oscilloscopeData.deltaV);
-  assert.ok(sGraetz.oscilloscopeData.vMoy > sMono.oscilloscopeData.vMoy);
+  const sMonoNf = solveMontageCircuit({ montage: mono, variant: 'sans_filtre', jumpers: {}, sourceVoltage: 20, powerOn: true, validation: vMono });
+  const sGraetzNf = solveMontageCircuit({ montage: graetz, variant: 'sans_filtre', jumpers: {}, sourceVoltage: 20, powerOn: true, validation: vGraetz });
+  assert.ok(sGraetzNf.oscilloscopeData.vMoy > sMonoNf.oscilloscopeData.vMoy);
   assert.equal(sGraetz.oscilloscopeData.ch1, null);
   assert.equal(sMono.oscilloscopeData.ch1.length, 200);
 });
@@ -217,6 +226,15 @@ test('Faults: PSU short, ammeter in parallel on PSU & load, Graetz direct & indi
   });
   assert.equal(badIndirect.status, 'danger');
   assert.ok(badIndirect.culpritWireIds.includes('bad-i'));
+
+  const badGbfGnd = validateMontage({
+    montage: graetz,
+    variant: 'sans_filtre',
+    wires: [...graetz.getAutoWires('sans_filtre'), { id: 'bad-gbf-gnd', from: 'oscillo_caltek:COM', to: 'gbf_gfg8015g:OUT_GND', color: '#18181b' }],
+    jumpers: {},
+  });
+  assert.equal(badGbfGnd.status, 'danger');
+  assert.ok(badGbfGnd.culpritWireIds.includes('bad-gbf-gnd'));
 });
 
 test('Warnings: Reversed polarity, overload flag, Graetz CH1 unused, and Strict Color Convention', () => {
@@ -270,14 +288,14 @@ test('v10 Power Rules: Cross-rail S4/S5/S2 injection onto MCM1/MCM3 triggers dan
   const mono = MONTAGES_BY_ID.tp2_mono_alternance;
   const monoJ = {};
   for (const j of mono.getRequiredJumpers('sans_filtre')) monoJ[j] = true;
-  const badS2 = validateMontage({
+  const badGbfShort = validateMontage({
     montage: mono,
     variant: 'sans_filtre',
-    wires: [...mono.getAutoWires('sans_filtre'), { id: 'x-s2', from: 'alim_ps1_psu:S2_AC1', to: 'module_mcm3:AC1', color: '#f97316' }],
+    wires: [...mono.getAutoWires('sans_filtre'), { id: 'x-gbf-sh', from: 'gbf_gfg8015g:OUT_SIG', to: 'gbf_gfg8015g:OUT_GND', color: '#ef4444' }],
     jumpers: monoJ,
   });
-  assert.equal(badS2.status, 'danger');
-  assert.ok(badS2.errors.some((e) => e.code.startsWith('CROSS_RAIL_') || e.code === 'TP2_USE_DIN_NOT_S2'));
+  assert.equal(badGbfShort.status, 'danger');
+  assert.ok(badGbfShort.culpritWireIds.includes('x-gbf-sh'));
 });
 
 test('v10 Mono C1/C3 requires J27 (validator & solver parity) + R3=10k / R4=2.2k', () => {
@@ -285,13 +303,13 @@ test('v10 Mono C1/C3 requires J27 (validator & solver parity) + R3=10k / R4=2.2k
   const noJ27 = { 'module_mcm3:J14': true, 'module_mcm3:J20': true, 'module_mcm3:J24': true, 'module_mcm3:J28': true, 'module_mcm3:J29': true, 'module_mcm3:C3': true };
   const valNoJ27 = validateMontage({ montage: mono, variant: 'C3', wires: mono.getAutoWires('C3'), jumpers: noJ27 });
   assert.notEqual(valNoJ27.status, 'valid');
-  const simNoJ27 = solveMontageCircuit({ montage: mono, variant: 'C3', jumpers: noJ27, sourceVoltage: 24, powerOn: true, validation: { status: 'valid', meterPolarities: {} } });
-  const simWithJ27 = solveMontageCircuit({ montage: mono, variant: 'C3', jumpers: { ...noJ27, 'module_mcm3:J27': true }, sourceVoltage: 24, powerOn: true, validation: { status: 'valid', meterPolarities: {} } });
+  const simNoJ27 = solveMontageCircuit({ montage: mono, variant: 'C3', jumpers: noJ27, sourceVoltage: 20, powerOn: true, validation: { status: 'valid', meterPolarities: {} } });
+  const simWithJ27 = solveMontageCircuit({ montage: mono, variant: 'C3', jumpers: { ...noJ27, 'module_mcm3:J27': true }, sourceVoltage: 20, powerOn: true, validation: { status: 'valid', meterPolarities: {} } });
   assert.ok(simWithJ27.oscilloscopeData.deltaV < simNoJ27.oscilloscopeData.deltaV);
 
   // R3=10k gives smaller ripple than R4=2.2k on C5
-  const simR3 = solveMontageCircuit({ montage: mono, variant: 'C5', jumpers: { 'module_mcm3:J30': true, 'module_mcm3:C5': true }, sourceVoltage: 24, powerOn: true, validation: { status: 'valid', meterPolarities: {} } });
-  const simR4 = solveMontageCircuit({ montage: mono, variant: 'C5', jumpers: { 'module_mcm3:J31': true, 'module_mcm3:C5': true }, sourceVoltage: 24, powerOn: true, validation: { status: 'valid', meterPolarities: {} } });
+  const simR3 = solveMontageCircuit({ montage: mono, variant: 'C5', jumpers: { 'module_mcm3:J30': true, 'module_mcm3:C5': true }, sourceVoltage: 20, powerOn: true, validation: { status: 'valid', meterPolarities: {} } });
+  const simR4 = solveMontageCircuit({ montage: mono, variant: 'C5', jumpers: { 'module_mcm3:J31': true, 'module_mcm3:C5': true }, sourceVoltage: 20, powerOn: true, validation: { status: 'valid', meterPolarities: {} } });
   assert.ok(simR3.oscilloscopeData.deltaV < simR4.oscilloscopeData.deltaV);
 });
 
@@ -399,23 +417,20 @@ test('v11 Adversarial Fixes: Thevenin open+load danger, TP1 shorts & cross-circu
     assert.equal(validateMontage({ montage: norton, wires: [...norton.getAutoWires('default'), { id: 'ns', from: a, to: b, color: '#ef4444' }], jumpers: ohmJ }).status, 'danger');
   }
 
-  // 4. TP2 Mono PS1 S2 without DIN -> danger (deduplicated) + culpritWireIds
+  // 4. TP2 Mono direct GBF short across AC1-AC2 -> danger + culpritWireIds
   const mono = MONTAGES_BY_ID.tp2_mono_alternance;
   const monoJ = Object.fromEntries(mono.getRequiredJumpers('sans_filtre').map((j) => [j, true]));
-  const monoNoDin = mono.getAutoWires('sans_filtre').filter((w) => w.from !== 'alim_ps1_psu:DIN_OUT');
-  const vMonoS2 = validateMontage({
+  const vMonoShort = validateMontage({
     montage: mono,
     variant: 'sans_filtre',
     wires: [
-      ...monoNoDin,
-      { id: 's2-a', from: 'alim_ps1_psu:S2_AC1', to: 'module_mcm3:AC1', color: '#eab308' },
-      { id: 's2-b', from: 'alim_ps1_psu:S2_AC2', to: 'module_mcm3:AC2', color: '#eab308' },
+      ...mono.getAutoWires('sans_filtre'),
+      { id: 'ac-short', from: 'module_mcm3:AC1', to: 'module_mcm3:AC2', color: '#ef4444' },
     ],
     jumpers: monoJ,
   });
-  assert.equal(vMonoS2.status, 'danger');
-  assert.equal(vMonoS2.errors.filter((e) => e.code === 'TP2_USE_DIN_NOT_S2').length, 1);
-  assert.ok(vMonoS2.culpritWireIds.includes('s2-a') && vMonoS2.culpritWireIds.includes('s2-b'));
+  assert.equal(vMonoShort.status, 'danger');
+  assert.ok(vMonoShort.culpritWireIds.includes('ac-short'));
 
   // 5. TP3 Statique: PS1 S4_P12 cross-rail danger, dual-range MA25+UA150 danger, RC_OUT culprit wire
   const stat = MONTAGES_BY_ID.tp3_statique_ec;
@@ -509,7 +524,7 @@ test('v12 TP3 PDF Fidelity + False Positive / False Negative Fixes', () => {
   );
   const gVal = validateMontage({ montage: graetz, variant: 'sans_filtre', wires: graetzCh1Only, jumpers: graetzJ });
   assert.equal(gVal.status, 'valid');
-  const gSim = solveMontageCircuit({ montage: graetz, variant: 'sans_filtre', wires: graetzCh1Only, jumpers: graetzJ, sourceVoltage: 24, powerOn: true, validation: gVal });
+  const gSim = solveMontageCircuit({ montage: graetz, variant: 'sans_filtre', wires: graetzCh1Only, jumpers: graetzJ, sourceVoltage: 20, powerOn: true, validation: gVal });
   assert.ok(Array.isArray(gSim.oscilloscopeData.ch1) && gSim.oscilloscopeData.ch1.length > 0 && gSim.oscilloscopeData.ch2 === null);
 
   // 5. FN Fixes: TP3 M2 cross-node shorts (C1_IN <-> VCC, C1_IN <-> VS_OUT) must be danger

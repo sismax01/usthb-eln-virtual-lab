@@ -322,6 +322,15 @@ export default function App() {
           ch1Coupling: 'DC',
           ch2Coupling: 'DC',
         });
+      } else if (nextM.id === 'tp2_mono_alternance' || nextM.id === 'tp2_pont_graetz') {
+        setScopeSettings({
+          ch1Vdiv: 5,
+          ch2Vdiv: 5,
+          secDiv: 0.005,
+          forceXY: false,
+          ch1Coupling: 'DC',
+          ch2Coupling: 'DC',
+        });
       } else if (nextM.id === 'tp3_amplificateur_ec') {
         setScopeSettings({
           ch1Vdiv: 0.02,

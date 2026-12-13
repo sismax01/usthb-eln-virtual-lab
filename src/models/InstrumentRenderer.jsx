@@ -111,6 +111,7 @@ export default function InstrumentRenderer({
         <GbfGFG8015G
           {...commonProps}
           powerOn={powerOn}
+          sourceVoltage={sourceVoltage}
           gbfAmplitudeMv={gbfAmplitudeMv}
           montageId={montageId}
         />

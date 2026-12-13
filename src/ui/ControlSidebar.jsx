@@ -27,8 +27,13 @@ import { formatCalibreLabel } from '../engine/circuitSolver.js';
 
 function getVoltageUnit(montage) {
   if (!montage) return 'V';
-  if (montage.id === 'tp2_zener_xy') return 'Vpp';
-  if (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') return 'V~';
+  if (
+    montage.id === 'tp2_zener_xy' ||
+    montage.id === 'tp2_mono_alternance' ||
+    montage.id === 'tp2_pont_graetz'
+  ) {
+    return 'Vpp';
+  }
   return 'V';
 }
 
