@@ -398,15 +398,13 @@ export default function App() {
       setJumpers((prev) => {
         const next = { ...prev };
         if (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') {
-          for (const k of ['C1', 'C2', 'C3', 'C4', 'C5']) {
+          const alreadyWired = Boolean(prev['module_mcm3:J14'] && prev['module_mcm3:J29']);
+          for (const k of ['C1', 'C2', 'C3', 'C4', 'C5', 'J27']) {
             delete next[`module_mcm3:${k}`];
           }
-          if (!practiceMode) {
+          if (!practiceMode && alreadyWired) {
             if (nextVar !== 'sans_filtre') next[`module_mcm3:${nextVar}`] = true;
-            if (montage.id === 'tp2_pont_graetz' || montage.id === 'tp2_mono_alternance') {
-              if (nextVar === 'C1' || nextVar === 'C3') next['module_mcm3:J27'] = true;
-              else delete next['module_mcm3:J27'];
-            }
+            if (nextVar === 'C1' || nextVar === 'C3') next['module_mcm3:J27'] = true;
           }
         }
         return next;
@@ -452,49 +450,14 @@ export default function App() {
   const handleToggleJumper = useCallback(
     (jumperKey, forceFromUI = false) => {
       if (!forceFromUI && (interactionMode === 'move' || interactionMode === 'unplug')) return;
-      const nextVal = !jumpers[jumperKey];
-      const isTp2Cap = [
-        'module_mcm3:C1',
-        'module_mcm3:C2',
-        'module_mcm3:C3',
-        'module_mcm3:C4',
-        'module_mcm3:C5',
-      ].includes(jumperKey);
-      const isTp2Rectifier =
-        montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz';
-
-      setJumpers((prev) => {
-        const next = { ...prev, [jumperKey]: nextVal };
-        if (nextVal && isTp2Cap) {
-          for (const k of [
-            'module_mcm3:C1',
-            'module_mcm3:C2',
-            'module_mcm3:C3',
-            'module_mcm3:C4',
-            'module_mcm3:C5',
-          ]) {
-            if (k !== jumperKey) next[k] = false;
-          }
-          if (!practiceMode && (montage.id === 'tp2_pont_graetz' || montage.id === 'tp2_mono_alternance')) {
-            const cap = jumperKey.split(':')[1];
-            if (cap === 'C1' || cap === 'C3') next['module_mcm3:J27'] = true;
-          }
-        }
-        return next;
-      });
-
-      // Only auto-sync variant outside Mode Examen so exam requirements cannot be bypassed
-      const capName = jumperKey.split(':')[1];
-      if (!practiceMode && isTp2Cap && isTp2Rectifier && ['C1', 'C3', 'C5'].includes(capName)) {
-        if (nextVal) setVariant(capName);
-        else if (capName === variant) setVariant('sans_filtre');
-      }
+      // Every physical PCB jumper toggles strictly independently (no silent auto-unsetting or variant hijacking)
+      setJumpers((prev) => ({ ...prev, [jumperKey]: !prev[jumperKey] }));
       setHoveredWireId(null);
       setActiveFocusStepId(null);
       setHighlightedJumper(null);
       if (!forceFromUI) setVerificationResult(null);
     },
-    [interactionMode, jumpers, montage.id, practiceMode, variant]
+    [interactionMode]
   );
 
   const handleToggleSandboxJumper = useCallback(

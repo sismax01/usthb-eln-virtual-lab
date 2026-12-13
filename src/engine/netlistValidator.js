@@ -1326,6 +1326,14 @@ export function validateMontage({
           null,
           false
         );
+      } else if (jKey === 'module_mcm3:J27') {
+        const j27Msg =
+          variant === 'sans_filtre'
+            ? 'En mode Sans filtre, laisse tous les pontets de filtrage (J21, J23, J25 et J27) OUVERTS.'
+            : variant === 'C5'
+              ? 'Le condensateur C5 (J25) possède déjà son propre retour masse : retire J27.'
+              : 'La variante sélectionnée demande de retirer le pontet J27.';
+        addError('EXTRA_JUMPER_J27', 'Pontet J27 en trop', j27Msg, null, null, false);
       } else {
         const silkMap = { C1: 'J21 (C1 10 µF)', C2: 'J22 (C2 10 µF)', C3: 'J23 (C3 100 µF)', C4: 'J26 (C4 100 µF)', C5: 'J25 (C5 470 µF)' };
         const dispName = silkMap[shortId] || shortId;

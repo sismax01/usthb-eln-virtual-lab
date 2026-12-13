@@ -994,4 +994,67 @@ test('Final Polish: TP1 J36 node-50 bypass, MCM1 unused-block culprits, 52-55 ca
   assert.ok(Math.abs(sNorm.oscilloscopeData.deltaV - sInv.oscilloscopeData.deltaV) < 0.05, 'Inverted GBF Mono C1 deltaV must match normal polarity');
 });
 
+// 24. TP2 M1/M2 False-Valid Audit (J27 forbidden in sans_filtre & C5, J23+J27 rejected in sans_filtre, dual-cap rejected)
+test('TP2 M1/M2 False-Valid Audit: J27 in sans_filtre/C5, J23+J27 in sans_filtre, dual-cap & missing J27', () => {
+  const mono = MONTAGES_BY_ID.tp2_mono_alternance;
+  const graetz = MONTAGES_BY_ID.tp2_pont_graetz;
+
+  for (const m of [mono, graetz]) {
+    for (const v of ['sans_filtre', 'C5']) {
+      const baseJ = Object.fromEntries(m.getRequiredJumpers(v).map((k) => [k, true]));
+      const res = validateMontage({
+        montage: m,
+        variant: v,
+        wires: m.getAutoWires(v),
+        jumpers: { ...baseJ, 'module_mcm3:J27': true },
+      });
+      assert.equal(res.status, 'danger', `${m.id} (${v}) + J27 must be danger (not false valid)`);
+      assert.ok(res.culpritJumperIds.includes('module_mcm3:J27'), `${m.id} (${v}) + J27 must flag J27 as culprit`);
+    }
+  }
+
+  // Graetz sans_filtre + J23 (C3) + J27 -> danger + oscilloscope inactive
+  const gSansJ = Object.fromEntries(graetz.getRequiredJumpers('sans_filtre').map((k) => [k, true]));
+  const resJ23J27 = validateMontage({
+    montage: graetz,
+    variant: 'sans_filtre',
+    wires: graetz.getAutoWires('sans_filtre'),
+    jumpers: { ...gSansJ, 'module_mcm3:C3': true, 'module_mcm3:J27': true },
+  });
+  assert.equal(resJ23J27.status, 'danger', 'Graetz sans_filtre + J23 + J27 must be danger');
+  assert.ok(resJ23J27.culpritJumperIds.includes('module_mcm3:C3'));
+  assert.ok(resJ23J27.culpritJumperIds.includes('module_mcm3:J27'));
+  const solJ23J27 = solveMontageCircuit({
+    montage: graetz,
+    variant: 'sans_filtre',
+    jumpers: { ...gSansJ, 'module_mcm3:C3': true, 'module_mcm3:J27': true },
+    sourceVoltage: 20,
+    powerOn: true,
+    validation: resJ23J27,
+  });
+  assert.equal(solJ23J27.oscilloscopeData.active, false, 'Oscilloscope must stay inactive when danger fault is active');
+
+  // Graetz C3 + extra C1 (dual cap simultaneously) -> danger
+  const gC3J = Object.fromEntries(graetz.getRequiredJumpers('C3').map((k) => [k, true]));
+  const resDual = validateMontage({
+    montage: graetz,
+    variant: 'C3',
+    wires: graetz.getAutoWires('C3'),
+    jumpers: { ...gC3J, 'module_mcm3:C1': true },
+  });
+  assert.equal(resDual.status, 'danger', 'Graetz C3 + C1 simultaneously must be danger');
+  assert.ok(resDual.culpritJumperIds.includes('module_mcm3:C1'));
+
+  // Graetz C3 without J27 -> incomplete (never valid)
+  const gC3NoJ27 = { ...gC3J };
+  delete gC3NoJ27['module_mcm3:J27'];
+  const resNoJ27 = validateMontage({
+    montage: graetz,
+    variant: 'C3',
+    wires: graetz.getAutoWires('C3'),
+    jumpers: gC3NoJ27,
+  });
+  assert.equal(resNoJ27.status, 'incomplete', 'Graetz C3 without J27 must be incomplete');
+});
+
 console.log(`\nALL ${passed} ENGINE TESTS PASSED!`);
