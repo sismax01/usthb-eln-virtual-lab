@@ -277,9 +277,9 @@ function createCaltekPanelTexture() {
   ctx.stroke();
 
   ctx.fillStyle = '#334155';
-  ctx.font = 'bold 16px monospace';
-  ctx.fillText('SEC/DIV       TRIGGER       AUTO / NORM', 24, 84);
-  ctx.fillText('CH1 (X) VOLTS/DIV     MODE     CH2 (Y) VOLTS/DIV', 20, 242);
+  ctx.font = 'bold 15px monospace';
+  ctx.fillText('SEC/DIV       TRIGGER       AUTO / NORM', 24, 52);
+  ctx.fillText('CH1 (X) VOLTS/DIV     MODE     CH2 (Y) VOLTS/DIV', 18, 224);
 
   // Aligned socket silkscreen under CH1 (x=0.012), COM1 (x=0.042), CH2 (x=0.104), COM (x=0.134)
   // Faceplate center x=0.078, width=0.165 -> u = (x - 0.078)/0.165 + 0.5 -> px = u * 512
@@ -293,7 +293,7 @@ function createCaltekPanelTexture() {
   ctx.fillText('COM', 430, 438);
   ctx.fillStyle = '#b91c1c';
   ctx.font = 'bold 13px Inter, Arial, sans-serif';
-  ctx.fillText('PWR', 24, 404);
+  ctx.fillText('PWR', 18, 366);
   ctx.textAlign = 'left';
 
   const tex = new THREE.CanvasTexture(canvas);

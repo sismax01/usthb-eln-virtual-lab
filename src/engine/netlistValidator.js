@@ -525,22 +525,31 @@ export function validateMontage({
     ],
     tp2_mono_alternance: [
       ['module_mcm3:OUT_POS', 'module_mcm3:OUT_NEG', 'Charge R2 court-circuitée (R2+ ↔ R2−) — retirez le câble entre R2+ et R2−'],
+      ['module_mcm3:P7', 'module_mcm3:OUT_NEG', 'Rail redressé (Borne 7) court-circuité à la masse (7 ↔ R2−) — retirez ce câble'],
       ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (AC1 ↔ R2+) — ne reliez jamais AC1 directement à R2+'],
+      ['module_mcm3:AC1', 'module_mcm3:P7', 'Diode D3 court-circuitée (AC1 ↔ Borne 7) — retirez ce câble'],
       ['module_mcm3:AC2', 'module_mcm3:OUT_POS', 'Entrée AC2 court-circuitée sur R2+ (AC2 ↔ R2+) — retirez ce câble'],
+      ['module_mcm3:AC2', 'module_mcm3:P7', 'Entrée AC2 court-circuitée sur Borne 7 (AC2 ↔ 7) — retirez ce câble'],
       ['module_mcm3:AC1', 'module_mcm3:OUT_NEG', 'Entrée AC1 court-circuitée à la masse (AC1 ↔ R2−) — retirez ce câble'],
       ['gbf_gfg8015g:OUT_SIG', 'module_mcm3:OUT_POS', 'Sortie GBF reliée directement sur R2+ (diode D3 court-circuitée / condensateur polarisé en AC) — branchez GBF sur AC1/AC2'],
       ['gbf_gfg8015g:OUT_GND', 'module_mcm3:OUT_POS', 'Masse GBF reliée directement sur R2+ — branchez GBF sur AC1/AC2'],
     ],
     tp2_pont_graetz: [
       ['module_mcm3:OUT_POS', 'module_mcm3:OUT_NEG', 'Charge R2 court-circuitée (R2+ ↔ R2−) — retirez le câble entre R2+ et R2−'],
+      ['module_mcm3:P7', 'module_mcm3:OUT_NEG', 'Rail redressé (Borne 7) court-circuité à la masse (7 ↔ R2−) — retirez ce câble'],
       ['module_mcm3:AC1', 'module_mcm3:OUT_POS', 'Diode D3 court-circuitée (AC1 ↔ R2+) — ne reliez jamais AC1 directement à R2+'],
+      ['module_mcm3:AC1', 'module_mcm3:P7', 'Diode D3 court-circuitée (AC1 ↔ Borne 7) — retirez ce câble'],
       ['module_mcm3:AC2', 'module_mcm3:OUT_POS', 'Diode D5 court-circuitée (AC2 ↔ R2+) — ne reliez jamais AC2 directement à R2+'],
+      ['module_mcm3:AC2', 'module_mcm3:P7', 'Diode D5 court-circuitée (AC2 ↔ Borne 7) — retirez ce câble'],
       ['gbf_gfg8015g:OUT_SIG', 'module_mcm3:OUT_POS', 'Sortie GBF reliée directement sur R2+ (pont de diodes court-circuité) — branchez GBF sur AC1/AC2'],
       ['gbf_gfg8015g:OUT_GND', 'module_mcm3:OUT_POS', 'Masse GBF reliée directement sur R2+ — branchez GBF sur AC1/AC2'],
     ],
     tp2_zener_xy: [
       ['module_mcm3:Z_A', 'module_mcm3:Z_B', 'Résistance R1 court-circuitée (Borne 1 ↔ Borne 3) — retirez ce câble'],
       ['module_mcm3:Z_B', 'module_mcm3:Z_C', 'Diode Zener Z1 court-circuitée (Borne 3 ↔ Borne 4) — retirez ce câble'],
+      ['module_mcm3:P2', 'module_mcm3:Z_C', 'Diode Zener Z1 court-circuitée (Borne 2 ↔ Borne 4) — retirez ce câble'],
+      ['module_mcm3:P5', 'module_mcm3:Z_C', 'Diode Zener Z1 court-circuitée (Borne 5 ↔ Borne 4) — retirez ce câble'],
+      ['module_mcm3:P5', 'module_mcm3:P6', 'Branche Zener/RV1 court-circuitée (Borne 5 ↔ Borne 6) — retirez ce câble'],
       ['module_mcm3:Z_A', 'module_mcm3:Z_C', 'Sortie GBF court-circuitée (Borne 1 ↔ Borne 4) — retirez ce câble'],
       ['module_mcm3:Z_B', 'module_mcm3:P6', 'Branche Zener court-circuitée (Borne 3 ↔ Borne 6) — retirez ce câble'],
       ['module_mcm3:Z_A', 'module_mcm3:P6', 'Potentiomètre RV1 (Borne 6) relié sur Borne 1 — retirez ce câble'],
@@ -1092,6 +1101,9 @@ export function validateMontage({
     .filter((item) => !item.variantOnly || item.variantOnly === variant)
     .map((item) => {
     if (item.type === 'jumper') {
+      if (item.jumper === 'module_mcm3:J28') {
+        return { ...item, done: Boolean(jumpers[item.jumper] || uf.connected('module_mcm3:P7', 'module_mcm3:P8')) };
+      }
       return { ...item, done: Boolean(jumpers[item.jumper]) };
     }
     if (
@@ -1254,7 +1266,7 @@ export function validateMontage({
           false
         );
       } else {
-        const silkMap = { C1: 'J21 (C1 10 µF)', C2: 'J22 (C2 47 µF)', C3: 'J23 (C3 100 µF)', C4: 'J26 (C4 220 µF)', C5: 'J25 (C5 470 µF)' };
+        const silkMap = { C1: 'J21 (C1 10 µF)', C2: 'J22 (C2 10 µF)', C3: 'J23 (C3 100 µF)', C4: 'J26 (C4 100 µF)', C5: 'J25 (C5 470 µF)' };
         const dispName = silkMap[shortId] || shortId;
         addError(
           `EXTRA_JUMPER_${shortId}`,

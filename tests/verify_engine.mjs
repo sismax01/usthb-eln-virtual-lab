@@ -808,4 +808,86 @@ test('TP1 Audit: opposite-block jumpers/wires, shorts, parallel ammeter, cross-r
   assert.ok(Math.abs(iOpen - 3.9252) < 0.05, `J35 open expected ~3.93 mA, got ${iOpen}`);
 });
 
+// 21. TP2 Round-2 Deep Audit Regression Suite (P7/P2/P5 shorts, P7-P8 wire=J28, C2/C4 series math, gbfInverted warm-up, 10uF/100uF text)
+test('TP2 Deep Audit: P7 & Zener P2/P5 shorts with J28/J7 open, P7-P8 wire parity, C2/C4 series physics, gbfInverted steady warm-up', () => {
+  const mono = MONTAGES_BY_ID.tp2_mono_alternance;
+  const graetz = MONTAGES_BY_ID.tp2_pont_graetz;
+  const zener = MONTAGES_BY_ID.tp2_zener_xy;
+  const monoJ = Object.fromEntries(mono.getRequiredJumpers('sans_filtre').map((k) => [k, true]));
+  const graetzJ = Object.fromEntries(graetz.getRequiredJumpers('sans_filtre').map((k) => [k, true]));
+  const zenerJ = Object.fromEntries(zener.getRequiredJumpers('default').map((k) => [k, true]));
+
+  // FN-1: P7 shorts caught even when J28 is OPEN
+  const monoNoJ28 = { ...monoJ, 'module_mcm3:J28': false };
+  for (const target of ['module_mcm3:OUT_NEG', 'module_mcm3:AC1', 'module_mcm3:AC2']) {
+    const v = validateMontage({
+      montage: mono,
+      variant: 'sans_filtre',
+      wires: [...mono.getAutoWires('sans_filtre'), { id: 'bad-p7', from: 'module_mcm3:P7', to: target, color: '#ef4444' }],
+      jumpers: monoNoJ28,
+    });
+    assert.equal(v.status, 'danger', `Mono P7 <-> ${target} with J28 open must be danger`);
+  }
+  const graetzNoJ28 = { ...graetzJ, 'module_mcm3:J28': false };
+  assert.equal(
+    validateMontage({
+      montage: graetz,
+      variant: 'sans_filtre',
+      wires: [...graetz.getAutoWires('sans_filtre'), { id: 'bad-gp7', from: 'module_mcm3:P7', to: 'module_mcm3:OUT_NEG', color: '#ef4444' }],
+      jumpers: graetzNoJ28,
+    }).status,
+    'danger',
+    'Graetz P7 <-> OUT_NEG with J28 open must be danger'
+  );
+
+  // FN-2: Zener P2/P5 <-> Z_C and P5 <-> P6 shorts caught even when J7 is OPEN
+  const zenerNoJ7 = { ...zenerJ, 'module_mcm3:J7': false };
+  for (const [a, b] of [['module_mcm3:P2', 'module_mcm3:Z_C'], ['module_mcm3:P5', 'module_mcm3:Z_C'], ['module_mcm3:P5', 'module_mcm3:P6']]) {
+    const v = validateMontage({
+      montage: zener,
+      wires: [...zener.getAutoWires('default'), { id: 'bad-z', from: a, to: b, color: '#ef4444' }],
+      jumpers: zenerNoJ7,
+    });
+    assert.equal(v.status, 'danger', `Zener ${a} <-> ${b} with J7 open must be danger`);
+  }
+
+  // FN-4: Forbidden C2/C4 error message says 10 µF / 100 µF (not 47/220)
+  const vC2 = validateMontage({
+    montage: mono,
+    variant: 'sans_filtre',
+    wires: mono.getAutoWires('sans_filtre'),
+    jumpers: { ...monoJ, 'module_mcm3:C2': true, 'module_mcm3:C4': true },
+  });
+  assert.ok(vC2.errors.some((e) => e.title.includes('10 µF')), 'C2 error must say 10 µF');
+  assert.ok(vC2.errors.some((e) => e.title.includes('100 µF')), 'C4 error must say 100 µF');
+
+  // FP-1: Direct banana wire P7 <-> P8 satisfies J28 in Mono and Graetz
+  const vMonoP78 = validateMontage({
+    montage: mono,
+    variant: 'sans_filtre',
+    wires: [...mono.getAutoWires('sans_filtre'), { id: 'w-p78', from: 'module_mcm3:P7', to: 'module_mcm3:P8', color: '#f59e0b' }],
+    jumpers: monoNoJ28,
+  });
+  assert.equal(vMonoP78.status, 'valid', 'Direct wire P7<->P8 must satisfy J28 in Mono');
+
+  // Physics: C2 alone (disconnected from top rail) gives 0 µF; C1+C2 without J27 gives 5 µF series (more ripple than 10 µF)
+  const vOk = { status: 'valid', meterPolarities: {} };
+  const sC2Alone = solveMontageCircuit({ montage: mono, variant: 'sans_filtre', validation: vOk, jumpers: { ...monoJ, 'module_mcm3:C2': true }, sourceVoltage: 20, powerOn: true });
+  assert.ok(sC2Alone.oscilloscopeData.deltaV > 9.0, `Disconnected C2 alone must give unfiltered ripple, got ${sC2Alone.oscilloscopeData.deltaV}`);
+  const sC1C2Series = solveMontageCircuit({ montage: mono, variant: 'filtre_10u', validation: vOk, jumpers: { ...monoJ, 'module_mcm3:C1': true, 'module_mcm3:C2': true }, sourceVoltage: 20, powerOn: true });
+  assert.ok(sC1C2Series.oscilloscopeData.deltaV > 7.8 && sC1C2Series.oscilloscopeData.deltaV < 9.0, `C1+C2 series (5µF) expected ripple ~8.3V, got ${sC1C2Series.oscilloscopeData.deltaV}`);
+
+  // Physics: gbfInverted warm-up phase parity (no false 1.5-cycle first-cycle droop)
+  const sInv = solveMontageCircuit({
+    montage: mono,
+    variant: 'filtre_10u',
+    validation: { status: 'valid', meterPolarities: {}, gbfInverted: true },
+    jumpers: { ...monoJ, 'module_mcm3:C1': true, 'module_mcm3:J27': true },
+    sourceVoltage: 20,
+    powerOn: true,
+  });
+  const minInv = Math.min(...sInv.oscilloscopeData.ch2);
+  assert.ok(minInv > 1.8, `Inverted GBF C1 warm-up must not droop below 1.8V, got ${minInv.toFixed(3)}V`);
+});
+
 console.log(`\nALL ${passed} ENGINE TESTS PASSED!`);

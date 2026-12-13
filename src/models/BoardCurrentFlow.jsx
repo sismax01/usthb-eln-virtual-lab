@@ -67,18 +67,24 @@ function hasWireOn(wires = [], term) {
  * C1 & C3 require J27 closed to complete their return to the bottom rail.
  */
 function pushFilterCapBranches(paths, j) {
-  if (j('C1') && j('J27')) {
+  const hasTop = j('C1') || j('C3');
+  const hasBot = j('C2') || j('C4');
+  if (j('C1') && (j('J27') || hasBot)) {
     paths.push({ pts: [[0.082, -0.074], [0.082, 0.014]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
-    paths.push({ pts: [[0.082, 0.014], [0.130, 0.014], [0.130, 0.058]], color: COLOR_GND, ac: true, speed: 0.55, scale: 0.7 });
+    if (j('J27')) {
+      paths.push({ pts: [[0.082, 0.014], [0.130, 0.014], [0.130, 0.058]], color: COLOR_GND, ac: true, speed: 0.55, scale: 0.7 });
+    }
   }
-  if (j('C2')) {
+  if (j('C3') && (j('J27') || hasBot)) {
+    paths.push({ pts: [[0.114, -0.074], [0.114, 0.014]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
+    if (j('J27')) {
+      paths.push({ pts: [[0.114, 0.014], [0.130, 0.014], [0.130, 0.058]], color: COLOR_GND, ac: true, speed: 0.55, scale: 0.7 });
+    }
+  }
+  if (j('C2') && hasTop && !j('J27')) {
     paths.push({ pts: [[0.082, 0.014], [0.082, 0.058]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
   }
-  if (j('C3') && j('J27')) {
-    paths.push({ pts: [[0.114, -0.074], [0.114, 0.014]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
-    paths.push({ pts: [[0.114, 0.014], [0.130, 0.014], [0.130, 0.058]], color: COLOR_GND, ac: true, speed: 0.55, scale: 0.7 });
-  }
-  if (j('C4')) {
+  if (j('C4') && hasTop && !j('J27')) {
     paths.push({ pts: [[0.114, 0.014], [0.114, 0.058]], color: COLOR_SIG, ac: true, speed: 0.55, scale: 0.72 });
   }
   if (j('C5')) {
@@ -178,8 +184,10 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
       }
 
       if (isEnergized && j('J38') && !j('J39')) {
-        paths.push({ pts: [[0.078, 0.018], [0.148, 0.018]], color: COLOR_FEED });
-        paths.push({ pts: [[0.148, 0.018], [0.200, 0.018]], color: COLOR_GND });
+        if (j('J41')) {
+          paths.push({ pts: [[0.078, 0.018], [0.148, 0.018]], color: COLOR_FEED });
+          paths.push({ pts: [[0.148, 0.018], [0.200, 0.018]], color: COLOR_GND });
+        }
         paths.push({ pts: [[0.078, 0.018], [0.078, 0.046], [0.120, 0.046]], color: COLOR_FEED });
         paths.push({ pts: [[0.120, 0.046], [0.120, 0.148], [0.100, 0.148]], color: COLOR_GND });
         paths.push({ pts: [[0.120, 0.046], [0.158, 0.046]], color: COLOR_FEED });
@@ -195,6 +203,9 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
             ],
             color: COLOR_FEED,
           });
+        }
+        if ((j('J40') || j('J41')) && isExternalLoad && hasWireOn(wires, `${prefix}:55`)) {
+          paths.push({ pts: [[0.146, 0.148], [0.100, 0.148]], color: COLOR_GND });
         }
 
         if ((j('J40') || j('J41')) && !isExternalLoad && (j('J42') || hasExt52_53)) {
@@ -213,7 +224,7 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
     const isZener = montageId === 'tp2_zener_xy';
     if (isZener) {
       if (!j('J7')) blocked.push([-0.212, -0.046]);
-      else if (!j('J12')) blocked.push([-0.124, -0.038]);
+      if (!j('J12')) blocked.push([-0.124, -0.038]);
 
       if (isEnergized && j('J7') && j('J12')) {
         paths.push({ pts: [[-0.236, -0.074], [-0.236, -0.046], [-0.188, -0.046], [-0.188, -0.074]], color: COLOR_AC, ac: true });
@@ -236,6 +247,7 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
       } else if (!isFullBridge && !j('J14') && !j('J16') && !j('J18')) {
         blocked.push([-0.014, -0.074]);
       }
+      if (!canCross7_8) blocked.push([0.186, -0.046]);
       if (!hasLoad) blocked.push([0.210, -0.026]);
       if (!isFullBridge && hasLoad && !j('J20') && !j('J15') && !j('J17')) {
         blocked.push([0.066, 0.014]);
@@ -404,14 +416,15 @@ export function describeCurrentFlow({
     if (j('J31')) loadNames.push('R4 2.2k (J31)');
     const loadLabel = loadNames.length ? loadNames.join(' + ') : null;
 
+    const hasTopCap = j('C1') || j('C3');
     const filterCaps = [];
-    if (j('C1') && j('J27')) filterCaps.push('C1 10µF');
-    if (j('C2')) filterCaps.push('C2 10µF');
-    if (j('C3') && j('J27')) filterCaps.push('C3 100µF');
-    if (j('C4')) filterCaps.push('C4 100µF');
+    if (j('C1') && (j('J27') || j('C2') || j('C4'))) filterCaps.push('C1 10µF');
+    if (j('C2') && hasTopCap && !j('J27')) filterCaps.push('C2 10µF');
+    if (j('C3') && (j('J27') || j('C2') || j('C4'))) filterCaps.push('C3 100µF');
+    if (j('C4') && hasTopCap && !j('J27')) filterCaps.push('C4 100µF');
     if (j('C5')) filterCaps.push('C5 470µF');
     const filterNote = filterCaps.length ? ` · Filtrage ${filterCaps.join('+')}` : '';
-    const bridgeNote = `${j('J24') ? 'J24 shunt L, ' : ''}${j('J28') ? 'J28 shunt 7–8' : 'ampèremètre 7–8'}`;
+    const bridgeNote = `${j('J24') ? 'J24 shunt L, ' : ''}${j('J28') ? 'J28 shunt 7–8' : 'liaison 7–8'}`;
 
     if (montageId === 'tp2_pont_graetz' || (j('J14') && j('J15') && j('J16') && j('J17'))) {
       if (!loadLabel) return { status: 'blocked', text: 'Bloqué avant la charge : fermez J29 pour relier R2 (1k).' };
@@ -421,11 +434,14 @@ export function describeCurrentFlow({
       };
     }
 
-    const topDiode = j('J14') ? 'D3 (J14)' : j('J16') ? 'D5 (J16)' : 'D7 (J18)';
-    const retJmp = j('J20') ? 'J20' : j('J17') ? 'J17' : 'J15';
+    const topDiode = j('J14') ? 'D3 (J14)' : j('J16') ? 'D5 (J16)' : j('J18') ? 'D7 (J18)' : null;
+    const retJmp = j('J20') ? 'J20' : j('J17') ? 'J17' : j('J15') ? 'J15' : null;
+    if (!topDiode) return { status: 'blocked', text: 'Bloqué avant la diode : fermez J14 (D3) pour redresser le signal.' };
+    if (!loadLabel) return { status: 'blocked', text: 'Bloqué avant la charge : fermez J29 pour relier R2 (1k).' };
+    if (!retJmp) return { status: 'blocked', text: 'Retour ouvert : fermez J20 pour boucler R2− vers AC2.' };
     return {
       status: 'flowing',
-      text: `GBF(AC1) → ${topDiode} → rail + (${bridgeNote}) → ${loadLabel || 'charge'} → retour ${retJmp} → AC2${filterNote}`,
+      text: `GBF(AC1) → ${topDiode} → rail + (${bridgeNote}) → ${loadLabel} → retour ${retJmp} → AC2${filterNote}`,
     };
   }
 

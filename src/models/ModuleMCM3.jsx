@@ -111,7 +111,7 @@ function createMCM3Texture() {
   ctx.font = 'italic bold 20px sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('Labo 1', px(-0.292) + 52, py(-0.174) + 18);
+  ctx.fillText('Labo 2', px(-0.292) + 52, py(-0.174) + 18);
   ctx.restore();
 
   silk('EV', -0.278, -0.144, 30, '#ffffff', 'left');
@@ -122,7 +122,7 @@ function createMCM3Texture() {
   ctx.strokeStyle = '#ffffff';
   ctx.lineWidth = 3;
   ctx.strokeRect(px(0.238), py(-0.168), px(0.292) - px(0.238), py(-0.120) - py(-0.168));
-  silk('POWER', 0.265, -0.162, 16, '#ffffff');
+  silk('POWER', 0.265, -0.163, 15, '#ffffff');
 
   // Thin white dashed block dividers
   trace([[-0.294, 0.088], [0.294, 0.088]], true, 3.0, '#e2e8f0');
@@ -199,9 +199,9 @@ function createMCM3Texture() {
   silk('J10', -0.140, -0.044, 18, '#fef08a');
   silk('J11', -0.140, 0.034, 18, '#fef08a');
   silk('J12', -0.109, -0.038, 18, '#fef08a');
-  silk('J13', -0.060, -0.062, 18, '#fef08a');
+  silk('J13', -0.078, -0.062, 17, '#fef08a');
 
-  silk('R1 2.2k', -0.246, -0.061, 17);
+  silk('R1 2.2k', -0.251, -0.088, 15);
   silk('D1', -0.173, -0.004, 18);
   silk('D2', -0.140, -0.004, 18);
   silk('Z1 6V2', -0.112, 0.014, 18, '#fef08a');
@@ -262,8 +262,8 @@ function createMCM3Texture() {
     dot(rx, 0.058);
   });
 
-  silk('AC1 ~', -0.044, -0.042, 18, '#fde047');
-  silk('AC2 ~', -0.044, 0.032, 18, '#fde047');
+  silk('AC1 ~', -0.047, -0.040, 17, '#fde047');
+  silk('AC2 ~', -0.047, 0.032, 17, '#fde047');
   silk('7', 0.162, -0.090, 22);
   silk('8', 0.210, -0.090, 22);
   silk('R2+', 0.288, -0.090, 19, '#fca5a5');
@@ -277,8 +277,8 @@ function createMCM3Texture() {
   silk('J19', 0.036, 0.036, 18, '#fef08a');
   silk('J20', 0.066, 0.000, 18, '#fef08a');
 
-  silk('D3', -0.029, -0.046, 18);
-  silk('D4', -0.029, 0.024, 18);
+  silk('D3', -0.025, -0.046, 17);
+  silk('D4', -0.025, 0.024, 17);
   silk('D5', 0.003, -0.046, 18);
   silk('D6', 0.003, 0.024, 18);
   silk('D7', 0.035, -0.046, 18);
@@ -287,25 +287,25 @@ function createMCM3Texture() {
   silk('J22/C2', 0.082, 0.074, 17, '#fef08a');
   silk('J23/C3', 0.114, -0.090, 17, '#fef08a');
   silk('J26/C4', 0.114, 0.074, 17, '#fef08a');
-  silk('J25/C5', 0.146, -0.026, 17, '#fef08a');
-  silk('J27', 0.142, 0.036, 18, '#ffffff');
-  silk('J24', 0.138, -0.032, 18, '#fef08a');
+  silk('J25/C5', 0.146, -0.012, 16, '#fef08a');
+  silk('J27', 0.144, 0.036, 17, '#ffffff');
+  silk('J24', 0.138, -0.034, 17, '#fef08a');
   silk('L', 0.138, -0.062, 18);
-  silk('J28', 0.186, -0.032, 18, '#fef08a');
+  silk('J28', 0.186, -0.034, 17, '#fef08a');
 
   silk('C1', 0.066, -0.036, 17);
   silk('C2', 0.066, 0.034, 17);
   silk('C3', 0.098, -0.036, 17);
   silk('C4', 0.098, 0.034, 17);
-  silk('C5 470µ', 0.178, 0.018, 16);
+  silk('C5 470µ', 0.186, 0.022, 15);
 
-  // Offset J29–J31 & R2–R4 cleanly beside their vertical traces (zero J28/J29 collision)
-  silk('J29', 0.196, -0.026, 17, '#fef08a');
-  silk('J30', 0.224, -0.026, 17, '#fef08a');
-  silk('J31', 0.252, -0.026, 17, '#fef08a');
-  silk('R2 1k', 0.194, 0.042, 16);
-  silk('R3 10k', 0.225, 0.042, 16);
-  silk('R4 2.2k', 0.280, 0.008, 16);
+  // Cleanly staggered J29–J31 & R2–R4 labels (zero overlaps with J28 or resistor bodies)
+  silk('J29', 0.210, -0.012, 16, '#fef08a');
+  silk('J30', 0.238, -0.012, 16, '#fef08a');
+  silk('J31', 0.266, -0.012, 16, '#fef08a');
+  silk('R2 1k', 0.196, 0.044, 15);
+  silk('R3 10k', 0.226, 0.044, 15);
+  silk('R4 2.2k', 0.286, 0.006, 15);
   silk('RV2', 0.266, 0.074, 18);
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -421,9 +421,9 @@ function ModuleMCM3({
       {/* 4 Brushed Aluminum Mounting Thumbscrews (inset like real EV photo, clearing Labo 1 & POWER) */}
       {[
         [-0.145, -0.162],
-        [0.145, -0.162],
-        [-0.145, 0.162],
-        [0.145, 0.162],
+        [0.210, -0.162],
+        [-0.258, 0.162],
+        [0.258, 0.162],
       ].map(([x, z], idx) => (
         <mesh key={idx} position={[x, 0.025, z]} raycast={NO_RAYCAST}>
           <cylinderGeometry args={[0.007, 0.007, 0.007, 14]} />
@@ -451,9 +451,9 @@ function ModuleMCM3({
         <meshLambertMaterial color="#dc2626" />
       </mesh>
 
-      {/* Top-right Black DIN POWER Socket Housing */}
-      <mesh position={[0.264, 0.028, -0.146]} raycast={NO_RAYCAST}>
-        <boxGeometry args={[0.032, 0.016, 0.028]} />
+      {/* Top-right Black DIN POWER Socket Housing (centered to clear POWER text) */}
+      <mesh position={[0.264, 0.028, -0.141]} raycast={NO_RAYCAST}>
+        <boxGeometry args={[0.032, 0.016, 0.024]} />
         <meshLambertMaterial color="#111827" />
       </mesh>
 

@@ -153,11 +153,11 @@ function simulateRectifier({ vpp = 20, fullWave = false, capUf = 0, rLoad = 1000
   const ch2 = [];
   let vc = 0;
 
-  // Steady-state warm-up over 2 full 50 Hz cycles for capacitor voltage
+  // Steady-state warm-up over 2 full 50 Hz cycles for capacitor voltage (matching signE phase)
   if (tau > 0) {
     for (let k = 0; k < 200; k++) {
       const t = (k / 100) * T;
-      const e = Em * Math.sin(2 * Math.PI * freq * t);
+      const e = signE * Em * Math.sin(2 * Math.PI * freq * t);
       const rect = fullWave ? Math.max(0, Math.abs(e) - vd) : Math.max(0, e - vd);
       vc = Math.max(rect, vc * Math.exp(-(T / 100) / tau));
     }
@@ -390,12 +390,13 @@ export function solveMontageCircuit({
   else if (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') {
     const fullWave = montage.id === 'tp2_pont_graetz';
     const j27Closed = Boolean(jumpers['module_mcm3:J27']);
-    const capUf =
-      (jumpers['module_mcm3:C1'] && j27Closed ? 10 : 0) +
-      (jumpers['module_mcm3:C2'] ? 10 : 0) +
-      (jumpers['module_mcm3:C3'] && j27Closed ? 100 : 0) +
-      (jumpers['module_mcm3:C4'] ? 100 : 0) +
-      (jumpers['module_mcm3:C5'] ? 470 : 0);
+    const cTop = (jumpers['module_mcm3:C1'] ? 10 : 0) + (jumpers['module_mcm3:C3'] ? 100 : 0);
+    const cBot = (jumpers['module_mcm3:C2'] ? 10 : 0) + (jumpers['module_mcm3:C4'] ? 100 : 0);
+    // Physically on MCM3 CCII: C1/C3 sit top->mid, C2/C4 sit mid->GND, J27 shorts mid->GND
+    const cMidBank = j27Closed
+      ? cTop
+      : (cTop > 0 && cBot > 0 ? (cTop * cBot) / (cTop + cBot) : 0);
+    const capUf = cMidBank + (jumpers['module_mcm3:C5'] ? 470 : 0);
     const gLoad =
       (jumpers['module_mcm3:J29'] ? 1 / 1000 : 0) +
       (jumpers['module_mcm3:J30'] ? 1 / 10000 : 0) +
