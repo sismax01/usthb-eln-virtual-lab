@@ -31,7 +31,22 @@ export default function SchemaCard({ montage, variant = 'default', practiceMode 
 
   const canShowSolution = !practiceMode;
   const showingSolution = mode === 'solution' && canShowSolution;
-  const activeSrc = showingSolution ? montage.solutionSchema : montage.examSchema;
+  const resolveSchemaSrc = () => {
+    const base = showingSolution ? montage.solutionSchema : montage.examSchema;
+    if (!base) return base;
+    if (
+      (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') &&
+      variant &&
+      variant !== 'sans_filtre'
+    ) {
+      return base.replace(/_(Exam|Solution)\.png$/, '_Filtre_$1.png');
+    }
+    if (montage.id === 'tp3_amplificateur_ec' && variant === 'sans_CE') {
+      return base.replace(/_(Exam|Solution)\.png$/, '_SansCE_$1.png');
+    }
+    return base;
+  };
+  const activeSrc = resolveSchemaSrc();
   const activeVariantObj = montage.variants?.find((v) => v.id === variant) || null;
 
   const handleRequestSolution = () => {
