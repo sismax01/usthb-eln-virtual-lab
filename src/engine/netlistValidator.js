@@ -62,7 +62,7 @@ function getInternalEquivalences(montageId, jumpers = {}) {
     case 'tp2_mono_alternance': {
       const list = [...common, ['module_mcm3:P8', 'module_mcm3:OUT_POS']];
       if (jumpers['module_mcm3:J28']) list.push(['module_mcm3:P7', 'module_mcm3:P8']);
-      if (jumpers['module_mcm3:J20']) list.push(['module_mcm3:AC2', 'module_mcm3:OUT_NEG']);
+      if (jumpers['module_mcm3:J20'] && jumpers['module_mcm3:J27']) list.push(['module_mcm3:AC2', 'module_mcm3:OUT_NEG']);
       return list;
     }
     case 'tp2_pont_graetz': {

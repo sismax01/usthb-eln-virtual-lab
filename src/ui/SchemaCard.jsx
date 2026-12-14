@@ -106,7 +106,11 @@ export default function SchemaCard({ montage, variant = 'default', practiceMode 
                 variant === 'sans_filtre' &&
                 showingSolution && (
                   <div className="px-2.5 py-1 rounded-lg bg-amber-950/75 border border-amber-500/45 text-[11px] font-semibold text-amber-200">
-                    Variante Sans filtre : laisser <span className="font-mono text-white">J21, J23, J25, J27</span> OUVERTS.
+                    {montage?.id === 'tp2_mono_alternance' ? (
+                      <>Variante Sans filtre : laisser <span className="font-mono text-white">J21, J23, J25</span> OUVERTS (<span className="font-mono text-white">J20 + J27</span> fermés pour le retour AC2).</>
+                    ) : (
+                      <>Variante Sans filtre : laisser <span className="font-mono text-white">J21, J23, J25, J27</span> OUVERTS.</>
+                    )}
                   </div>
                 )}
               {montage?.id === 'tp3_amplificateur_ec' && variant === 'sans_CE' && showingSolution && (
@@ -191,7 +195,11 @@ export default function SchemaCard({ montage, variant = 'default', practiceMode 
           variant === 'sans_filtre' &&
           showingSolution && (
             <div className="px-2 py-1 rounded-lg bg-amber-950/70 border border-amber-500/45 text-[10px] font-semibold text-amber-200">
-              Variante Sans filtre : laisser <span className="font-mono text-white">J21, J23, J25, J27</span> OUVERTS.
+              {montage?.id === 'tp2_mono_alternance' ? (
+                <>Sans filtre : <span className="font-mono text-white">J21, J23, J25</span> OUVERTS (<span className="font-mono text-white">J20 + J27</span> fermés).</>
+              ) : (
+                <>Variante Sans filtre : laisser <span className="font-mono text-white">J21, J23, J25, J27</span> OUVERTS.</>
+              )}
             </div>
           )}
 

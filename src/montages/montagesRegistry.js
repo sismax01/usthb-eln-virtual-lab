@@ -225,11 +225,11 @@ export const MONTAGES_LIST = [
     getRequiredJumpers: (v) => [
       'module_mcm3:J14',
       'module_mcm3:J20',
+      'module_mcm3:J27',
       'module_mcm3:J24',
       'module_mcm3:J28',
       'module_mcm3:J29',
       ...(v && v !== 'sans_filtre' ? [`module_mcm3:${v}`] : []),
-      ...(v === 'C1' || v === 'C3' ? ['module_mcm3:J27'] : []),
     ],
     getForbiddenJumpers: (v) => [
       ...['J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J7', 'J8', 'J9', 'J10', 'J11', 'J12', 'J13'].map((j) => `module_mcm3:${j}`),
@@ -240,7 +240,6 @@ export const MONTAGES_LIST = [
       'module_mcm3:J19',
       'module_mcm3:J30',
       'module_mcm3:J31',
-      ...(v !== 'C1' && v !== 'C3' ? ['module_mcm3:J27'] : []),
       ...['C1', 'C2', 'C3', 'C4', 'C5'].filter((c) => c !== v).map((c) => `module_mcm3:${c}`),
     ],
     getInstruments: () => ['gbf_gfg8015g', 'module_mcm3', 'oscillo_caltek'],
@@ -261,6 +260,7 @@ export const MONTAGES_LIST = [
       { id: 'w_gbf_ac2', type: 'wire', a: 'gbf_gfg8015g:OUT_GND', b: 'module_mcm3:AC2', label: '⚫ GBF 8015G (GND) → MCM3 (AC2)' },
       { id: 'jmp_j14', type: 'jumper', jumper: 'module_mcm3:J14', label: 'Fermer J14 (Diode D3 — Mono)' },
       { id: 'jmp_j20', type: 'jumper', jumper: 'module_mcm3:J20', label: 'Fermer J20 (Retour AC2 Mono)' },
+      { id: 'jmp_j27', type: 'jumper', jumper: 'module_mcm3:J27', label: 'Fermer J27 (Retour Masse R2− → J20/AC2)' },
       { id: 'jmp_j24', type: 'jumper', jumper: 'module_mcm3:J24', label: 'Fermer J24 (Shunt Inductance L)' },
       { id: 'jmp_j28', type: 'jumper', jumper: 'module_mcm3:J28', label: 'Fermer J28 (Shunt 7–8)' },
       { id: 'jmp_j29', type: 'jumper', jumper: 'module_mcm3:J29', label: 'Fermer J29 (Charge R2 = 1 kΩ)' },

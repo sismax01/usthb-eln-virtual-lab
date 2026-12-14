@@ -399,12 +399,17 @@ export default function App() {
         const next = { ...prev };
         if (montage.id === 'tp2_mono_alternance' || montage.id === 'tp2_pont_graetz') {
           const alreadyWired = Boolean(prev['module_mcm3:J14'] && prev['module_mcm3:J29']);
-          for (const k of ['C1', 'C2', 'C3', 'C4', 'C5', 'J27']) {
+          for (const k of ['C1', 'C2', 'C3', 'C4', 'C5']) {
             delete next[`module_mcm3:${k}`];
+          }
+          if (montage.id === 'tp2_pont_graetz') {
+            delete next['module_mcm3:J27'];
           }
           if (!practiceMode && alreadyWired) {
             if (nextVar !== 'sans_filtre') next[`module_mcm3:${nextVar}`] = true;
-            if (nextVar === 'C1' || nextVar === 'C3') next['module_mcm3:J27'] = true;
+            if (montage.id === 'tp2_mono_alternance' || nextVar === 'C1' || nextVar === 'C3') {
+              next['module_mcm3:J27'] = true;
+            }
           }
         }
         return next;

@@ -999,18 +999,26 @@ test('TP2 M1/M2 False-Valid Audit: J27 in sans_filtre/C5, J23+J27 in sans_filtre
   const mono = MONTAGES_BY_ID.tp2_mono_alternance;
   const graetz = MONTAGES_BY_ID.tp2_pont_graetz;
 
-  for (const m of [mono, graetz]) {
-    for (const v of ['sans_filtre', 'C5']) {
-      const baseJ = Object.fromEntries(m.getRequiredJumpers(v).map((k) => [k, true]));
-      const res = validateMontage({
-        montage: m,
-        variant: v,
-        wires: m.getAutoWires(v),
-        jumpers: { ...baseJ, 'module_mcm3:J27': true },
-      });
-      assert.equal(res.status, 'danger', `${m.id} (${v}) + J27 must be danger (not false valid)`);
-      assert.ok(res.culpritJumperIds.includes('module_mcm3:J27'), `${m.id} (${v}) + J27 must flag J27 as culprit`);
-    }
+  // TP2 M1 (Mono): J27 is ALWAYS required for return path R2- -> J27 -> J20 -> AC2
+  for (const v of ['sans_filtre', 'C1', 'C3', 'C5']) {
+    const baseJ = Object.fromEntries(mono.getRequiredJumpers(v).map((k) => [k, true]));
+    assert.ok(baseJ['module_mcm3:J27'], `Mono (${v}) must require J27`);
+    assert.equal(validateMontage({ montage: mono, variant: v, wires: mono.getAutoWires(v), jumpers: baseJ }).status, 'valid', `Mono (${v}) with J27 must be valid`);
+    const noJ27 = { ...baseJ };
+    delete noJ27['module_mcm3:J27'];
+    assert.equal(validateMontage({ montage: mono, variant: v, wires: mono.getAutoWires(v), jumpers: noJ27 }).status, 'incomplete', `Mono (${v}) without J27 must be incomplete`);
+  }
+  // TP2 M2 (Graetz): J27 is forbidden in sans_filtre and C5 (only required in C1/C3)
+  for (const v of ['sans_filtre', 'C5']) {
+    const baseJ = Object.fromEntries(graetz.getRequiredJumpers(v).map((k) => [k, true]));
+    const res = validateMontage({
+      montage: graetz,
+      variant: v,
+      wires: graetz.getAutoWires(v),
+      jumpers: { ...baseJ, 'module_mcm3:J27': true },
+    });
+    assert.equal(res.status, 'danger', `Graetz (${v}) + J27 must be danger (not false valid)`);
+    assert.ok(res.culpritJumperIds.includes('module_mcm3:J27'), `Graetz (${v}) + J27 must flag J27 as culprit`);
   }
 
   // Graetz sans_filtre + J23 (C3) + J27 -> danger + oscilloscope inactive

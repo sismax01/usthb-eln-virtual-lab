@@ -439,8 +439,9 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
       }
       if (!canCross7_8) blocked.push([0.186, -0.046]);
       if (!hasLoad) blocked.push([0.210, -0.026]);
-      if (!isFullBridge && hasLoad && !j('J20') && !j('J15') && !j('J17')) {
-        blocked.push([0.066, 0.014]);
+      if (!isFullBridge && hasLoad && !j('J15') && !j('J17')) {
+        if (!j('J20')) blocked.push([0.066, 0.014]);
+        if (!j('J27')) blocked.push([0.130, 0.036]);
       }
       if ((j('C1') || j('C3')) && !j('J27') && !j('C2') && !j('C4')) {
         blocked.push([0.130, 0.036]);
@@ -477,7 +478,7 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
           if (j('J29')) paths.push({ pts: [[0.210, -0.074], [0.210, 0.058]], color: COLOR_DC, cycleMask: 0 });
           if (j('J30')) paths.push({ pts: [[0.210, -0.074], [0.238, -0.074], [0.238, 0.058]], color: COLOR_DC, cycleMask: 0 });
           if (j('J31')) paths.push({ pts: [[0.210, -0.074], [0.266, -0.074], [0.266, 0.058]], color: COLOR_DC, cycleMask: 0 });
-        } else if (hasAc1 && hasAc2 && !isFullBridge && (j('J14') || j('J16') || j('J18')) && hasLoad && (j('J20') || j('J15') || j('J17')) && canCross7_8) {
+        } else if (hasAc1 && hasAc2 && !isFullBridge && (j('J14') || j('J16') || j('J18')) && hasLoad && ((j('J20') && j('J27')) || j('J15') || j('J17')) && canCross7_8) {
           paths.push({ pts: [[-0.044, -0.024], [-0.014, -0.024]], color: COLOR_AC, ac: true });
           paths.push({ pts: [[-0.044, 0.014], [0.066, 0.014]], color: COLOR_AC, ac: true });
 
@@ -502,7 +503,7 @@ function buildFlowPaths(boardType, jumpers = {}, montageId = '', instrumentId = 
           if (j('J30')) paths.push({ pts: [[0.210, -0.074], [0.238, -0.074], [0.238, 0.058]], color: COLOR_DC });
           if (j('J31')) paths.push({ pts: [[0.210, -0.074], [0.266, -0.074], [0.266, 0.058]], color: COLOR_DC });
 
-          if (j('J20')) {
+          if (j('J20') && j('J27')) {
             paths.push({ pts: [[maxRx, 0.058], [0.130, 0.058], [0.130, 0.014], [0.066, 0.014]], color: COLOR_GND });
           }
           if (j('J15')) {
